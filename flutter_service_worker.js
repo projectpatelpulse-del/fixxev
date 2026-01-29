@@ -3,7 +3,7 @@ const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
-const RESOURCES = {"flutter_bootstrap.js": "054697990affaf0ccda1ca0a67b91a21",
+const RESOURCES = {"flutter_bootstrap.js": "485243d3589300a79f7ff217f92e46c0",
 "version.json": "07adb36add9c276c092acf9b5c2a8d14",
 "index.html": "6e5461294a6860f59d6cfbd18b62c8fe",
 "/": "6e5461294a6860f59d6cfbd18b62c8fe",
@@ -17,7 +17,7 @@ const RESOURCES = {"flutter_bootstrap.js": "054697990affaf0ccda1ca0a67b91a21",
 "icons/Icon-maskable-512.png": "5a753c659f2727a85ba5e55e3a1aea80",
 "icons/Icon-512.png": "5a753c659f2727a85ba5e55e3a1aea80",
 "manifest.json": "dbd4025da782ced1cd732bf9c0225601",
-"sitemap.xml": "c42e7f15c3a22cbe60abfa3f624d9366",
+"sitemap.xml": "5d0a4c53672feda88a1c9412808b1cd5",
 "robots.txt": "0a7660135e10de97c10c47c72a03ac6c",
 "assets/dealership_video.mp4": "a77cf619b4a69bc0a6503fd6f6494b4a",
 "assets/NOTICES": "2e6907ecb1528546907b0490458986e2",
