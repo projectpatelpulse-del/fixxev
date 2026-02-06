@@ -8561,7 +8561,7 @@ a66:function a66(){},
 a67:function a67(){},
 a68:function a68(){},
 a69:function a69(){},
-aWE(){var s=A.hc("http://localhost:5001/api",B.a8,B.a8),r=new A.CV(A.b([B.o2],t.i6))
+aWE(){var s=A.hc("https://api.fixxev.in/api",B.a8,B.a8),r=new A.CV(A.b([B.o2],t.i6))
 r.O(r,B.qz)
 r=new A.OF($,r,$,new A.Pq(51200),!1)
 r.JQ$=s
@@ -47474,7 +47474,7 @@ case 6:case 1:return A.L(q,r)
 case 2:return A.K(o.at(-1),r)}})
 return A.M($async$xq,r)}}
 A.aH8.prototype={
-$1(a){var s=new A.kt(new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),B.j,B.R,B.a3,B.e,B.bS,$.aH())
+$1(a){var s=new A.kt(new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),B.j,B.R,B.a3,B.e,B.bS,$.aH())
 s.Cm()
 return s},
 $S:377}
@@ -47493,7 +47493,7 @@ p=A.xQ(s,r,new A.va(r,b.f,r,r,r,r,new A.cR(A.aJ(16),B.u)),n,new A.vL(o),q,p,!0)
 return new A.p1($.aT4(),"FIXXEV",p,!1,r)},
 $S:388}
 A.qn.prototype={
-a1(){return new A.GT(A.i7(0,null,null),new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),[],A.r(t.N,t.z),new A.bm(null,t.sW))}}
+a1(){return new A.GT(A.i7(0,null,null),new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),[],A.r(t.N,t.z),new A.bm(null,t.sW))}}
 A.GT.prototype={
 ab(){var s=this
 s.az()
@@ -47687,7 +47687,7 @@ A.arb.prototype={
 $0(){},
 $S:0}
 A.qw.prototype={
-a1(){return new A.VQ(new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),new A.bm(null,t.sW))}}
+a1(){return new A.VQ(new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),new A.bm(null,t.sW))}}
 A.VQ.prototype={
 ab(){var s,r=this
 r.az()
@@ -47786,7 +47786,7 @@ A.ast.prototype={
 $0(){},
 $S:0}
 A.qA.prototype={
-a1(){var s=A.i7(0,null,null),r=A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8)),q=$.aH()
+a1(){var s=A.i7(0,null,null),r=A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8)),q=$.aH()
 return new A.He(s,new A.fb(r),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.bm(null,t.sW))}}
 A.He.prototype={
 ab(){this.az()
@@ -48320,7 +48320,7 @@ A.asB.prototype={
 $0(){},
 $S:0}
 A.qB.prototype={
-a1(){return new A.Hf(A.i7(0,null,null),new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),A.r(t.N,t.z),new A.bm(null,t.sW))}}
+a1(){return new A.Hf(A.i7(0,null,null),new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),A.r(t.N,t.z),new A.bm(null,t.sW))}}
 A.Hf.prototype={
 ab(){var s=this
 s.az()
@@ -48518,7 +48518,7 @@ r=A.ft(A.V(r,B.e.m()>>>16&255,B.e.m()>>>8&255,B.e.m()&255),1)
 return A.Y(s,A.ab(A.b([A.S(a,s,s,s,s,$.eu().dC(B.R,40),s,s),B.bg,A.S(b,s,s,s,s,$.c2().b6(A.V(204,B.e.m()>>>16&255,B.e.m()>>>8&255,B.e.m()&255)),B.a7,s)],t.p),B.p,s,B.h,B.f),B.i,s,s,new A.av(q,s,r,p,s,s,B.r),s,s,s,B.J4,s,s,200)}}
 A.IA.prototype={
 a1(){var s=$.aH()
-return new A.IB(new A.de(B.ar,s),new A.de(B.ar,s),new A.de(B.ar,s),new A.de(B.ar,s),new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))))}}
+return new A.IB(new A.de(B.ar,s),new A.de(B.ar,s),new A.de(B.ar,s),new A.de(B.ar,s),new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))))}}
 A.IB.prototype={
 l(){var s=this,r=s.d,q=r.K$=$.aH()
 r.I$=0
@@ -48585,7 +48585,7 @@ A.ay6.prototype={
 $0(){return this.a.w=this.b},
 $S:0}
 A.qN.prototype={
-a1(){var s=A.i7(0,null,null),r=A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8)),q=$.aH(),p=t.N
+a1(){var s=A.i7(0,null,null),r=A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8)),q=$.aH(),p=t.N
 return new A.Hr(s,new A.fb(r),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),new A.de(B.ar,q),A.a0(["investment","\u20b92 \u2013 3 Lakhs","interest","EV Spares Franchise","hasLocation","No","locationSize","300\u2013500 sq.ft","runBusiness","No","industryExperience","No","managementType","Full time"],p,p),new A.bm(null,t.sW))}}
 A.Hr.prototype={
 ab(){var s=this
@@ -48913,7 +48913,7 @@ A.uf.prototype={
 E(a){var s=null,r=A.f4(s,s,A.V(B.d.ao(127.5),B.e.m()>>>16&255,B.e.m()>>>8&255,B.e.m()&255),s,s,s,s,s,s,s,s,s,s,s,s,s,s,!0,s,s,s,s,s,s,s,s),q=A.V(B.d.ao(25.5),B.e.m()>>>16&255,B.e.m()>>>8&255,B.e.m()&255)
 return A.Gc(this.e,A.wc(s,new A.dY(4,A.aJ(12),B.u),s,B.i1,s,s,s,s,!0,s,s,s,s,s,s,q,!0,s,s,s,s,s,s,s,s,s,s,s,s,s,r,this.c,s,s,s,s,s,s,s,s,s,!0,!0,s,s,s,s,s,s,s,s,s,s,s,s,s,s),this.d,B.Cl)}}
 A.rk.prototype={
-a1(){return new A.Io(A.i7(0,null,null),new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),new A.bm(null,t.sW))}}
+a1(){return new A.Io(A.i7(0,null,null),new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),new A.bm(null,t.sW))}}
 A.Io.prototype={
 ab(){var s=this
 s.az()
@@ -49945,7 +49945,7 @@ bi(){this.bX()
 this.bS()
 this.er()}}
 A.GQ.prototype={
-a1(){var s=A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8)),r=$.aH()
+a1(){var s=A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8)),r=$.aH()
 return new A.Lc(new A.fb(s),new A.de(B.ar,r),new A.de(B.ar,r),new A.de(B.ar,r),new A.de(B.ar,r))}}
 A.Lc.prototype={
 l(){var s=this,r=s.f,q=r.K$=$.aH()
@@ -50119,7 +50119,7 @@ this.a.I6(p,o,n,m)
 this.c.aa(t.J).f.fp(A.aJn(s,s,s,B.j,B.mO,B.y,s,A.S(A.l(q.h(r,"name"))+" added to cart!",s,s,s,s,s,s,s),s,B.c2,s,s,s,s,s,s,s,s,s,s))},
 $S:0}
 A.te.prototype={
-a1(){return new A.a_L(new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),new A.bm(null,t.sW),[],[])}}
+a1(){return new A.a_L(new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),new A.bm(null,t.sW),[],[])}}
 A.a_L.prototype={
 ab(){this.az()
 this.uF()},
@@ -50340,7 +50340,7 @@ A.a7w.prototype={
 $0(){},
 $S:0}
 A.tG.prototype={
-a1(){return new A.Ke(A.i7(0,null,null),new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),new A.bm(null,t.sW))}}
+a1(){return new A.Ke(A.i7(0,null,null),new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),new A.bm(null,t.sW))}}
 A.Ke.prototype={
 ab(){var s,r=this
 r.az()
@@ -50511,7 +50511,7 @@ A.aCx.prototype={
 $0(){return A.aNr(this.a,"/contact",t.X)},
 $S:0}
 A.tP.prototype={
-a1(){return new A.KF(A.i7(0,null,null),new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),new A.bm(null,t.sW))}}
+a1(){return new A.KF(A.i7(0,null,null),new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),new A.bm(null,t.sW))}}
 A.KF.prototype={
 ab(){var s=this
 s.az()
@@ -50713,7 +50713,7 @@ this.er()}}
 A.Bo.prototype={
 gD_(){return B.V0},
 a1(){var s=t.N,r=t.z
-return new A.WW(new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),A.r(s,r),A.r(s,r))}}
+return new A.WW(new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),A.r(s,r),A.r(s,r))}}
 A.WW.prototype={
 ab(){this.az()
 this.lB()},
@@ -50839,7 +50839,7 @@ $0(){return this.a.d=!1},
 $S:0}
 A.Dw.prototype={
 a1(){var s=t.N,r=t.z
-return new A.Zp(new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),A.r(s,r),A.r(s,r))}}
+return new A.Zp(new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),A.r(s,r),A.r(s,r))}}
 A.Zp.prototype={
 ab(){this.az()
 this.lB()},
@@ -50939,7 +50939,7 @@ return A.Y(s,B.KX,B.i,B.hD,s,s,s,s,s,s,s,s,s)},
 $S:54}
 A.Cl.prototype={
 a1(){var s=t.N,r=t.z
-return new A.Ya(new A.fb(A.hT(A.hc("http://localhost:5001/api",B.a8,B.a8))),A.r(s,r),A.r(s,r))}}
+return new A.Ya(new A.fb(A.hT(A.hc("https://api.fixxev.in/api",B.a8,B.a8))),A.r(s,r),A.r(s,r))}}
 A.Ya.prototype={
 ab(){this.az()
 this.zg()},

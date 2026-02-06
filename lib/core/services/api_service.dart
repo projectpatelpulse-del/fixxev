@@ -5,7 +5,7 @@ class ApiService {
     BaseOptions(
       baseUrl: const String.fromEnvironment(
         'API_URL',
-        defaultValue: 'http://localhost:5001/api',
+        defaultValue: 'https://api.fixxev.in/api',
       ),
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 10),
