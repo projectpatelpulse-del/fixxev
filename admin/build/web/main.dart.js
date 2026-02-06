@@ -48654,7 +48654,7 @@ A.QL.prototype={}
 A.abS.prototype={}
 A.abT.prototype={}
 A.a5Q.prototype={
-abL(){var s=A.mj(A.aUE("http://localhost:5001/api",B.qR,B.qR))
+abL(){var s=A.mj(A.aUE("https://api.fixxev.in/api",B.qR,B.qR))
 this.a=s
 s=s.a1O$
 s.J(s,new A.QG(new A.a5R(),null,null,null))},
