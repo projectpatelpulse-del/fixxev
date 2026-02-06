@@ -14,6 +14,8 @@ class PrimaryButton extends StatefulWidget {
   final EdgeInsets? padding;
 
   final Color? backgroundColor;
+  final double? height;
+  final double? fontSize;
 
   const PrimaryButton({
     super.key,
@@ -24,6 +26,8 @@ class PrimaryButton extends StatefulWidget {
     this.width,
     this.padding,
     this.backgroundColor,
+    this.height,
+    this.fontSize,
   });
 
   @override
@@ -43,9 +47,10 @@ class _PrimaryButtonState extends State<PrimaryButton>
       duration: const Duration(milliseconds: 150),
       vsync: this,
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.98).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.98,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -57,7 +62,7 @@ class _PrimaryButtonState extends State<PrimaryButton>
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
-    
+
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
@@ -69,13 +74,18 @@ class _PrimaryButtonState extends State<PrimaryButton>
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: widget.width,
+              height: widget.height,
               decoration: BoxDecoration(
-                gradient: widget.backgroundColor == null ? themeProvider.primaryGradient : null,
+                gradient: widget.backgroundColor == null
+                    ? themeProvider.primaryGradient
+                    : null,
                 color: widget.backgroundColor,
                 borderRadius: BorderRadius.circular(6),
                 boxShadow: [
                   BoxShadow(
-                    color: (widget.backgroundColor ?? themeProvider.primaryColor).withAlpha(_isHovered ? 80 : 50),
+                    color:
+                        (widget.backgroundColor ?? themeProvider.primaryColor)
+                            .withAlpha(_isHovered ? 80 : 50),
                     blurRadius: _isHovered ? 20 : 10,
                     offset: Offset(0, _isHovered ? 8 : 4),
                   ),
@@ -90,8 +100,12 @@ class _PrimaryButtonState extends State<PrimaryButton>
                   onTap: widget.isLoading ? null : widget.onPressed,
                   borderRadius: BorderRadius.circular(6),
                   child: Padding(
-                    padding: widget.padding ??
-                        const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                    padding:
+                        widget.padding ??
+                        EdgeInsets.symmetric(
+                          horizontal: 28,
+                          vertical: widget.height != null ? 0 : 16,
+                        ),
                     child: widget.isLoading
                         ? const SizedBox(
                             height: 20,
@@ -107,7 +121,9 @@ class _PrimaryButtonState extends State<PrimaryButton>
                             children: [
                               Text(
                                 widget.text,
-                                style: AppTextStyles.buttonText,
+                                style: AppTextStyles.buttonText.copyWith(
+                                  fontSize: widget.fontSize,
+                                ),
                               ),
                               if (widget.icon != null) ...[
                                 const SizedBox(width: 10),
@@ -154,9 +170,7 @@ class SecondaryButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: AppColors.primaryNavy, width: 2),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(6),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -206,9 +220,10 @@ class _CircularCtaButtonState extends State<CircularCtaButton>
       duration: const Duration(milliseconds: 1500),
       vsync: this,
     )..repeat(reverse: true);
-    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _pulseAnimation = Tween<double>(
+      begin: 1.0,
+      end: 1.1,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -243,11 +258,7 @@ class _CircularCtaButtonState extends State<CircularCtaButton>
               child: InkWell(
                 onTap: widget.onPressed,
                 borderRadius: BorderRadius.circular(28),
-                child: Icon(
-                  widget.icon,
-                  color: AppColors.textLight,
-                  size: 24,
-                ),
+                child: Icon(widget.icon, color: AppColors.textLight, size: 24),
               ),
             ),
           ),

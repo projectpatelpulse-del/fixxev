@@ -9,6 +9,7 @@ import '../../screens/business/ckd_dealership_screen.dart';
 import '../../screens/business/ckd_container_screen.dart';
 import '../../screens/products/products_screen.dart';
 import '../../screens/blog/blog_screen.dart';
+import '../../screens/products/product_detail_screen.dart';
 
 import '../../screens/maintenance/maintenance_screen.dart';
 import '../../core/services/api_service.dart';
@@ -22,7 +23,7 @@ class AppRouter {
       try {
         final settings = await _apiService.getSettings();
         final isMaintenance = settings['maintenanceMode'] ?? false;
-        
+
         if (isMaintenance && state.uri.path != '/maintenance') {
           return '/maintenance';
         }
@@ -39,22 +40,13 @@ class AppRouter {
         path: '/maintenance',
         builder: (context, state) => const MaintenanceScreen(),
       ),
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const HomeScreen(),
-      ),
-      GoRoute(
-        path: '/about',
-        builder: (context, state) => const AboutScreen(),
-      ),
+      GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
+      GoRoute(path: '/about', builder: (context, state) => const AboutScreen()),
       GoRoute(
         path: '/services',
         builder: (context, state) => const ServicesPage(),
       ),
-      GoRoute(
-        path: '/team',
-        builder: (context, state) => const TeamScreen(),
-      ),
+      GoRoute(path: '/team', builder: (context, state) => const TeamScreen()),
       GoRoute(
         path: '/contact',
         builder: (context, state) => const ContactScreen(),
@@ -71,9 +63,13 @@ class AppRouter {
         path: '/products',
         builder: (context, state) => const ProductsScreen(),
       ),
+      GoRoute(path: '/blog', builder: (context, state) => const BlogScreen()),
       GoRoute(
-        path: '/blog',
-        builder: (context, state) => const BlogScreen(),
+        path: '/product-detail',
+        builder: (context, state) {
+          final product = state.extra as dynamic;
+          return ProductDetailScreen(product: product);
+        },
       ),
     ],
   );

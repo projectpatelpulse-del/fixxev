@@ -37,6 +37,8 @@ const productsRouter = require('./routes/products');
 app.use('/api/services', servicesRouter);
 app.use('/api/team', teamRouter);
 app.use('/api/products', productsRouter);
+app.use('/api/categories', require('./routes/categories'));
+app.use('/api/new-products', require('./routes/newProducts'));
 app.use('/api/blog', require('./routes/blog'));
 app.use('/api/settings', require('./routes/settings'));
 app.use('/api/dashboard', require('./routes/dashboard'));

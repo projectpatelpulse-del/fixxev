@@ -24,7 +24,7 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
   Timer? _autoPlayTimer;
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
-  
+
   late AnimationController _zoomController;
   late Animation<double> _zoomAnimation;
 
@@ -32,28 +32,39 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
 
   void _parseSlides() {
     final dynamic dynamicSlides = widget.content['heroSlides'];
-    if (dynamicSlides != null && dynamicSlides is List && dynamicSlides.isNotEmpty) {
-      _slides = dynamicSlides.map((s) => {
-        'image': (s['image'] ?? '').toString(),
-        'tagline': (s['tagline'] ?? '').toString(),
-        'title': (s['title'] ?? '').toString(),
-        'subtitle': (s['subtitle'] ?? '').toString(),
-        'buttonText': (s['buttonText'] ?? '').toString(),
-      }).toList();
+    if (dynamicSlides != null &&
+        dynamicSlides is List &&
+        dynamicSlides.isNotEmpty) {
+      _slides = dynamicSlides
+          .map(
+            (s) => {
+              'image': (s['image'] ?? '').toString(),
+              'tagline': (s['tagline'] ?? '').toString(),
+              'title': (s['title'] ?? '').toString(),
+              'subtitle': (s['subtitle'] ?? '').toString(),
+              'buttonText': (s['buttonText'] ?? '').toString(),
+            },
+          )
+          .toList();
     } else {
       _slides = [
         {
-          'image': 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80',
+          'image':
+              'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80',
           'tagline': 'LAUNCH ANNOUNCEMENT',
           'title': widget.content['heroTitle'] ?? 'Driving India’s EV Future ⚡',
-          'subtitle': widget.content['heroSubtitle'] ?? 'Fixx EV is solving the biggest barriers to electric vehicle adoption in India — reliable after-sales service and spares availability.',
+          'subtitle':
+              widget.content['heroSubtitle'] ??
+              'Fixx EV is solving the biggest barriers to electric vehicle adoption in India — reliable after-sales service and spares availability.',
           'buttonText': 'JOIN THE MISSION',
         },
         {
-          'image': 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80',
+          'image':
+              'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80',
           'tagline': 'SERVICE ECOSYSTEM',
           'title': '500+ Authorized Service Centres',
-          'subtitle': 'We are building a nationwide, standardized EV after-sales network across key cities and towns in India.',
+          'subtitle':
+              'We are building a nationwide, standardized EV after-sales network across key cities and towns in India.',
           'buttonText': 'FRANCHISE OPPORTUNITY',
         },
       ];
@@ -64,16 +75,24 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
   void initState() {
     super.initState();
     _parseSlides();
-    
+
     _fadeController = AnimationController(
-        duration: const Duration(milliseconds: 600), vsync: this);
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-        CurvedAnimation(parent: _fadeController, curve: Curves.easeOut));
+      duration: const Duration(milliseconds: 600),
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _fadeController, curve: Curves.easeOut));
 
     _zoomController = AnimationController(
-        duration: const Duration(seconds: 8), vsync: this);
-    _zoomAnimation = Tween<double>(begin: 1.0, end: 1.15).animate(
-        CurvedAnimation(parent: _zoomController, curve: Curves.linear));
+      duration: const Duration(seconds: 8),
+      vsync: this,
+    );
+    _zoomAnimation = Tween<double>(
+      begin: 1.0,
+      end: 1.15,
+    ).animate(CurvedAnimation(parent: _zoomController, curve: Curves.linear));
 
     _fadeController.forward();
     _zoomController.repeat(reverse: true);
@@ -104,108 +123,124 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isMobile = screenWidth < 768;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenWidth = constraints.maxWidth;
+        final screenHeight = MediaQuery.of(
+          context,
+        ).size.height; // Use full height
 
-    return SizedBox(
-      height: isMobile ? screenHeight * 0.90 : screenHeight * 0.95,
-      width: double.infinity,
-      child: Stack(
-        children: [
-          PageView.builder(
-            controller: _pageController,
-            onPageChanged: (index) {
-              setState(() {
-                _currentIndex = index;
-              });
-              if (!isMobile) {
-                _fadeController.reset();
-                _fadeController.forward();
-              }
-            },
-            itemCount: _slides.length,
-            itemBuilder: (context, index) {
-              if (isMobile) return _buildSlideBackground(index);
-              return ScaleTransition(
-                scale: _zoomAnimation,
-                child: _buildSlideBackground(index),
-              );
-            },
-          ),
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.black.withOpacity(0.5),
-                    Colors.black.withOpacity(0.25),
-                    Colors.black.withOpacity(0.1),
-                  ],
-                  stops: const [0.0, 0.5, 1.0],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
+        // precise breakpoints
+        final isMobile = screenWidth < 600;
+        final isTablet = screenWidth >= 600 && screenWidth < 1200;
+        final isDesktop = screenWidth >= 1200;
+
+        // Dynamic Height calculation
+        double heroHeight = screenHeight * 0.95;
+        if (isMobile) heroHeight = screenHeight * 0.85;
+        if (screenWidth > 1600)
+          heroHeight = screenHeight * 0.90; // Large screens
+
+        return SizedBox(
+          height: heroHeight,
+          width: double.infinity,
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: _pageController,
+                onPageChanged: (index) {
+                  setState(() {
+                    _currentIndex = index;
+                  });
+                  if (!isMobile) {
+                    _fadeController.reset();
+                    _fadeController.forward();
+                  }
+                },
+                itemCount: _slides.length,
+                itemBuilder: (context, index) {
+                  if (isMobile) return _buildSlideBackground(index);
+                  return ScaleTransition(
+                    scale: _zoomAnimation,
+                    child: _buildSlideBackground(index),
+                  );
+                },
               ),
-            ),
-          ),
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: Consumer<ThemeProvider>(
-              builder: (context, themeProvider, child) {
-                return ClipPath(
-                  clipper: _DiagonalClipper(),
-                  child: Container(
-                    height: 120,
-                    decoration: BoxDecoration(
-                      gradient: themeProvider.primaryGradient,
+              Positioned.fill(
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.black.withOpacity(0.6),
+                        Colors.black.withOpacity(0.3),
+                        Colors.black.withOpacity(0.1),
+                      ],
+                      stops: const [0.0, 0.6, 1.0],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          if (!isMobile)
-            Positioned(
-              right: 80,
-              top: screenHeight * 0.12,
-              child: _buildFloatingIcons(),
-            ),
-          Positioned.fill(
-            child: isMobile 
-              ? _buildContent(isMobile)
-              : FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: _buildContent(isMobile),
                 ),
-          ),
-          if (!isMobile)
-            Positioned(
-              left: 30,
-              top: screenHeight * 0.35,
-              child: _buildSocialLinks(),
-            ),
-          Positioned(
-            bottom: 150,
-            left: isMobile ? 24 : 80,
-            child: _buildCarouselIndicators(),
-          ),
-          if (!isMobile)
-            Positioned(
-              right: 80,
-              bottom: 110,
-              child: Row(
-                children: [
-                  _buildNavButton(Icons.arrow_back_ios_new, _previousSlide),
-                  const SizedBox(width: 12),
-                  _buildNavButton(Icons.arrow_forward_ios, _nextSlide),
-                ],
               ),
-            ),
-        ],
-      ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: Consumer<ThemeProvider>(
+                  builder: (context, themeProvider, child) {
+                    return ClipPath(
+                      clipper: _DiagonalClipper(),
+                      child: Container(
+                        height: isMobile ? 60 : 120,
+                        decoration: BoxDecoration(
+                          gradient: themeProvider.primaryGradient,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (isDesktop)
+                Positioned(
+                  right: screenWidth * 0.05,
+                  top: screenHeight * 0.15,
+                  child: _buildFloatingIcons(),
+                ),
+              Positioned.fill(
+                child: isMobile
+                    ? _buildContent(isMobile, isTablet, screenWidth)
+                    : FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: _buildContent(isMobile, isTablet, screenWidth),
+                      ),
+              ),
+              if (!isMobile)
+                Positioned(
+                  left: isTablet ? 20 : 30,
+                  top: screenHeight * 0.35,
+                  child: _buildSocialLinks(),
+                ),
+              Positioned(
+                bottom: isMobile ? 80 : 150,
+                left: isMobile ? 24 : (isTablet ? 60 : 80),
+                child: _buildCarouselIndicators(),
+              ),
+              if (!isMobile)
+                Positioned(
+                  right: isTablet ? 40 : 80,
+                  bottom: isTablet ? 80 : 110,
+                  child: Row(
+                    children: [
+                      _buildNavButton(Icons.arrow_back_ios_new, _previousSlide),
+                      const SizedBox(width: 12),
+                      _buildNavButton(Icons.arrow_forward_ios, _nextSlide),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -230,10 +265,23 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
     );
   }
 
-  Widget _buildContent(bool isMobile) {
+  Widget _buildContent(bool isMobile, bool isTablet, double screenWidth) {
     final slide = _slides[_currentIndex];
+
+    // Responsive Dimensions
+    double horizontalPadding = isMobile ? 24 : (isTablet ? 60 : 80);
+    double titleSize = isMobile ? 32 : (isTablet ? 42 : 56);
+    double subtitleSize = isMobile ? 14 : (isTablet ? 15 : 18);
+    double taglineLetterSpacing = isMobile ? 1.5 : 2;
+    double maxContentWidth = isMobile
+        ? double.infinity
+        : (isTablet ? 500 : 700);
+    double maxSubtitleWidth = isMobile
+        ? double.infinity
+        : (isTablet ? 450 : 550);
+
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 24 : 80),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,29 +290,33 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
             children: [
               Container(
                 width: 4,
-                height: 24,
+                height: isMobile ? 18 : 24,
                 decoration: BoxDecoration(
                   color: AppColors.accentBlue,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: 14),
+              SizedBox(width: isMobile ? 10 : 14),
               Text(
                 slide['tagline']!.toUpperCase(),
                 style: AppTextStyles.heroTagline.copyWith(
                   color: AppColors.textLight.withAlpha(200),
-                  letterSpacing: 2,
+                  letterSpacing: taglineLetterSpacing,
+                  fontSize: isMobile ? 12 : 14,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 28),
+          SizedBox(height: isMobile ? 16 : 28),
           if (isMobile)
             SizedBox(
               width: double.infinity,
               child: Text(
                 slide['title']!,
-                style: AppTextStyles.heroTitle.copyWith(fontSize: 36),
+                style: AppTextStyles.heroTitle.copyWith(
+                  fontSize: titleSize,
+                  height: 1.1,
+                ),
               ),
             )
           else
@@ -284,28 +336,34 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
               },
               child: SizedBox(
                 key: ValueKey(_currentIndex),
-                width: 700,
+                width: maxContentWidth,
                 child: Text(
                   slide['title']!,
-                  style: AppTextStyles.heroTitle.copyWith(fontSize: 56),
+                  style: AppTextStyles.heroTitle.copyWith(
+                    fontSize: titleSize,
+                    height: 1.1,
+                  ),
                 ),
               ),
             ),
-          const SizedBox(height: 24),
+          SizedBox(height: isMobile ? 16 : 24),
           SizedBox(
-            width: isMobile ? double.infinity : 520,
+            width: maxSubtitleWidth,
             child: Text(
               slide['subtitle']!,
               style: AppTextStyles.heroSubtitle.copyWith(
-                fontSize: isMobile ? 14 : 16,
+                fontSize: subtitleSize,
+                height: 1.5,
               ),
             ),
           ),
-          const SizedBox(height: 40),
+          SizedBox(height: isMobile ? 30 : 40),
           PrimaryButton(
             text: slide['buttonText']!,
             icon: Icons.arrow_forward,
             onPressed: () => context.go('/contact'),
+            height: isMobile ? 44 : 50,
+            fontSize: isMobile ? 14 : 16,
           ),
         ],
       ),

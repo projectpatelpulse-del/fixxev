@@ -32,6 +32,9 @@ import 'package:fixxev_admin/screens/franchise/franchise_edit_screen.dart';
 import 'package:fixxev_admin/screens/ckd/ckd_list_screen.dart';
 import 'package:fixxev_admin/screens/ckd/ckd_edit_screen.dart';
 import 'package:fixxev_admin/screens/profile/profile_screen.dart';
+import 'package:fixxev_admin/screens/categories/categories_screen.dart';
+import 'package:fixxev_admin/screens/products/new_products_screen.dart';
+import 'package:fixxev_admin/screens/products/create_product_screen.dart';
 import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/widgets/sidebar.dart';
 
@@ -99,6 +102,7 @@ class FixxevAdminApp extends StatelessWidget {
         '/leads': (context) => const LeadsScreen(),
         '/blog': (context) => const BlogListScreen(),
         '/products': (context) => const ProductsScreen(),
+        '/categories': (context) => const CategoriesScreen(),
         '/media': (context) => const MediaScreen(),
         '/settings': (context) => const SettingsScreen(),
         '/theme-settings': (context) => const ThemeSettingsScreen(),
@@ -113,7 +117,8 @@ class FixxevAdminApp extends StatelessWidget {
         '/pages/blog': (context) => const BlogPageEditor(),
         '/pages/contact': (context) => const ContactPageEditor(),
         '/pages/dealership': (context) => const FranchisePageEditor(),
-        '/pages/franchise': (context) => const FranchisePageEditor(), // Reuses dealership editor for franchise
+        '/pages/franchise': (context) =>
+            const FranchisePageEditor(), // Reuses dealership editor for franchise
         '/pages/services': (context) => const ServicesPageEditor(),
         '/pages/ckd-container': (context) => const CKDContainerPageEditor(),
         '/pages/team': (context) => const TeamPageEditor(),
@@ -121,37 +126,58 @@ class FixxevAdminApp extends StatelessWidget {
         '/pages/navbar': (context) => const NavbarEditor(),
         '/blog/new': (context) => const BlogEditScreen(),
         '/blog/edit': (context) {
-          final blog = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          final blog =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>?;
           return BlogEditScreen(blog: blog);
         },
         '/products/new': (context) => const ProductEditScreen(),
         '/products/edit': (context) {
-          final product = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          final product =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>?;
           return ProductEditScreen(product: product);
         },
         '/services/new': (context) => const ServiceEditScreen(),
         '/services/edit': (context) {
-          final service = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          final service =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>?;
           return ServiceEditScreen(service: service);
         },
         '/team/new': (context) => const MemberEditScreen(),
         '/team/edit': (context) {
-          final member = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          final member =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>?;
           return MemberEditScreen(member: member);
         },
         // Franchise Types
         '/franchise': (context) => const FranchiseListScreen(),
         '/franchise/new': (context) => const FranchiseEditScreen(),
         '/franchise/edit': (context) {
-          final franchiseType = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          final franchiseType =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>?;
           return FranchiseEditScreen(franchiseType: franchiseType);
         },
         // CKD Features
         '/ckd-content': (context) => const CKDListScreen(),
         '/ckd-content/new': (context) => const CKDEditScreen(),
         '/ckd-content/edit': (context) {
-          final feature = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          final feature =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>?;
           return CKDEditScreen(feature: feature);
+        },
+        // New Products
+        '/new-products': (context) => const NewProductsScreen(),
+        '/new-products/create': (context) => const CreateNewProductScreen(),
+        '/new-products/edit': (context) {
+          final product =
+              ModalRoute.of(context)!.settings.arguments
+                  as Map<String, dynamic>?;
+          return CreateNewProductScreen(product: product);
         },
       },
     );
@@ -159,29 +185,43 @@ class FixxevAdminApp extends StatelessWidget {
 
   Widget _placeholderScreen(String title, {String activeRoute = ''}) {
     // If no specific route provided, try to guess from title or default to empty
-    final route = activeRoute.isNotEmpty ? activeRoute : '/${title.toLowerCase().replaceAll(' ', '-')}';
-    
+    final route = activeRoute.isNotEmpty
+        ? activeRoute
+        : '/${title.toLowerCase().replaceAll(' ', '-')}';
+
     return Scaffold(
       backgroundColor: AppColors.backgroundDark,
       body: Row(
         children: [
           // Sidebar
           AdminSidebar(currentRoute: route),
-          
+
           // Main Content
           Expanded(
             child: Column(
               children: [
                 // AppBar-like header
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 24,
+                  ),
                   decoration: const BoxDecoration(
                     color: AppColors.backgroundDark,
-                    border: Border(bottom: BorderSide(color: AppColors.sidebarDark)),
+                    border: Border(
+                      bottom: BorderSide(color: AppColors.sidebarDark),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -190,11 +230,19 @@ class FixxevAdminApp extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.construction, size: 64, color: AppColors.textMuted),
+                        Icon(
+                          Icons.construction,
+                          size: 64,
+                          color: AppColors.textMuted,
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           '$title Page',
-                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textLight),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textLight,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         const Text(
@@ -213,4 +261,3 @@ class FixxevAdminApp extends StatelessWidget {
     );
   }
 }
-

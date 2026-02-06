@@ -75,16 +75,17 @@ class _AdminSidebarState extends State<AdminSidebar> {
                     _logoUrl!,
                     height: 40,
                     fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => _buildLogoFallback(),
+                    errorBuilder: (context, error, stackTrace) =>
+                        _buildLogoFallback(),
                   )
                 : Image.network(
                     'logo.png',
                     height: 40,
                     fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => _buildLogoFallback(),
+                    errorBuilder: (context, error, stackTrace) =>
+                        _buildLogoFallback(),
                   ),
           ),
-
 
           const Divider(color: AppColors.cardDark, height: 1),
 
@@ -131,6 +132,20 @@ class _AdminSidebarState extends State<AdminSidebar> {
                       route: '/media',
                       isActive: currentRoute == '/media',
                     ),
+                    _SidebarItem(
+                      icon: Icons.category_outlined,
+                      activeIcon: Icons.category,
+                      label: 'Categories',
+                      route: '/categories',
+                      isActive: currentRoute == '/categories',
+                    ),
+                    _SidebarItem(
+                      icon: Icons.inventory_2_outlined,
+                      activeIcon: Icons.inventory_2,
+                      label: 'New Products',
+                      route: '/new-products',
+                      isActive: currentRoute.startsWith('/new-products'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -175,14 +190,21 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 14,
+                    horizontal: 16,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.cardDark,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.logout, color: AppColors.textMuted, size: 20),
+                      const Icon(
+                        Icons.logout,
+                        color: AppColors.textMuted,
+                        size: 20,
+                      ),
                       const SizedBox(width: 12),
                       Text('Sign Out', style: AppTextStyles.sidebarItem),
                     ],
@@ -200,12 +222,33 @@ class _AdminSidebarState extends State<AdminSidebar> {
     return Row(
       children: [
         Container(
-          width: 40, height: 40,
-          decoration: BoxDecoration(color: AppColors.accentTeal, borderRadius: BorderRadius.circular(8)),
-          child: const Center(child: Text('F', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 24))),
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.accentTeal,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Center(
+            child: Text(
+              'F',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 24,
+              ),
+            ),
+          ),
         ),
         const SizedBox(width: 12),
-        const Text('FIXXEV', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 1)),
+        const Text(
+          'FIXXEV',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+          ),
+        ),
       ],
     );
   }
@@ -292,7 +335,9 @@ class _SidebarItemState extends State<_SidebarItem> {
                 children: [
                   Icon(
                     widget.isActive ? widget.activeIcon : widget.icon,
-                    color: widget.isActive ? AppColors.accentRed : AppColors.textMuted,
+                    color: widget.isActive
+                        ? AppColors.accentRed
+                        : AppColors.textMuted,
                     size: 20,
                   ),
                   const SizedBox(width: 12),
@@ -300,13 +345,18 @@ class _SidebarItemState extends State<_SidebarItem> {
                     child: Text(
                       widget.label,
                       style: widget.isActive
-                          ? AppTextStyles.sidebarItemActive.copyWith(color: AppColors.accentRed)
+                          ? AppTextStyles.sidebarItemActive.copyWith(
+                              color: AppColors.accentRed,
+                            )
                           : AppTextStyles.sidebarItem,
                     ),
                   ),
                   if (widget.badge != null)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.accentRed,
                         borderRadius: BorderRadius.circular(12),

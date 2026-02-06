@@ -1,11 +1,16 @@
 import 'package:dio/dio.dart';
 
 class ApiService {
-  final Dio _dio = Dio(BaseOptions(
-    baseUrl: const String.fromEnvironment('API_URL', defaultValue: 'https://api.fixxev.in/api'),
-    connectTimeout: const Duration(seconds: 10),
-    receiveTimeout: const Duration(seconds: 10),
-  ));
+  final Dio _dio = Dio(
+    BaseOptions(
+      baseUrl: const String.fromEnvironment(
+        'API_URL',
+        defaultValue: 'http://localhost:5001/api',
+      ),
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 10),
+    ),
+  );
 
   // --- Services ---
   Future<List<dynamic>> getServices() async {
@@ -36,6 +41,32 @@ class ApiService {
       throw Exception('Failed to load products: $e');
     }
   }
+
+  // --- New Products System ---
+  Future<List<dynamic>> getCategories() async {
+    try {
+      final response = await _dio.get('/categories');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load categories: $e');
+    }
+  }
+
+  Future<List<dynamic>> getNewProducts({String? categoryId}) async {
+    try {
+      final queryParams = categoryId != null
+          ? {'categoryId': categoryId}
+          : null;
+      final response = await _dio.get(
+        '/new-products',
+        queryParameters: queryParams,
+      );
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load new products: $e');
+    }
+  }
+
   // --- Blogs ---
   Future<List<dynamic>> getBlogs() async {
     try {

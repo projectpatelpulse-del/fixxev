@@ -11,20 +11,27 @@ class ApiService {
   static SharedPreferences? _prefs;
 
   ApiService._internal() {
-    _dio = Dio(BaseOptions(
-      baseUrl: const String.fromEnvironment('API_URL', defaultValue: 'https://api.fixxev.in/api'),
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-    ));
+    _dio = Dio(
+      BaseOptions(
+        baseUrl: const String.fromEnvironment(
+          'API_URL',
+          defaultValue: 'http://localhost:5001/api',
+        ),
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+      ),
+    );
 
-    _dio.interceptors.add(InterceptorsWrapper(
-      onRequest: (options, handler) async {
-        if (_token != null) {
-          options.headers['Authorization'] = 'Bearer $_token';
-        }
-        return handler.next(options);
-      },
-    ));
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          if (_token != null) {
+            options.headers['Authorization'] = 'Bearer $_token';
+          }
+          return handler.next(options);
+        },
+      ),
+    );
   }
 
   static Future<void> init() async {
@@ -35,18 +42,21 @@ class ApiService {
   // --- Auth ---
   Future<Map<String, dynamic>> login(String email, String password) async {
     try {
-      final response = await _dio.post('/auth/login', data: {'email': email, 'password': password});
+      final response = await _dio.post(
+        '/auth/login',
+        data: {'email': email, 'password': password},
+      );
       _token = response.data['token'];
       _currentAdmin = response.data['admin'];
-      
+
       if (_prefs != null && _token != null) {
         await _prefs!.setString('auth_token', _token!);
       }
-      
+
       return response.data;
     } catch (e) {
       if (e is DioException && e.response != null) {
-         throw e.response?.data['error'] ?? 'Login failed';
+        throw e.response?.data['error'] ?? 'Login failed';
       }
       throw Exception('Login failed: $e');
     }
@@ -77,10 +87,10 @@ class ApiService {
 
   Future<void> changePassword(String oldPassword, String newPassword) async {
     try {
-      await _dio.post('/auth/change-password', data: {
-        'oldPassword': oldPassword,
-        'newPassword': newPassword,
-      });
+      await _dio.post(
+        '/auth/change-password',
+        data: {'oldPassword': oldPassword, 'newPassword': newPassword},
+      );
     } catch (e) {
       if (e is DioException && e.response != null) {
         throw e.response?.data['error'] ?? 'Failed to change password';
@@ -143,7 +153,7 @@ class ApiService {
       throw Exception('Failed to load team: $e');
     }
   }
-  
+
   Future<dynamic> createTeamMember(Map<String, dynamic> memberData) async {
     try {
       final response = await _dio.post('/team', data: memberData);
@@ -179,7 +189,7 @@ class ApiService {
       throw Exception('Failed to load products: $e');
     }
   }
-  
+
   Future<dynamic> createProduct(Map<String, dynamic> productData) async {
     try {
       final response = await _dio.post('/products', data: productData);
@@ -203,6 +213,51 @@ class ApiService {
       await _dio.delete('/products/$id');
     } catch (e) {
       throw Exception('Failed to delete product: $e');
+    }
+  }
+
+  // --- Categories ---
+  Future<List<dynamic>> getCategories() async {
+    try {
+      final response = await _dio.get('/categories');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load categories: $e');
+    }
+  }
+
+  Future<dynamic> createCategory(Map<String, dynamic> categoryData) async {
+    try {
+      final response = await _dio.post('/categories', data: categoryData);
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to add category: $e');
+    }
+  }
+
+  Future<dynamic> updateCategory(String id, Map<String, dynamic> data) async {
+    try {
+      final response = await _dio.put('/categories/$id', data: data);
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to update category: $e');
+    }
+  }
+
+  Future<void> deleteCategory(String id) async {
+    try {
+      await _dio.delete('/categories/$id');
+    } catch (e) {
+      throw Exception('Failed to delete category: $e');
+    }
+  }
+
+  Future<dynamic> toggleCategoryStatus(String id) async {
+    try {
+      final response = await _dio.patch('/categories/$id/toggle-status');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to toggle category status: $e');
     }
   }
 
@@ -325,7 +380,10 @@ class ApiService {
     }
   }
 
-  Future<void> updatePageContent(String pageName, Map<String, dynamic> content) async {
+  Future<void> updatePageContent(
+    String pageName,
+    Map<String, dynamic> content,
+  ) async {
     try {
       await _dio.post('/page-content/$pageName', data: {'content': content});
     } catch (e) {
@@ -363,7 +421,9 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getAboutSections() async {
     try {
       final response = await _dio.get('/about-sections');
-      return (response.data as List).map((e) => Map<String, dynamic>.from(e)).toList();
+      return (response.data as List)
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     } catch (e) {
       return [];
     }
@@ -378,7 +438,10 @@ class ApiService {
     }
   }
 
-  Future<dynamic> updateAboutSection(String id, Map<String, dynamic> data) async {
+  Future<dynamic> updateAboutSection(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     try {
       final response = await _dio.put('/about-sections/$id', data: data);
       return response.data;
@@ -407,7 +470,9 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getFranchiseTypes() async {
     try {
       final response = await _dio.get('/franchise-types');
-      return (response.data as List).map((e) => Map<String, dynamic>.from(e)).toList();
+      return (response.data as List)
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     } catch (e) {
       return [];
     }
@@ -422,7 +487,10 @@ class ApiService {
     }
   }
 
-  Future<dynamic> updateFranchiseType(String id, Map<String, dynamic> data) async {
+  Future<dynamic> updateFranchiseType(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
     try {
       final response = await _dio.put('/franchise-types/$id', data: data);
       return response.data;
@@ -451,7 +519,9 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getCKDFeatures() async {
     try {
       final response = await _dio.get('/ckd-features');
-      return (response.data as List).map((e) => Map<String, dynamic>.from(e)).toList();
+      return (response.data as List)
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     } catch (e) {
       return [];
     }
@@ -488,6 +558,59 @@ class ApiService {
       await _dio.post('/ckd-features/seed');
     } catch (e) {
       throw Exception('Failed to seed CKD features: $e');
+    }
+  }
+
+  // --- New Products ---
+  Future<List<dynamic>> getNewProducts() async {
+    try {
+      final response = await _dio.get('/new-products');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load new products: $e');
+    }
+  }
+
+  Future<dynamic> getNewProduct(String id) async {
+    try {
+      final response = await _dio.get('/new-products/$id');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load product details: $e');
+    }
+  }
+
+  Future<dynamic> createNewProduct(Map<String, dynamic> data) async {
+    try {
+      final response = await _dio.post('/new-products', data: data);
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to create new product: $e');
+    }
+  }
+
+  Future<dynamic> updateNewProduct(String id, Map<String, dynamic> data) async {
+    try {
+      final response = await _dio.put('/new-products/$id', data: data);
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to update product: $e');
+    }
+  }
+
+  Future<void> deleteNewProduct(String id) async {
+    try {
+      await _dio.delete('/new-products/$id');
+    } catch (e) {
+      throw Exception('Failed to delete product: $e');
+    }
+  }
+
+  Future<void> toggleNewProductStatus(String id) async {
+    try {
+      await _dio.patch('/new-products/$id/toggle-status');
+    } catch (e) {
+      throw Exception('Failed to toggle product status: $e');
     }
   }
 
