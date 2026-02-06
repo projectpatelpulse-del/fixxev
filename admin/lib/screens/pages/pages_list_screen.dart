@@ -73,13 +73,7 @@ class _PagesListScreenState extends State<PagesListScreen> {
         'icon': Icons.build_outlined,
         'route': '/pages/services',
       },
-      {
-        'name': 'Products Page',
-        'slug': 'products',
-        'description': 'Product catalog and details',
-        'icon': Icons.inventory_2_outlined,
-        'route': '/pages/products',
-      },
+
       {
         'name': 'Blog Page',
         'slug': 'blog',
@@ -134,22 +128,28 @@ class _PagesListScreenState extends State<PagesListScreen> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppColors.backgroundDark,
-      drawer: isMobile ? const Drawer(child: AdminSidebar(currentRoute: '/pages')) : null,
-      appBar: isMobile ? AppBar(
-        backgroundColor: AppColors.sidebarDark,
-        elevation: 0,
-        leading: Builder(builder: (context) => IconButton(
-          icon: const Icon(Icons.menu, color: Colors.white),
-          onPressed: () => Scaffold.of(context).openDrawer(),
-        )),
-        title: Text('Pages', style: AppTextStyles.heading3),
-        actions: [
-          IconButton(
-            onPressed: _loadPageUpdates,
-            icon: const Icon(Icons.refresh, color: Colors.white),
-          ),
-        ],
-      ) : null,
+      drawer: isMobile
+          ? const Drawer(child: AdminSidebar(currentRoute: '/pages'))
+          : null,
+      appBar: isMobile
+          ? AppBar(
+              backgroundColor: AppColors.sidebarDark,
+              elevation: 0,
+              leading: Builder(
+                builder: (context) => IconButton(
+                  icon: const Icon(Icons.menu, color: Colors.white),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              ),
+              title: Text('Pages', style: AppTextStyles.heading3),
+              actions: [
+                IconButton(
+                  onPressed: _loadPageUpdates,
+                  icon: const Icon(Icons.refresh, color: Colors.white),
+                ),
+              ],
+            )
+          : null,
       body: Row(
         children: [
           if (!isMobile) const AdminSidebar(currentRoute: '/pages'),
@@ -184,11 +184,14 @@ class _PagesListScreenState extends State<PagesListScreen> {
                         else
                           IconButton(
                             onPressed: _loadPageUpdates,
-                            icon: const Icon(Icons.refresh, color: AppColors.textMuted),
+                            icon: const Icon(
+                              Icons.refresh,
+                              color: AppColors.textMuted,
+                            ),
                           ),
                       ],
                     ),
-                  
+
                   if (!isMobile) const SizedBox(height: 40),
 
                   // Pages grid
@@ -196,10 +199,14 @@ class _PagesListScreenState extends State<PagesListScreen> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: isMobile ? 1 : _calculateCrossAxisCount(screenWidth, 300),
+                      crossAxisCount: isMobile
+                          ? 1
+                          : _calculateCrossAxisCount(screenWidth, 300),
                       crossAxisSpacing: 24,
                       mainAxisSpacing: 24,
-                      childAspectRatio: isMobile ? (screenWidth < 600 ? 1.5 : 2.0) : 1.2,
+                      childAspectRatio: isMobile
+                          ? (screenWidth < 600 ? 1.5 : 2.0)
+                          : 1.2,
                     ),
                     itemCount: pages.length,
                     itemBuilder: (context, index) {
@@ -267,7 +274,9 @@ class _PageCardState extends State<_PageCard> {
             color: AppColors.cardDark,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: _isHovered ? AppColors.accentRed.withOpacity(0.5) : Colors.transparent,
+              color: _isHovered
+                  ? AppColors.accentRed.withOpacity(0.5)
+                  : Colors.transparent,
             ),
             boxShadow: _isHovered
                 ? [
@@ -291,7 +300,11 @@ class _PageCardState extends State<_PageCard> {
                       color: AppColors.accentRed.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(widget.icon, color: AppColors.accentRed, size: 24),
+                    child: Icon(
+                      widget.icon,
+                      color: AppColors.accentRed,
+                      size: 24,
+                    ),
                   ),
                   AnimatedOpacity(
                     duration: const Duration(milliseconds: 200),
@@ -302,7 +315,11 @@ class _PageCardState extends State<_PageCard> {
                         color: AppColors.accentRed,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.edit, color: Colors.white, size: 16),
+                      child: const Icon(
+                        Icons.edit,
+                        color: Colors.white,
+                        size: 16,
+                      ),
                     ),
                   ),
                 ],

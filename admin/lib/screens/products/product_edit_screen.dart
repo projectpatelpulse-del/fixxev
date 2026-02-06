@@ -17,7 +17,7 @@ class ProductEditScreen extends StatefulWidget {
 class _ProductEditScreenState extends State<ProductEditScreen> {
   final ApiService _apiService = ApiService();
   final CloudinaryService _cloudinaryService = CloudinaryService();
-  
+
   late TextEditingController _nameController;
   late TextEditingController _catController;
   late TextEditingController _priceController;
@@ -25,7 +25,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   late TextEditingController _imgController;
   late TextEditingController _subtitleController;
   String _status = 'In Stock';
-  
+
   bool _isUploading = false;
   bool _isSaving = false;
   bool _isEditing = false;
@@ -34,32 +34,64 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   void initState() {
     super.initState();
     _isEditing = widget.product != null;
-    _nameController = TextEditingController(text: _isEditing ? widget.product!['name'] : '');
-    _catController = TextEditingController(text: _isEditing ? widget.product!['category'] : '');
-    _priceController = TextEditingController(text: _isEditing ? widget.product!['price'] : '');
-    _stockController = TextEditingController(text: _isEditing ? widget.product!['stock'] : '');
-    _imgController = TextEditingController(text: _isEditing ? (widget.product!['image'] ?? '') : '');
-    _subtitleController = TextEditingController(text: _isEditing ? (widget.product!['subtitle'] ?? '') : '');
-    _status = _isEditing ? (widget.product!['status'] ?? 'In Stock') : 'In Stock';
+    _nameController = TextEditingController(
+      text: _isEditing ? widget.product!['name'] : '',
+    );
+    _catController = TextEditingController(
+      text: _isEditing ? widget.product!['category'] : '',
+    );
+    _priceController = TextEditingController(
+      text: _isEditing ? widget.product!['price'] : '',
+    );
+    _stockController = TextEditingController(
+      text: _isEditing ? widget.product!['stock'] : '',
+    );
+    _imgController = TextEditingController(
+      text: _isEditing ? (widget.product!['image'] ?? '') : '',
+    );
+    _subtitleController = TextEditingController(
+      text: _isEditing ? (widget.product!['subtitle'] ?? '') : '',
+    );
+    _status = _isEditing
+        ? (widget.product!['status'] ?? 'In Stock')
+        : 'In Stock';
+  }
+
+  int? _originalSize;
+  int? _compressedSize;
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   Future<void> _pickAndUploadImage() async {
     try {
       final picker = ImagePicker();
       final image = await picker.pickImage(source: ImageSource.gallery);
-      
+
       if (image != null) {
         setState(() => _isUploading = true);
-        final url = await _cloudinaryService.uploadImage(image);
-        
+        final result = await _cloudinaryService.uploadImageWithDetails(image);
+
         if (mounted) {
           setState(() {
             _isUploading = false;
-            if (url != null) {
+            if (result != null) {
+              final url = result['url'];
+              _originalSize = result['originalSize'];
+              _compressedSize = result['compressedSize'];
               _imgController.text = url;
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Image uploaded!')));
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Image uploaded!')));
             } else {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Upload failed. Check console for details.')));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Upload failed. Check console for details.'),
+                ),
+              );
             }
           });
         }
@@ -67,23 +99,27 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isUploading = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
 
   Future<void> _saveProduct() async {
-    if (_nameController.text.trim().isEmpty || 
-        _catController.text.trim().isEmpty || 
+    if (_nameController.text.trim().isEmpty ||
+        _catController.text.trim().isEmpty ||
         _priceController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in Name, Category, and Price.'))
+        const SnackBar(
+          content: Text('Please fill in Name, Category, and Price.'),
+        ),
       );
       return;
     }
 
     setState(() => _isSaving = true);
-    
+
     final data = {
       'name': _nameController.text.trim(),
       'category': _catController.text.trim(),
@@ -102,13 +138,17 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_isEditing ? 'Product updated!' : 'Product added!'))
+          SnackBar(
+            content: Text(_isEditing ? 'Product updated!' : 'Product added!'),
+          ),
         );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -164,14 +204,24 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
               ),
               const SizedBox(width: 16),
-              Text(_isEditing ? 'Edit Product' : 'Add New Product', style: AppTextStyles.heading2),
+              Text(
+                _isEditing ? 'Edit Product' : 'Add New Product',
+                style: AppTextStyles.heading2,
+              ),
             ],
           ),
           ElevatedButton.icon(
             onPressed: _isSaving ? null : _saveProduct,
-            icon: _isSaving 
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.save),
+            icon: _isSaving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.save),
             label: Text(_isSaving ? 'Saving...' : 'Save Product'),
           ),
         ],
@@ -193,7 +243,10 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
           _buildTextField(_nameController, 'e.g. Smart Diagnostic Kit'),
           const SizedBox(height: 24),
           _buildLabel('Subtitle / Brief Description'),
-          _buildTextField(_subtitleController, 'e.g. Professional tool for EV diagnosis'),
+          _buildTextField(
+            _subtitleController,
+            'e.g. Professional tool for EV diagnosis',
+          ),
           const SizedBox(height: 24),
           Row(
             children: [
@@ -202,7 +255,10 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildLabel('Category'),
-                    _buildTextField(_catController, 'e.g. Tools, Infrastructure'),
+                    _buildTextField(
+                      _catController,
+                      'e.g. Tools, Infrastructure',
+                    ),
                   ],
                 ),
               ),
@@ -219,9 +275,16 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: AppColors.sidebarDark,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
-                      items: ['In Stock', 'Low Stock', 'Out of Stock'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                      items: ['In Stock', 'Low Stock', 'Out of Stock']
+                          .map(
+                            (s) => DropdownMenuItem(value: s, child: Text(s)),
+                          )
+                          .toList(),
                       onChanged: (val) => setState(() => _status = val!),
                     ),
                   ],
@@ -257,13 +320,25 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
           _buildLabel('Product Image'),
           Row(
             children: [
-              Expanded(child: _buildTextField(_imgController, 'Paste image URL or upload...')),
+              Expanded(
+                child: _buildTextField(
+                  _imgController,
+                  'Paste image URL or upload...',
+                ),
+              ),
               const SizedBox(width: 12),
               ElevatedButton.icon(
                 onPressed: _isUploading ? null : _pickAndUploadImage,
-                icon: _isUploading 
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.cloud_upload_outlined, size: 18),
+                icon: _isUploading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.cloud_upload_outlined, size: 18),
                 label: Text(_isUploading ? 'Uploading...' : 'Upload'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.sidebarDark,
@@ -272,6 +347,30 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
               ),
             ],
           ),
+          if (_originalSize != null && _compressedSize != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: Row(
+                children: [
+                  Text(
+                    'Original: ${_formatBytes(_originalSize!)}',
+                    style: const TextStyle(
+                      color: AppColors.textGrey,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Text(
+                    'Compressed: ${_formatBytes(_compressedSize!)}',
+                    style: const TextStyle(
+                      color: AppColors.success,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -297,7 +396,9 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.network(
-                  _imgController.text.isNotEmpty ? _imgController.text : 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800',
+                  _imgController.text.isNotEmpty
+                      ? _imgController.text
+                      : 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800',
                   height: 180,
                   width: double.infinity,
                   fit: BoxFit.cover,
@@ -305,7 +406,11 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                   errorBuilder: (_, __, ___) => Container(
                     height: 180,
                     color: AppColors.sidebarDark,
-                    child: const Icon(Icons.shopping_bag_outlined, size: 48, color: AppColors.textMuted),
+                    child: const Icon(
+                      Icons.shopping_bag_outlined,
+                      size: 48,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -313,20 +418,47 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(_catController.text.isEmpty ? 'Category' : _catController.text, style: AppTextStyles.label),
+                  Text(
+                    _catController.text.isEmpty
+                        ? 'Category'
+                        : _catController.text,
+                    style: AppTextStyles.label,
+                  ),
                   _buildStatusBadge(_status),
                 ],
               ),
               const SizedBox(height: 8),
-              Text(_nameController.text.isEmpty ? 'Product Name' : _nameController.text, style: AppTextStyles.heading3),
+              Text(
+                _nameController.text.isEmpty
+                    ? 'Product Name'
+                    : _nameController.text,
+                style: AppTextStyles.heading3,
+              ),
               const SizedBox(height: 4),
-              Text(_subtitleController.text.isEmpty ? 'Short subtitle...' : _subtitleController.text, style: AppTextStyles.bodySmall.copyWith(color: AppColors.textGrey)),
+              Text(
+                _subtitleController.text.isEmpty
+                    ? 'Short subtitle...'
+                    : _subtitleController.text,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textGrey,
+                ),
+              ),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(_priceController.text.isEmpty ? '₹0.00' : _priceController.text, style: AppTextStyles.heading3.copyWith(color: AppColors.accentRed)),
-                  Text('Stock: ${_stockController.text.isEmpty ? '0' : _stockController.text}', style: AppTextStyles.bodySmall),
+                  Text(
+                    _priceController.text.isEmpty
+                        ? '₹0.00'
+                        : _priceController.text,
+                    style: AppTextStyles.heading3.copyWith(
+                      color: AppColors.accentRed,
+                    ),
+                  ),
+                  Text(
+                    'Stock: ${_stockController.text.isEmpty ? '0' : _stockController.text}',
+                    style: AppTextStyles.bodySmall,
+                  ),
                 ],
               ),
             ],
@@ -348,18 +480,32 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: color.withOpacity(0.5)),
       ),
-      child: Text(status.toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
+      child: Text(
+        status.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      ),
     );
   }
 
   Widget _buildLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(label, style: AppTextStyles.label.copyWith(color: Colors.white)),
+      child: Text(
+        label,
+        style: AppTextStyles.label.copyWith(color: Colors.white),
+      ),
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String hint, {int maxLines = 1}) {
+  Widget _buildTextField(
+    TextEditingController controller,
+    String hint, {
+    int maxLines = 1,
+  }) {
     return TextField(
       controller: controller,
       maxLines: maxLines,
@@ -367,10 +513,15 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       style: AppTextStyles.bodyLarge,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
+        hintStyle: AppTextStyles.bodyMedium.copyWith(
+          color: AppColors.textMuted,
+        ),
         filled: true,
         fillColor: AppColors.sidebarDark,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
       ),
     );
   }

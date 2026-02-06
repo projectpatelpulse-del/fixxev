@@ -19,7 +19,8 @@ class SubPageHero extends StatefulWidget {
   State<SubPageHero> createState() => _SubPageHeroState();
 }
 
-class _SubPageHeroState extends State<SubPageHero> with SingleTickerProviderStateMixin {
+class _SubPageHeroState extends State<SubPageHero>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
 
@@ -31,9 +32,10 @@ class _SubPageHeroState extends State<SubPageHero> with SingleTickerProviderStat
       duration: const Duration(seconds: 20),
     )..repeat(reverse: true);
 
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.15).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.linear),
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 1.15,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.linear));
   }
 
   @override
@@ -58,16 +60,15 @@ class _SubPageHeroState extends State<SubPageHero> with SingleTickerProviderStat
             child: Opacity(
               opacity: 0.05,
               child: Image.network(
-                'https://t3.ftcdn.net/jpg/02/09/53/11/360_F_209531103_vK0N9zKq5Q0q5Q0q5Q0q5Q0q5Q0q5Q0q.jpg',
+                'https://www.transparenttextures.com/patterns/carbon-fibre.png',
                 repeat: ImageRepeat.repeat,
+                errorBuilder: (context, error, stackTrace) =>
+                    Container(color: Colors.white.withOpacity(0.02)),
               ),
             ),
           ),
-          
-          if (isMobile)
-            _buildMobileLayout()
-          else
-            _buildDesktopLayout(),
+
+          if (isMobile) _buildMobileLayout() else _buildDesktopLayout(),
         ],
       ),
     );
@@ -171,7 +172,17 @@ class _SubPageHeroState extends State<SubPageHero> with SingleTickerProviderStat
         Positioned.fill(
           child: Opacity(
             opacity: 0.4,
-            child: Image.network(widget.imageUrl, fit: BoxFit.cover),
+            child: Image.network(
+              widget.imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [AppColors.primaryNavy, AppColors.secondary],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
         Container(

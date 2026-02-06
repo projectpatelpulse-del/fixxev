@@ -3,8 +3,6 @@ import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/core/theme/app_text_styles.dart';
 import 'package:fixxev_admin/widgets/sidebar.dart';
 import 'package:fixxev_admin/core/services/api_service.dart';
-import 'package:fixxev_admin/core/services/cloudinary_service.dart';
-import 'package:image_picker/image_picker.dart';
 
 class BlogListScreen extends StatefulWidget {
   const BlogListScreen({super.key});
@@ -15,9 +13,7 @@ class BlogListScreen extends StatefulWidget {
 
 class _BlogListScreenState extends State<BlogListScreen> {
   final ApiService _apiService = ApiService();
-  final CloudinaryService _cloudinaryService = CloudinaryService();
   late Future<List<dynamic>> _blogsFuture;
-  bool _isUploading = false;
 
   // Default blogs for seeding
   final _defaultBlogs = [
@@ -25,22 +21,28 @@ class _BlogListScreenState extends State<BlogListScreen> {
       'title': 'The Future of EV After-Sales in India',
       'date': 'Oct 24, 2024',
       'category': 'INDUSTRY',
-      'image': 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=800',
-      'excerpt': 'Why a standardized service network is the key to unlocking mass EV adoption in the Indian market.',
+      'image':
+          'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=800',
+      'excerpt':
+          'Why a standardized service network is the key to unlocking mass EV adoption in the Indian market.',
     },
     {
       'title': 'Fixx EV Launches 50th Service Center',
       'date': 'Nov 12, 2024',
       'category': 'NEWS',
-      'image': 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800',
-      'excerpt': 'Milestone achievement as we expand our footprint across North India cities.',
+      'image':
+          'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800',
+      'excerpt':
+          'Milestone achievement as we expand our footprint across North India cities.',
     },
     {
       'title': 'How Modular Showrooms are Changing Retail',
       'date': 'Dec 05, 2024',
       'category': 'TECHNOLOGY',
-      'image': 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800',
-      'excerpt': 'Exploring the advantages of rapid deployment CKD containers for new franchisees.',
+      'image':
+          'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800',
+      'excerpt':
+          'Exploring the advantages of rapid deployment CKD containers for new franchisees.',
     },
   ];
 
@@ -62,39 +64,21 @@ class _BlogListScreenState extends State<BlogListScreen> {
     }
     _refreshBlogs();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Default blog posts seeded!')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Default blog posts seeded!')),
+      );
     }
   }
 
   Future<void> _navigateToEdit([dynamic blog]) async {
     final result = await Navigator.pushNamed(
-      context, 
+      context,
       blog == null ? '/blog/new' : '/blog/edit',
       arguments: blog,
     );
     if (result == true) {
       _refreshBlogs();
     }
-  }
-
-  String _formatDate(DateTime date) {
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return "${months[date.month - 1]} ${date.day.toString().padLeft(2, '0')}, ${date.year}";
-  }
-
-  Widget _buildField(String label, TextEditingController controller, {int maxLines = 1}) {
-    return TextField(
-      controller: controller,
-      maxLines: maxLines,
-      style: AppTextStyles.bodyLarge,
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: AppTextStyles.label,
-        filled: true,
-        fillColor: AppColors.sidebarDark,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-      ),
-    );
   }
 
   @override
@@ -126,7 +110,9 @@ class _BlogListScreenState extends State<BlogListScreen> {
                             onPressed: _seedData,
                             icon: const Icon(Icons.cloud_upload),
                             label: const Text('Seed Default Data'),
-                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.sidebarDark),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.sidebarDark,
+                            ),
                           ),
                           const SizedBox(width: 16),
                           ElevatedButton.icon(
@@ -152,7 +138,12 @@ class _BlogListScreenState extends State<BlogListScreen> {
                         return const Center(child: CircularProgressIndicator());
                       }
                       if (snapshot.hasError) {
-                        return Center(child: Text('Error: ${snapshot.error}', style: TextStyle(color: AppColors.error)));
+                        return Center(
+                          child: Text(
+                            'Error: ${snapshot.error}',
+                            style: TextStyle(color: AppColors.error),
+                          ),
+                        );
                       }
 
                       final blogs = snapshot.data ?? [];
@@ -162,9 +153,16 @@ class _BlogListScreenState extends State<BlogListScreen> {
                           child: Column(
                             children: [
                               const SizedBox(height: 48),
-                              const Icon(Icons.article_outlined, size: 48, color: AppColors.textGrey),
+                              const Icon(
+                                Icons.article_outlined,
+                                size: 48,
+                                color: AppColors.textGrey,
+                              ),
                               const SizedBox(height: 16),
-                              Text('No blog posts found.', style: AppTextStyles.bodyMedium),
+                              Text(
+                                'No blog posts found.',
+                                style: AppTextStyles.bodyMedium,
+                              ),
                             ],
                           ),
                         );
@@ -176,7 +174,9 @@ class _BlogListScreenState extends State<BlogListScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
-                          children: blogs.map((post) => _buildPostRow(post)).toList(),
+                          children: blogs
+                              .map((post) => _buildPostRow(post))
+                              .toList(),
                         ),
                       );
                     },
@@ -225,21 +225,23 @@ class _BlogListScreenState extends State<BlogListScreen> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.info.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         post['category'] ?? '',
-                        style: AppTextStyles.bodySmall.copyWith(color: AppColors.info),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.info,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Text(
-                      post['date'] ?? '',
-                      style: AppTextStyles.bodySmall,
-                    ),
+                    Text(post['date'] ?? '', style: AppTextStyles.bodySmall),
                   ],
                 ),
               ],
@@ -288,7 +290,10 @@ class _BlogListScreenState extends State<BlogListScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.cardDark,
         title: Text('Delete Post?', style: AppTextStyles.heading3),
-        content: Text('This action cannot be undone.', style: AppTextStyles.bodyMedium),
+        content: Text(
+          'This action cannot be undone.',
+          style: AppTextStyles.bodyMedium,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -302,7 +307,9 @@ class _BlogListScreenState extends State<BlogListScreen> {
                 if (mounted) Navigator.pop(context);
               } catch (e) {
                 if (mounted) {
-                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('Error: $e')));
                 }
               }
             },

@@ -52,11 +52,17 @@ class ApiService {
     }
   }
 
-  Future<List<dynamic>> getNewProducts({String? categoryId}) async {
+  Future<List<dynamic>> getNewProducts({
+    String? categoryId,
+    int page = 1,
+    int limit = 10,
+  }) async {
     try {
-      final queryParams = categoryId != null
-          ? {'categoryId': categoryId}
-          : null;
+      final queryParams = {
+        if (categoryId != null) 'categoryId': categoryId,
+        'page': page,
+        'limit': limit,
+      };
       final response = await _dio.get(
         '/new-products',
         queryParameters: queryParams,

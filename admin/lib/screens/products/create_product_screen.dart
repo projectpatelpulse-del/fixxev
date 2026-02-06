@@ -75,17 +75,32 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
     }
   }
 
+  int? _originalSize;
+  int? _compressedSize;
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
   Future<void> _pickImage() async {
     final picker = ImagePicker();
     final image = await picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
       setState(() => _isUploading = true);
       try {
-        final url = await _cloudinaryService.uploadImage(image);
-        setState(() {
-          _imageUrl = url;
-          _isUploading = false;
-        });
+        final result = await _cloudinaryService.uploadImageWithDetails(image);
+        if (result != null) {
+          setState(() {
+            _imageUrl = result['url'];
+            _originalSize = result['originalSize'];
+            _compressedSize = result['compressedSize'];
+            _isUploading = false;
+          });
+        } else {
+          setState(() => _isUploading = false);
+        }
       } catch (e) {
         setState(() => _isUploading = false);
         if (mounted)
@@ -191,6 +206,36 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text('Product Image', style: AppTextStyles.label),
+                      if (_originalSize != null && _compressedSize != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.sidebarDark,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                'Original: ${_formatBytes(_originalSize!)}',
+                                style: const TextStyle(
+                                  color: AppColors.textGrey,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Compressed: ${_formatBytes(_compressedSize!)}',
+                                style: const TextStyle(
+                                  color: AppColors.success,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(width: 48),

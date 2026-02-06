@@ -17,13 +17,13 @@ class ServiceEditScreen extends StatefulWidget {
 class _ServiceEditScreenState extends State<ServiceEditScreen> {
   final ApiService _apiService = ApiService();
   final CloudinaryService _cloudinaryService = CloudinaryService();
-  
+
   late TextEditingController _titleController;
   late TextEditingController _catController;
   late TextEditingController _descController;
   late TextEditingController _imgController;
   String _status = 'Active';
-  
+
   bool _isSaving = false;
   bool _isUploading = false;
   bool _isEditing = false;
@@ -32,10 +32,18 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
   void initState() {
     super.initState();
     _isEditing = widget.service != null;
-    _titleController = TextEditingController(text: _isEditing ? widget.service!['title'] : '');
-    _catController = TextEditingController(text: _isEditing ? widget.service!['category'] : '');
-    _descController = TextEditingController(text: _isEditing ? (widget.service!['description'] ?? '') : '');
-    _imgController = TextEditingController(text: _isEditing ? (widget.service!['image'] ?? '') : '');
+    _titleController = TextEditingController(
+      text: _isEditing ? widget.service!['title'] : '',
+    );
+    _catController = TextEditingController(
+      text: _isEditing ? widget.service!['category'] : '',
+    );
+    _descController = TextEditingController(
+      text: _isEditing ? (widget.service!['description'] ?? '') : '',
+    );
+    _imgController = TextEditingController(
+      text: _isEditing ? (widget.service!['image'] ?? '') : '',
+    );
     _status = _isEditing ? (widget.service!['status'] ?? 'Active') : 'Active';
   }
 
@@ -43,19 +51,23 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
     try {
       final picker = ImagePicker();
       final image = await picker.pickImage(source: ImageSource.gallery);
-      
+
       if (image != null) {
         setState(() => _isUploading = true);
         final url = await _cloudinaryService.uploadImage(image);
-        
+
         if (mounted) {
           setState(() {
             _isUploading = false;
             if (url != null) {
               _imgController.text = url;
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Image uploaded!')));
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Image uploaded!')));
             } else {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Upload failed.')));
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Upload failed.')));
             }
           });
         }
@@ -63,23 +75,27 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isUploading = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
 
   Future<void> _saveService() async {
-    if (_titleController.text.trim().isEmpty || 
-        _catController.text.trim().isEmpty || 
+    if (_titleController.text.trim().isEmpty ||
+        _catController.text.trim().isEmpty ||
         _descController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in Title, Category, and Description.'))
+        const SnackBar(
+          content: Text('Please fill in Title, Category, and Description.'),
+        ),
       );
       return;
     }
 
     setState(() => _isSaving = true);
-    
+
     final data = {
       'title': _titleController.text.trim(),
       'category': _catController.text.trim(),
@@ -96,13 +112,17 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_isEditing ? 'Service updated!' : 'Service added!'))
+          SnackBar(
+            content: Text(_isEditing ? 'Service updated!' : 'Service added!'),
+          ),
         );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -158,14 +178,24 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
               ),
               const SizedBox(width: 16),
-              Text(_isEditing ? 'Edit Service' : 'Add New Service', style: AppTextStyles.heading2),
+              Text(
+                _isEditing ? 'Edit Service' : 'Add New Service',
+                style: AppTextStyles.heading2,
+              ),
             ],
           ),
           ElevatedButton.icon(
             onPressed: _isSaving ? null : _saveService,
-            icon: _isSaving 
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.save),
+            icon: _isSaving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.save),
             label: Text(_isSaving ? 'Saving...' : 'Save Service'),
           ),
         ],
@@ -184,7 +214,10 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildLabel('Service Title'),
-          _buildTextField(_titleController, 'e.g. Precision After-Sales Service'),
+          _buildTextField(
+            _titleController,
+            'e.g. Precision After-Sales Service',
+          ),
           const SizedBox(height: 24),
           Row(
             children: [
@@ -193,7 +226,10 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildLabel('Category'),
-                    _buildTextField(_catController, 'e.g. After-Sales, Warranty'),
+                    _buildTextField(
+                      _catController,
+                      'e.g. After-Sales, Warranty',
+                    ),
                   ],
                 ),
               ),
@@ -210,9 +246,16 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: AppColors.sidebarDark,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
-                      items: ['Active', 'Draft', 'Inactive'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                      items: ['Active', 'Draft', 'Inactive']
+                          .map(
+                            (s) => DropdownMenuItem(value: s, child: Text(s)),
+                          )
+                          .toList(),
                       onChanged: (val) => setState(() => _status = val!),
                     ),
                   ],
@@ -224,13 +267,25 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
           _buildLabel('Service Image'),
           Row(
             children: [
-              Expanded(child: _buildTextField(_imgController, 'Paste image URL or upload...')),
+              Expanded(
+                child: _buildTextField(
+                  _imgController,
+                  'Paste image URL or upload...',
+                ),
+              ),
               const SizedBox(width: 12),
               ElevatedButton.icon(
                 onPressed: _isUploading ? null : _pickAndUploadImage,
-                icon: _isUploading 
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.cloud_upload_outlined, size: 18),
+                icon: _isUploading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.cloud_upload_outlined, size: 18),
                 label: Text(_isUploading ? 'Uploading...' : 'Upload'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.sidebarDark,
@@ -241,7 +296,11 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
           ),
           const SizedBox(height: 24),
           _buildLabel('Full Description'),
-          _buildTextField(_descController, 'Detailed explanation of the service...', maxLines: 5),
+          _buildTextField(
+            _descController,
+            'Detailed explanation of the service...',
+            maxLines: 5,
+          ),
         ],
       ),
     );
@@ -267,7 +326,9 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.network(
-                  _imgController.text.isNotEmpty ? _imgController.text : 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800',
+                  _imgController.text.isNotEmpty
+                      ? _imgController.text
+                      : 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800',
                   height: 180,
                   width: double.infinity,
                   fit: BoxFit.cover,
@@ -276,7 +337,11 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
                     height: 180,
                     width: double.infinity,
                     color: AppColors.sidebarDark,
-                    child: const Icon(Icons.image_outlined, size: 48, color: AppColors.textMuted),
+                    child: const Icon(
+                      Icons.image_outlined,
+                      size: 48,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -284,34 +349,57 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
               Row(
                 children: [
                   Container(
-                    width: 48, height: 48,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
                       color: AppColors.sidebarDark,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.build_circle_outlined, color: AppColors.accentBlue, size: 24),
+                    child: const Icon(
+                      Icons.build_circle_outlined,
+                      color: AppColors.accentBlue,
+                      size: 24,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   _buildStatusBadge(_status),
                 ],
               ),
               const SizedBox(height: 24),
-              Text(_titleController.text.isEmpty ? 'Service Title' : _titleController.text, style: AppTextStyles.heading3),
+              Text(
+                _titleController.text.isEmpty
+                    ? 'Service Title'
+                    : _titleController.text,
+                style: AppTextStyles.heading3,
+              ),
               const SizedBox(height: 12),
               Text(
-                _descController.text.isEmpty ? 'The description will appear here...' : _descController.text, 
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textGrey, height: 1.5),
+                _descController.text.isEmpty
+                    ? 'The description will appear here...'
+                    : _descController.text,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textGrey,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 24),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.sidebarDark,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  _catController.text.isEmpty ? 'CATEGORY' : _catController.text.toUpperCase(),
-                  style: AppTextStyles.label.copyWith(fontSize: 10, letterSpacing: 1.2),
+                  _catController.text.isEmpty
+                      ? 'CATEGORY'
+                      : _catController.text.toUpperCase(),
+                  style: AppTextStyles.label.copyWith(
+                    fontSize: 10,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
             ],
@@ -333,18 +421,32 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: color.withOpacity(0.5)),
       ),
-      child: Text(status.toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
+      child: Text(
+        status.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      ),
     );
   }
 
   Widget _buildLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(label, style: AppTextStyles.label.copyWith(color: Colors.white)),
+      child: Text(
+        label,
+        style: AppTextStyles.label.copyWith(color: Colors.white),
+      ),
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String hint, {int maxLines = 1}) {
+  Widget _buildTextField(
+    TextEditingController controller,
+    String hint, {
+    int maxLines = 1,
+  }) {
     return TextField(
       controller: controller,
       maxLines: maxLines,
@@ -352,10 +454,15 @@ class _ServiceEditScreenState extends State<ServiceEditScreen> {
       style: AppTextStyles.bodyLarge,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
+        hintStyle: AppTextStyles.bodyMedium.copyWith(
+          color: AppColors.textMuted,
+        ),
         filled: true,
         fillColor: AppColors.sidebarDark,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
       ),
     );
   }

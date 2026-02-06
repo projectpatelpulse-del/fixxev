@@ -18,25 +18,55 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final ApiService _apiService = ApiService();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  final ScrollController _scrollController = ScrollController();
   List<dynamic> _categories = [];
   List<dynamic> _products = [];
   String? _selectedCategoryId;
   bool _isLoading = true;
+  int _currentPage = 1;
+  final int _limit = 12;
+  bool _hasMore = true;
+  bool _isFetchingMore = false;
 
   @override
   void initState() {
     super.initState();
     _loadInitialData();
+    _scrollController.addListener(_scrollListener);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollListener() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      if (!_isFetchingMore && _hasMore && !_isLoading) {
+        _fetchMoreProducts();
+      }
+    }
   }
 
   Future<void> _loadInitialData() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _currentPage = 1;
+      _hasMore = true;
+    });
     try {
       final cats = await _apiService.getCategories();
-      final prods = await _apiService.getNewProducts();
+      final prods = await _apiService.getNewProducts(
+        categoryId: _selectedCategoryId,
+        page: _currentPage,
+        limit: _limit,
+      );
       setState(() {
         _categories = cats;
         _products = prods;
+        if (prods.length < _limit) _hasMore = false;
       });
     } catch (e) {
       debugPrint('Error loading initial data: $e');
@@ -45,14 +75,44 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
+  Future<void> _fetchMoreProducts() async {
+    setState(() => _isFetchingMore = true);
+    try {
+      _currentPage++;
+      final moreProds = await _apiService.getNewProducts(
+        categoryId: _selectedCategoryId,
+        page: _currentPage,
+        limit: _limit,
+      );
+      setState(() {
+        _products.addAll(moreProds);
+        if (moreProds.length < _limit) _hasMore = false;
+      });
+    } catch (e) {
+      debugPrint('Error fetching more products: $e');
+      _currentPage--;
+    } finally {
+      setState(() => _isFetchingMore = false);
+    }
+  }
+
   Future<void> _filterByCategory(String? categoryId) async {
     setState(() {
       _selectedCategoryId = categoryId;
       _isLoading = true;
+      _currentPage = 1;
+      _hasMore = true;
     });
     try {
-      final prods = await _apiService.getNewProducts(categoryId: categoryId);
-      setState(() => _products = prods);
+      final prods = await _apiService.getNewProducts(
+        categoryId: categoryId,
+        page: _currentPage,
+        limit: _limit,
+      );
+      setState(() {
+        _products = prods;
+        if (prods.length < _limit) _hasMore = false;
+      });
     } catch (e) {
       debugPrint('Error filtering products: $e');
     } finally {
@@ -86,6 +146,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           const SizedBox(height: 100), // Space for App Bar
                           Expanded(
                             child: SingleChildScrollView(
+                              controller: _scrollController,
                               padding: const EdgeInsets.all(24),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,6 +154,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   _buildHeaderSection(),
                                   const SizedBox(height: 32),
                                   _buildProductGrid(context),
+                                  if (_isFetchingMore)
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 32,
+                                      ),
+                                      child: Center(
+                                        child: CircularProgressIndicator(),
+                                      ),
+                                    ),
                                   const SizedBox(height: 40),
                                 ],
                               ),

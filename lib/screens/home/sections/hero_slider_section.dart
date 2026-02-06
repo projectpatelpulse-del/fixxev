@@ -203,7 +203,7 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
               if (isDesktop)
                 Positioned(
                   right: screenWidth * 0.05,
-                  top: screenHeight * 0.15,
+                  top: screenHeight * 0.08, // Moved higher up
                   child: _buildFloatingIcons(),
                 ),
               Positioned.fill(
@@ -225,18 +225,6 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
                 left: isMobile ? 24 : (isTablet ? 60 : 80),
                 child: _buildCarouselIndicators(),
               ),
-              if (!isMobile)
-                Positioned(
-                  right: isTablet ? 40 : 80,
-                  bottom: isTablet ? 80 : 110,
-                  child: Row(
-                    children: [
-                      _buildNavButton(Icons.arrow_back_ios_new, _previousSlide),
-                      const SizedBox(width: 12),
-                      _buildNavButton(Icons.arrow_forward_ios, _nextSlide),
-                    ],
-                  ),
-                ),
             ],
           ),
         );
@@ -475,40 +463,6 @@ class _HeroSliderSectionState extends State<HeroSliderSection>
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildNavButton(IconData icon, VoidCallback onPressed) {
-    return Material(
-      color: AppColors.accentRed.withAlpha(200),
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          width: 52,
-          height: 52,
-          child: Icon(icon, color: AppColors.textLight, size: 20),
-        ),
-      ),
-    );
-  }
-
-  void _previousSlide() {
-    final prevIndex = (_currentIndex - 1 + _slides.length) % _slides.length;
-    _pageController.animateToPage(
-      prevIndex,
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeInOutCubic,
-    );
-  }
-
-  void _nextSlide() {
-    final nextIndex = (_currentIndex + 1) % _slides.length;
-    _pageController.animateToPage(
-      nextIndex,
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeInOutCubic,
     );
   }
 }

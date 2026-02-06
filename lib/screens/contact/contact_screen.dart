@@ -105,13 +105,17 @@ class _ContactScreenState extends State<ContactScreen> {
                     SubPageHero(
                       title: content['heroTitle'] ?? 'Contact Us',
                       tagline: content['heroTagline'] ?? 'Get In Touch',
-                      imageUrl: content['heroImage'] ?? 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?ixlib=rb-4.0.3&auto=format&fit=crop&w=2560&h=1440&q=80',
+                      imageUrl:
+                          content['heroImage'] ??
+                          'https://i.pinimg.com/736x/dd/ec/23/ddec23b77d773c237682b95ae882dc1c.jpg',
                     ),
-                    
+
                     Container(
                       padding: EdgeInsets.symmetric(
                         vertical: 100,
-                        horizontal: MediaQuery.of(context).size.width < 768 ? 20 : 80,
+                        horizontal: MediaQuery.of(context).size.width < 768
+                            ? 20
+                            : 80,
                       ),
                       color: Colors.white,
                       child: Center(
@@ -120,38 +124,49 @@ class _ContactScreenState extends State<ContactScreen> {
                           child: Column(
                             children: [
                               SectionHeader(
-                                title: content['sectionTitle'] ?? 'Ready to Fix Your EV?',
-                                subtitle: content['sectionSubtitle'] ?? 'Visit our center or send us a message',
+                                title:
+                                    content['sectionTitle'] ??
+                                    'Ready to Fix Your EV?',
+                                subtitle:
+                                    content['sectionSubtitle'] ??
+                                    'Visit our center or send us a message',
                                 centered: true,
                               ),
                               const SizedBox(height: 60),
-                              
+
                               // Form Toggle - Moved above the forms
                               Container(
-                                constraints: const BoxConstraints(maxWidth: 600),
+                                constraints: const BoxConstraints(
+                                  maxWidth: 600,
+                                ),
                                 padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
                                   color: Colors.grey.shade100,
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Colors.grey.shade300),
+                                  border: Border.all(
+                                    color: Colors.grey.shade300,
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
                                     _buildToggleButton(0, 'General Inquiry'),
-                                    _buildToggleButton(1, 'Franchise Application'),
+                                    _buildToggleButton(
+                                      1,
+                                      'Franchise Application',
+                                    ),
                                   ],
                                 ),
                               ),
-                              
+
                               const SizedBox(height: 60),
-    
+
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   // FRANCHISE MODE: Full width form
                                   if (_selectedFormIndex == 1) {
                                     return _buildFranchiseForm();
                                   }
-    
+
                                   // GENERAL INQUIRY MODE: Contact Details + Form
                                   if (constraints.maxWidth < 900) {
                                     return Column(
@@ -163,13 +178,20 @@ class _ContactScreenState extends State<ContactScreen> {
                                     );
                                   }
                                   return Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       // Left side: Contact Details
-                                      Expanded(flex: 2, child: _buildContactInfoGrid(content)),
+                                      Expanded(
+                                        flex: 2,
+                                        child: _buildContactInfoGrid(content),
+                                      ),
                                       const SizedBox(width: 80),
                                       // Right side: General Enquiry Form
-                                      Expanded(flex: 3, child: _buildContactForm()),
+                                      Expanded(
+                                        flex: 3,
+                                        child: _buildContactForm(),
+                                      ),
                                     ],
                                   );
                                 },
@@ -179,7 +201,7 @@ class _ContactScreenState extends State<ContactScreen> {
                         ),
                       ),
                     ),
-                    
+
                     // Map Placeholder
                     Container(
                       height: 400,
@@ -188,7 +210,8 @@ class _ContactScreenState extends State<ContactScreen> {
                       child: Stack(
                         children: [
                           Image.network(
-                            content['mapImage'] ?? 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?ixlib=rb-4.0.3&auto=format&fit=crop&w=2560&q=80',
+                            content['mapImage'] ??
+                                'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?ixlib=rb-4.0.3&auto=format&fit=crop&w=2560&q=80',
                             width: double.infinity,
                             height: 400,
                             fit: BoxFit.cover,
@@ -198,10 +221,16 @@ class _ContactScreenState extends State<ContactScreen> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.location_on, color: AppColors.accentRed, size: 60),
+                                const Icon(
+                                  Icons.location_on,
+                                  color: AppColors.accentRed,
+                                  size: 60,
+                                ),
                                 const SizedBox(height: 20),
                                 PrimaryButton(
-                                  text: content['mapButtonText'] ?? 'OPEN IN GOOGLE MAPS',
+                                  text:
+                                      content['mapButtonText'] ??
+                                      'OPEN IN GOOGLE MAPS',
                                   onPressed: () async {
                                     final url = content['mapUrl'];
                                     if (url != null && url.isNotEmpty) {
@@ -219,12 +248,12 @@ class _ContactScreenState extends State<ContactScreen> {
                         ],
                       ),
                     ),
-                    
+
                     const FooterWidget(),
                   ],
                 ),
               ),
-              
+
               Positioned(
                 top: 0,
                 left: 0,
@@ -236,7 +265,7 @@ class _ContactScreenState extends State<ContactScreen> {
                   onContactPressed: () {},
                 ),
               ),
-              
+
               FloatingConnectButtons(scrollController: _scrollController),
             ],
           );
@@ -294,7 +323,10 @@ class _ContactScreenState extends State<ContactScreen> {
         const SizedBox(height: 20),
         Text(
           'Follow us for the latest updates on EV technology and network expansion.',
-          style: AppTextStyles.bodySmall.copyWith(color: AppColors.textGrey, height: 1.5),
+          style: AppTextStyles.bodySmall.copyWith(
+            color: AppColors.textGrey,
+            height: 1.5,
+          ),
         ),
       ],
     );
@@ -322,8 +354,6 @@ class _ContactScreenState extends State<ContactScreen> {
     );
   }
 
-
-
   Widget _buildToggleButton(int index, String text) {
     final isSelected = _selectedFormIndex == index;
     return Expanded(
@@ -335,7 +365,13 @@ class _ContactScreenState extends State<ContactScreen> {
             color: isSelected ? AppColors.primaryNavy : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             boxShadow: isSelected
-                ? [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 4, offset: const Offset(0, 2))]
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
                 : null,
           ),
           child: Text(
@@ -379,7 +415,11 @@ class _ContactScreenState extends State<ContactScreen> {
           const SizedBox(height: 24),
           _CustomTextField(hint: 'Subject', controller: _subjectController),
           const SizedBox(height: 24),
-          _CustomTextField(hint: 'Message', maxLines: 5, controller: _messageController),
+          _CustomTextField(
+            hint: 'Message',
+            maxLines: 5,
+            controller: _messageController,
+          ),
           const SizedBox(height: 40),
           PrimaryButton(
             text: _isSubmitting ? 'SENDING...' : 'SUBMIT REQUEST',
@@ -393,7 +433,9 @@ class _ContactScreenState extends State<ContactScreen> {
   }
 
   Future<void> _submitGeneralInquiry() async {
-    if (_nameController.text.isEmpty || _emailController.text.isEmpty || _messageController.text.isEmpty) {
+    if (_nameController.text.isEmpty ||
+        _emailController.text.isEmpty ||
+        _messageController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please fill in all required fields')),
       );
@@ -401,7 +443,7 @@ class _ContactScreenState extends State<ContactScreen> {
     }
 
     setState(() => _isSubmitting = true);
-    
+
     final success = await _apiService.submitLead({
       'name': _nameController.text,
       'email': _emailController.text,
@@ -422,7 +464,9 @@ class _ContactScreenState extends State<ContactScreen> {
         _messageController.clear();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to submit inquiry. Please try again.')),
+          const SnackBar(
+            content: Text('Failed to submit inquiry. Please try again.'),
+          ),
         );
       }
     }
@@ -431,20 +475,22 @@ class _ContactScreenState extends State<ContactScreen> {
   Widget _buildFranchiseForm() {
     return Center(
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 800), // Limit width for better readability on desktop
+        constraints: const BoxConstraints(
+          maxWidth: 800,
+        ), // Limit width for better readability on desktop
         padding: const EdgeInsets.all(50),
         decoration: BoxDecoration(
-        color: const Color(0xFFF8F9FC), // Light Premium Grey Background
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryNavy.withOpacity(0.1), // Blue-ish shadow
-            blurRadius: 60,
-            offset: const Offset(0, 20),
-          ),
-        ],
-      ),
+          color: const Color(0xFFF8F9FC), // Light Premium Grey Background
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: Colors.grey.shade200),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primaryNavy.withOpacity(0.1), // Blue-ish shadow
+              blurRadius: 60,
+              offset: const Offset(0, 20),
+            ),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -468,76 +514,125 @@ class _ContactScreenState extends State<ContactScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Join the Fixx EV revolution. Fill in the details below.',
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textGrey),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textGrey,
+                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 50),
-            
+
             _buildSectionContainer(
               title: 'Personal Details',
               icon: Icons.person_outline,
               child: Column(
                 children: [
-                  _FranchiseTextField(label: 'Full Name', placeholder: 'Enter your full name', controller: _fNameController),
+                  _FranchiseTextField(
+                    label: 'Full Name',
+                    placeholder: 'Enter your full name',
+                    controller: _fNameController,
+                  ),
                   const SizedBox(height: 16),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       if (constraints.maxWidth < 600) {
-                         return Column(
-                           children: [
-                             _FranchiseTextField(label: 'Mobile Number', placeholder: '+91 00000 00000', controller: _fMobileController),
-                             const SizedBox(height: 16),
-                             _FranchiseTextField(label: 'WhatsApp Number', placeholder: '+91 00000 00000', controller: _fWhatsappController),
-                           ],
-                         );
+                        return Column(
+                          children: [
+                            _FranchiseTextField(
+                              label: 'Mobile Number',
+                              placeholder: '+91 00000 00000',
+                              controller: _fMobileController,
+                            ),
+                            const SizedBox(height: 16),
+                            _FranchiseTextField(
+                              label: 'WhatsApp Number',
+                              placeholder: '+91 00000 00000',
+                              controller: _fWhatsappController,
+                            ),
+                          ],
+                        );
                       }
                       return Row(
                         children: [
-                          Expanded(child: _FranchiseTextField(label: 'Mobile Number', placeholder: '+91 00000 00000', controller: _fMobileController)),
+                          Expanded(
+                            child: _FranchiseTextField(
+                              label: 'Mobile Number',
+                              placeholder: '+91 00000 00000',
+                              controller: _fMobileController,
+                            ),
+                          ),
                           const SizedBox(width: 20),
-                          Expanded(child: _FranchiseTextField(label: 'WhatsApp Number', placeholder: '+91 00000 00000', controller: _fWhatsappController)),
+                          Expanded(
+                            child: _FranchiseTextField(
+                              label: 'WhatsApp Number',
+                              placeholder: '+91 00000 00000',
+                              controller: _fWhatsappController,
+                            ),
+                          ),
                         ],
                       );
                     },
                   ),
                   const SizedBox(height: 16),
-                  _FranchiseTextField(label: 'Email ID', placeholder: 'yourname@example.com', controller: _fEmailController),
+                  _FranchiseTextField(
+                    label: 'Email ID',
+                    placeholder: 'yourname@example.com',
+                    controller: _fEmailController,
+                  ),
                   const SizedBox(height: 16),
-                  _FranchiseTextField(label: 'City & State', placeholder: 'e.g. Hyderabad, Telangana', controller: _fCityController),
+                  _FranchiseTextField(
+                    label: 'City & State',
+                    placeholder: 'e.g. Hyderabad, Telangana',
+                    controller: _fCityController,
+                  ),
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 30),
-            
+
             _buildSectionContainer(
               title: 'Investment Capacity',
               icon: Icons.attach_money,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('What is your planned investment?', style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+                  Text(
+                    'What is your planned investment?',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   _RadioGroup(
-                    options: const ['₹2 – 3 Lakhs', '₹3 – 5 Lakhs', '₹5 – 10 Lakhs', '₹10 Lakhs & above'],
+                    options: const [
+                      '₹2 – 3 Lakhs',
+                      '₹3 – 5 Lakhs',
+                      '₹5 – 10 Lakhs',
+                      '₹10 Lakhs & above',
+                    ],
                     initialValue: _franchiseData['investment'],
                     onChanged: (v) => _franchiseData['investment'] = v,
                   ),
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 30),
-            
+
             _buildSectionContainer(
               title: 'Business Interest',
               icon: Icons.business_center_outlined,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Which FIXX EV opportunity are you interested in?', style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
+                  Text(
+                    'Which FIXX EV opportunity are you interested in?',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   _RadioGroup(
                     options: const [
@@ -545,7 +640,7 @@ class _ContactScreenState extends State<ContactScreen> {
                       'EV Service Centre',
                       'Spares + Service Hub',
                       'District Franchise',
-                      'Equity Partner'
+                      'Equity Partner',
                     ],
                     initialValue: _franchiseData['interest'],
                     onChanged: (v) => _franchiseData['interest'] = v,
@@ -562,59 +657,79 @@ class _ContactScreenState extends State<ContactScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                   _YesNoQuestion(
-                     question: 'Do you already have a commercial location?',
-                     initialValue: _franchiseData['hasLocation'],
-                     onChanged: (v) => _franchiseData['hasLocation'] = v,
-                   ),
-                   const SizedBox(height: 20),
-                   const Divider(height: 1),
-                   const SizedBox(height: 20),
-                   Text('If yes, size available:', style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 12),
-                   _RadioGroup(
-                     options: const ['300–500 sq.ft', '500–1000 sq.ft', '1000+ sq.ft'], 
-                     isHorizontal: true,
-                     initialValue: _franchiseData['locationSize'],
-                     onChanged: (v) => _franchiseData['locationSize'] = v,
-                   ),
+                  _YesNoQuestion(
+                    question: 'Do you already have a commercial location?',
+                    initialValue: _franchiseData['hasLocation'],
+                    onChanged: (v) => _franchiseData['hasLocation'] = v,
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(height: 1),
+                  const SizedBox(height: 20),
+                  Text(
+                    'If yes, size available:',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _RadioGroup(
+                    options: const [
+                      '300–500 sq.ft',
+                      '500–1000 sq.ft',
+                      '1000+ sq.ft',
+                    ],
+                    isHorizontal: true,
+                    initialValue: _franchiseData['locationSize'],
+                    onChanged: (v) => _franchiseData['locationSize'] = v,
+                  ),
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 30),
-            
+
             _buildSectionContainer(
               title: 'Experience & Involvement',
               icon: Icons.work_outline,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                   _YesNoQuestion(
-                     question: 'Have you run a business before?',
-                     initialValue: _franchiseData['runBusiness'],
-                     onChanged: (v) => _franchiseData['runBusiness'] = v,
-                   ),
-                   const SizedBox(height: 20),
-                   _YesNoQuestion(
-                     question: 'Experience in automobile / EV / service industry?',
-                     initialValue: _franchiseData['industryExperience'],
-                     onChanged: (v) => _franchiseData['industryExperience'] = v,
-                   ),
-                   const SizedBox(height: 20),
-                   const Divider(height: 1),
-                   const SizedBox(height: 20),
-                   Text('How will you manage the franchise?', style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
-                   const SizedBox(height: 12),
-                   _RadioGroup(
-                     options: const ['Full time', 'Part time', 'Through staff', 'With a partner'],
-                     initialValue: _franchiseData['managementType'],
-                     onChanged: (v) => _franchiseData['managementType'] = v,
-                   ),
+                  _YesNoQuestion(
+                    question: 'Have you run a business before?',
+                    initialValue: _franchiseData['runBusiness'],
+                    onChanged: (v) => _franchiseData['runBusiness'] = v,
+                  ),
+                  const SizedBox(height: 20),
+                  _YesNoQuestion(
+                    question:
+                        'Experience in automobile / EV / service industry?',
+                    initialValue: _franchiseData['industryExperience'],
+                    onChanged: (v) => _franchiseData['industryExperience'] = v,
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(height: 1),
+                  const SizedBox(height: 20),
+                  Text(
+                    'How will you manage the franchise?',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _RadioGroup(
+                    options: const [
+                      'Full time',
+                      'Part time',
+                      'Through staff',
+                      'With a partner',
+                    ],
+                    initialValue: _franchiseData['managementType'],
+                    onChanged: (v) => _franchiseData['managementType'] = v,
+                  ),
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 30),
 
             _buildSectionContainer(
@@ -623,22 +738,43 @@ class _ContactScreenState extends State<ContactScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                   Text('Why do you want to join FIXX EV?', style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
-                   const SizedBox(height: 12),
-                   TextField(
-                      controller: _fVisionController,
-                      maxLines: 4,
-                      style: AppTextStyles.bodyMedium,
-                      decoration: InputDecoration(
-                        hintText: 'Share your business goals and why you think this is a good fit...',
-                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                        filled: true,
-                        fillColor: Colors.grey.shade50,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primaryNavy, width: 2)),
+                  Text(
+                    'Why do you want to join FIXX EV?',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _fVisionController,
+                    maxLines: 4,
+                    style: AppTextStyles.bodyMedium,
+                    decoration: InputDecoration(
+                      hintText:
+                          'Share your business goals and why you think this is a good fit...',
+                      hintStyle: TextStyle(
+                        color: Colors.grey.shade400,
+                        fontSize: 14,
+                      ),
+                      filled: true,
+                      fillColor: Colors.grey.shade50,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: AppColors.primaryNavy,
+                          width: 2,
+                        ),
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -650,7 +786,9 @@ class _ContactScreenState extends State<ContactScreen> {
               decoration: BoxDecoration(
                 color: AppColors.primaryNavy.withOpacity(0.04),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primaryNavy.withOpacity(0.1)),
+                border: Border.all(
+                  color: AppColors.primaryNavy.withOpacity(0.1),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -659,17 +797,22 @@ class _ContactScreenState extends State<ContactScreen> {
                     width: 24,
                     height: 24,
                     child: Checkbox(
-                      value: true, 
-                      onChanged: (v) {}, 
+                      value: true,
+                      onChanged: (v) {},
                       activeColor: AppColors.primaryNavy,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'I confirm that I am genuinely interested in starting a FIXX EV Franchise and the information provided is above is correct to the best of my knowledge.',
-                      style: AppTextStyles.bodySmall.copyWith(fontSize: 14, height: 1.5),
+                      style: AppTextStyles.bodySmall.copyWith(
+                        fontSize: 14,
+                        height: 1.5,
+                      ),
                     ),
                   ),
                 ],
@@ -677,7 +820,7 @@ class _ContactScreenState extends State<ContactScreen> {
             ),
 
             const SizedBox(height: 40),
-            
+
             PrimaryButton(
               text: _isSubmitting ? 'SUBMITTING...' : 'SUBMIT APPLICATION',
               onPressed: _isSubmitting ? () {} : _submitFranchiseApplication,
@@ -685,12 +828,15 @@ class _ContactScreenState extends State<ContactScreen> {
               backgroundColor: AppColors.primaryNavy,
               padding: const EdgeInsets.symmetric(vertical: 20),
             ),
-            
+
             const SizedBox(height: 24),
             Center(
               child: Text(
                 'Our franchise team will contact you within 24 hours.',
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.textGrey, fontStyle: FontStyle.italic),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textGrey,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
           ],
@@ -700,7 +846,9 @@ class _ContactScreenState extends State<ContactScreen> {
   }
 
   Future<void> _submitFranchiseApplication() async {
-    if (_fNameController.text.isEmpty || _fEmailController.text.isEmpty || _fMobileController.text.isEmpty) {
+    if (_fNameController.text.isEmpty ||
+        _fEmailController.text.isEmpty ||
+        _fMobileController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please fill in Name, Email and Mobile')),
       );
@@ -708,7 +856,7 @@ class _ContactScreenState extends State<ContactScreen> {
     }
 
     setState(() => _isSubmitting = true);
-    
+
     final details = Map<String, String>.from(_franchiseData);
     details['vision'] = _fVisionController.text;
     details['whatsapp'] = _fWhatsappController.text;
@@ -719,7 +867,8 @@ class _ContactScreenState extends State<ContactScreen> {
       'email': _fEmailController.text,
       'phone': _fMobileController.text,
       'type': 'Franchise',
-      'message': 'Franchise application for ${_franchiseData['interest'] ?? ''}',
+      'message':
+          'Franchise application for ${_franchiseData['interest'] ?? ''}',
       'details': details,
     });
 
@@ -737,13 +886,19 @@ class _ContactScreenState extends State<ContactScreen> {
         _fVisionController.clear();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to submit application. Please try again.')),
+          const SnackBar(
+            content: Text('Failed to submit application. Please try again.'),
+          ),
         );
       }
     }
   }
 
-  Widget _buildSectionContainer({required String title, required IconData icon, required Widget child}) {
+  Widget _buildSectionContainer({
+    required String title,
+    required IconData icon,
+    required Widget child,
+  }) {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -774,7 +929,7 @@ class _ContactScreenState extends State<ContactScreen> {
                 Text(
                   title,
                   style: AppTextStyles.cardTitle.copyWith(
-                    fontSize: 16, 
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Colors.white, // White Text
                   ),
@@ -782,10 +937,7 @@ class _ContactScreenState extends State<ContactScreen> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: child,
-          ),
+          Padding(padding: const EdgeInsets.all(24), child: child),
         ],
       ),
     );
@@ -795,9 +947,9 @@ class _ContactScreenState extends State<ContactScreen> {
     return Text(
       title,
       style: AppTextStyles.cardTitle.copyWith(
-        fontSize: 18, 
+        fontSize: 18,
         color: AppColors.primaryNavy,
-        fontWeight: FontWeight.bold
+        fontWeight: FontWeight.bold,
       ),
     );
   }
@@ -808,14 +960,21 @@ class _FranchiseTextField extends StatelessWidget {
   final String placeholder;
   final TextEditingController? controller;
 
-  const _FranchiseTextField({required this.label, required this.placeholder, this.controller});
+  const _FranchiseTextField({
+    required this.label,
+    required this.placeholder,
+    this.controller,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        ),
         const SizedBox(height: 8),
         TextField(
           controller: controller,
@@ -832,7 +991,10 @@ class _FranchiseTextField extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               borderSide: BorderSide(color: Colors.grey.shade300),
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
           ),
         ),
       ],
@@ -846,7 +1008,12 @@ class _RadioGroup extends StatefulWidget {
   final String? initialValue;
   final ValueChanged<String>? onChanged;
 
-  const _RadioGroup({required this.options, this.isHorizontal = false, this.initialValue, this.onChanged});
+  const _RadioGroup({
+    required this.options,
+    this.isHorizontal = false,
+    this.initialValue,
+    this.onChanged,
+  });
 
   @override
   State<_RadioGroup> createState() => _RadioGroupState();
@@ -867,14 +1034,20 @@ class _RadioGroupState extends State<_RadioGroup> {
       return Wrap(
         spacing: 16,
         runSpacing: 8,
-        children: widget.options.map((option) => _buildRadioItem(option)).toList(),
+        children: widget.options
+            .map((option) => _buildRadioItem(option))
+            .toList(),
       );
     }
     return Column(
-      children: widget.options.map((option) => Padding(
-        padding: const EdgeInsets.only(bottom: 8.0),
-        child: _buildRadioItem(option),
-      )).toList(),
+      children: widget.options
+          .map(
+            (option) => Padding(
+              padding: const EdgeInsets.only(bottom: 8.0),
+              child: _buildRadioItem(option),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -892,35 +1065,49 @@ class _RadioGroupState extends State<_RadioGroup> {
         decoration: BoxDecoration(
           border: Border.all(
             color: isSelected ? AppColors.primaryNavy : Colors.grey.shade300,
-            width: isSelected ? 1.5 : 1
+            width: isSelected ? 1.5 : 1,
           ),
           borderRadius: BorderRadius.circular(8),
-          color: isSelected ? AppColors.primaryNavy.withOpacity(0.05) : Colors.white,
+          color: isSelected
+              ? AppColors.primaryNavy.withOpacity(0.05)
+              : Colors.white,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 20, height: 20,
+              width: 20,
+              height: 20,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? AppColors.primaryNavy : Colors.grey.shade400,
+                  color: isSelected
+                      ? AppColors.primaryNavy
+                      : Colors.grey.shade400,
                   width: 2,
                 ),
               ),
-              child: isSelected 
-                  ? Center(child: Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.primaryNavy, shape: BoxShape.circle)))
+              child: isSelected
+                  ? Center(
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primaryNavy,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    )
                   : null,
             ),
             const SizedBox(width: 12),
             Text(
-              option, 
+              option,
               style: TextStyle(
-                fontSize: 15, 
+                fontSize: 15,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                color: isSelected ? AppColors.primaryNavy : Colors.black87
-              )
+                color: isSelected ? AppColors.primaryNavy : Colors.black87,
+              ),
             ),
           ],
         ),
@@ -934,7 +1121,11 @@ class _YesNoQuestion extends StatelessWidget {
   final String? initialValue;
   final ValueChanged<String>? onChanged;
 
-  const _YesNoQuestion({required this.question, this.initialValue, this.onChanged});
+  const _YesNoQuestion({
+    required this.question,
+    this.initialValue,
+    this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -944,7 +1135,7 @@ class _YesNoQuestion extends StatelessWidget {
         Text(question, style: AppTextStyles.bodyMedium),
         const SizedBox(height: 8),
         _RadioGroup(
-          options: const ['Yes', 'No'], 
+          options: const ['Yes', 'No'],
           isHorizontal: true,
           initialValue: initialValue,
           onChanged: onChanged,
@@ -959,7 +1150,11 @@ class _ContactInfoItem extends StatelessWidget {
   final String title;
   final String detail;
 
-  const _ContactInfoItem({required this.icon, required this.title, required this.detail});
+  const _ContactInfoItem({
+    required this.icon,
+    required this.title,
+    required this.detail,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -979,12 +1174,11 @@ class _ContactInfoItem extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: AppTextStyles.cardTitle.copyWith(fontSize: 16)),
               Text(
-                detail, 
-                style: AppTextStyles.bodySmall,
-                softWrap: true,
+                title,
+                style: AppTextStyles.cardTitle.copyWith(fontSize: 16),
               ),
+              Text(detail, style: AppTextStyles.bodySmall, softWrap: true),
             ],
           ),
         ),
@@ -998,7 +1192,11 @@ class _CustomTextField extends StatelessWidget {
   final int maxLines;
   final TextEditingController? controller;
 
-  const _CustomTextField({required this.hint, this.maxLines = 1, this.controller});
+  const _CustomTextField({
+    required this.hint,
+    this.maxLines = 1,
+    this.controller,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1020,5 +1218,3 @@ class _CustomTextField extends StatelessWidget {
     );
   }
 }
-
-

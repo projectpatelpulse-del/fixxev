@@ -17,17 +17,20 @@ class JoinMissionSection extends StatelessWidget {
       {
         'icon': Icons.trending_up,
         'title': content['joinCard1Title'] ?? 'Strategic Investors',
-        'description': 'High-impact opportunity at the intersection of EV adoption growth and asset-light franchising.',
+        'description':
+            'High-impact opportunity at the intersection of EV adoption growth and asset-light franchising.',
       },
       {
         'icon': Icons.handshake,
         'title': content['joinCard2Title'] ?? 'Franchisees',
-        'description': 'Empowering entrepreneurs to become part of a trusted national brand with training and OEM parts.',
+        'description':
+            'Empowering entrepreneurs to become part of a trusted national brand with training and OEM parts.',
       },
       {
         'icon': Icons.storefront,
         'title': content['joinCard3Title'] ?? 'Franchise Partners',
-        'description': 'Empowering local entrepreneurs and existing workshops to become part of a trusted national brand.',
+        'description':
+            'Empowering local entrepreneurs and existing workshops to become part of a trusted national brand.',
       },
     ];
 
@@ -40,7 +43,10 @@ class JoinMissionSection extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         image: DecorationImage(
-          image: NetworkImage(content['joinBgImage'] ?? 'https://images.unsplash.com/photo-1531983412531-1f49a365ffed?auto=format&fit=crop&w=2000&q=80'),
+          image: NetworkImage(
+            content['joinBgImage'] ??
+                'https://images.unsplash.com/photo-1632823471565-1ec21633b4b2?auto=format&fit=crop&w=2000&q=80',
+          ),
           fit: BoxFit.cover,
           opacity: 0.08,
         ),
@@ -50,10 +56,7 @@ class JoinMissionSection extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 1200),
           child: Column(
             children: [
-              Text(
-                'JOIN THE MISSION',
-                style: AppTextStyles.sectionLabel,
-              ),
+              Text('JOIN THE MISSION', style: AppTextStyles.sectionLabel),
               const SizedBox(height: 16),
               Text(
                 content['joinTitle'] ?? 'Join The Mission',
@@ -64,7 +67,8 @@ class JoinMissionSection extends StatelessWidget {
               ),
               const SizedBox(height: 32),
               Text(
-                content['joinSubtitle'] ?? 'Partner with us to transform the EV spares & service landscape.',
+                content['joinSubtitle'] ??
+                    'Partner with us to transform the EV spares & service landscape.',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyLarge.copyWith(
                   color: AppColors.textGrey,
@@ -74,26 +78,38 @@ class JoinMissionSection extends StatelessWidget {
               const SizedBox(height: 56),
               isMobile
                   ? Column(
-                      children: opportunityCards.map((card) => Padding(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        child: _buildOpportunityCard(
-                          icon: card['icon'],
-                          title: card['title'],
-                          description: card['description'],
-                        ),
-                      )).toList(),
+                      children: opportunityCards
+                          .map(
+                            (card) => Padding(
+                              padding: const EdgeInsets.only(bottom: 24),
+                              child: _buildOpportunityCard(
+                                icon: card['icon'],
+                                title: card['title'],
+                                description: card['description'],
+                              ),
+                            ),
+                          )
+                          .toList(),
                     )
                   : Row(
-                      children: opportunityCards.map((card) => Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(right: opportunityCards.indexOf(card) == 2 ? 0 : 32),
-                          child: _buildOpportunityCard(
-                            icon: card['icon'],
-                            title: card['title'],
-                            description: card['description'],
-                          ),
-                        ),
-                      )).toList(),
+                      children: opportunityCards
+                          .map(
+                            (card) => Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  right: opportunityCards.indexOf(card) == 2
+                                      ? 0
+                                      : 32,
+                                ),
+                                child: _buildOpportunityCard(
+                                  icon: card['icon'],
+                                  title: card['title'],
+                                  description: card['description'],
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
                     ),
               const SizedBox(height: 64),
               PrimaryButton(
@@ -123,16 +139,20 @@ class _HoverCard extends StatefulWidget {
   final IconData icon;
   final String title;
   final String description;
-  
-  const _HoverCard({required this.icon, required this.title, required this.description});
-  
+
+  const _HoverCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
   @override
   State<_HoverCard> createState() => _HoverCardState();
 }
 
 class _HoverCardState extends State<_HoverCard> {
   bool _isHovered = false;
-  
+
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
@@ -144,18 +164,28 @@ class _HoverCardState extends State<_HoverCard> {
         decoration: BoxDecoration(
           color: _isHovered ? AppColors.primaryNavy : AppColors.backgroundLight,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _isHovered ? AppColors.primaryNavy : AppColors.textGrey.withAlpha(30)),
-          boxShadow: _isHovered ? [
-            BoxShadow(
-              color: AppColors.primaryNavy.withAlpha(50),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-            ),
-          ] : [],
+          border: Border.all(
+            color: _isHovered
+                ? AppColors.primaryNavy
+                : AppColors.textGrey.withAlpha(30),
+          ),
+          boxShadow: _isHovered
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryNavy.withAlpha(50),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
+                  ),
+                ]
+              : [],
         ),
         child: Column(
           children: [
-            Icon(widget.icon, size: 48, color: _isHovered ? Colors.white : AppColors.secondary),
+            Icon(
+              widget.icon,
+              size: 48,
+              color: _isHovered ? Colors.white : AppColors.secondary,
+            ),
             const SizedBox(height: 20),
             Text(
               widget.title,
