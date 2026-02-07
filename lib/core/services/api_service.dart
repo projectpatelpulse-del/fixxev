@@ -73,6 +73,28 @@ class ApiService {
     }
   }
 
+  Future<dynamic> getProductById(String id) async {
+    try {
+      final response = await _dio.get('/new-products/$id');
+      return response.data;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<List<dynamic>> getTopRatedProducts() async {
+    try {
+      // Mocking for now by fetching top 8 products
+      final response = await _dio.get(
+        '/new-products',
+        queryParameters: {'limit': 8},
+      );
+      return response.data;
+    } catch (e) {
+      return [];
+    }
+  }
+
   // --- Blogs ---
   Future<List<dynamic>> getBlogs() async {
     try {

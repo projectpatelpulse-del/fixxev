@@ -5,7 +5,11 @@ import 'package:fixxev/widgets/custom_app_bar.dart';
 import 'package:fixxev/widgets/footer_widget.dart';
 import 'package:fixxev/widgets/buttons/primary_button.dart';
 import 'package:fixxev/core/providers/cart_provider.dart';
+import 'package:fixxev/core/providers/recently_viewed_provider.dart';
+import 'package:fixxev/core/services/api_service.dart';
+import 'package:fixxev/screens/products/widgets/cart_widgets.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final dynamic product;
@@ -17,6 +21,61 @@ class ProductDetailScreen extends StatefulWidget {
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final ApiService _apiService = ApiService();
+  List<dynamic> _topRatedProducts = [];
+  bool _isLoadingTopRated = true;
+  List<dynamic> _relatedProducts = [];
+  bool _isLoadingRelated = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTopRated();
+    _loadRelated();
+    // Use addPostFrameCallback to add to recently viewed after current build
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<RecentlyViewedProvider>(
+        context,
+        listen: false,
+      ).addProduct(widget.product);
+    });
+  }
+
+  Future<void> _loadTopRated() async {
+    try {
+      final prods = await _apiService.getTopRatedProducts();
+      if (mounted) {
+        setState(() {
+          _topRatedProducts = prods;
+          _isLoadingTopRated = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingTopRated = false);
+    }
+  }
+
+  Future<void> _loadRelated() async {
+    try {
+      final p = widget.product;
+      // Fetch products from same category
+      final prods = await _apiService.getNewProducts(
+        categoryId: p['categoryId'],
+        limit: 10,
+      );
+      if (mounted) {
+        setState(() {
+          // Filter out the current product from related list
+          _relatedProducts = prods
+              .where((item) => item['_id'] != p['_id'])
+              .toList();
+          _isLoadingRelated = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingRelated = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +122,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         ),
                 ),
                 const SizedBox(height: 80),
+                _buildRecentlyViewedSection(),
+                const SizedBox(height: 60),
+                _buildTopRatedSection(),
+                const SizedBox(height: 60),
+                _buildRelatedSection(),
+                const SizedBox(height: 80),
                 const FooterWidget(),
               ],
             ),
@@ -76,6 +141,103 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
         ],
+      ),
+      bottomNavigationBar: isMobile ? _buildMobileBottomCart() : null,
+    );
+  }
+
+  Widget _buildMobileBottomCart() {
+    return Consumer<CartProvider>(
+      builder: (context, cart, _) {
+        if (cart.itemCount == 0) return const SizedBox.shrink();
+
+        return InkWell(
+          onTap: () => _showMobileCart(),
+          child: Container(
+            height: 60,
+            decoration: BoxDecoration(
+              color: AppColors.electricBlue,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 10,
+                  offset: const Offset(0, -5),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              children: [
+                const Icon(Icons.shopping_cart, color: Colors.white),
+                const SizedBox(width: 12),
+                Text(
+                  '${cart.itemCount} Item${cart.itemCount > 1 ? 's' : ''} in Cart',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '₹${cart.totalAmount.toStringAsFixed(0)}',
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios,
+                  size: 14,
+                  color: Colors.white70,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showMobileCart() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        height: MediaQuery.of(context).size.height * 0.8,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(24),
+            topRight: Radius.circular(24),
+          ),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 16),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text('YOUR CART', style: AppTextStyles.heading2),
+            ),
+            const Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [SizedBox(height: 300, child: CartListWidget())],
+                ),
+              ),
+            ),
+            const CartSummaryWidget(),
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }
@@ -100,7 +262,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Positioned.fill(
             child: Image.network(
               imageUrl ?? '',
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => const Center(
                 child: Icon(
                   Icons.shopping_bag_outlined,
@@ -221,6 +383,121 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildRecentlyViewedSection() {
+    return Consumer<RecentlyViewedProvider>(
+      builder: (context, provider, _) {
+        final recent = provider.recentProducts
+            .where((item) => item['_id'] != widget.product['_id'])
+            .toList();
+
+        if (recent.isEmpty) return const SizedBox.shrink();
+
+        return _buildProductCarousel('Recently Viewed Products', recent);
+      },
+    );
+  }
+
+  Widget _buildTopRatedSection() {
+    if (_isLoadingTopRated)
+      return const Center(child: CircularProgressIndicator());
+    final topRated = _topRatedProducts
+        .where((item) => item['_id'] != widget.product['_id'])
+        .toList();
+    if (topRated.isEmpty) return const SizedBox.shrink();
+
+    return _buildProductCarousel('Top Rated Products', topRated);
+  }
+
+  Widget _buildRelatedSection() {
+    if (_isLoadingRelated)
+      return const Center(child: CircularProgressIndicator());
+    if (_relatedProducts.isEmpty) return const SizedBox.shrink();
+
+    return _buildProductCarousel('Related Products', _relatedProducts);
+  }
+
+  Widget _buildProductCarousel(String title, List<dynamic> products) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: MediaQuery.of(context).size.width < 768 ? 24 : 80,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AppTextStyles.heading2),
+          const SizedBox(height: 32),
+          SizedBox(
+            height: 320,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: products.length,
+              itemBuilder: (context, index) {
+                final p = products[index];
+                return _buildSmallProductCard(p);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmallProductCard(dynamic p) {
+    return Container(
+      width: 220,
+      margin: const EdgeInsets.only(right: 20),
+      child: InkWell(
+        onTap: () {
+          // Push replacement to navigate to new product detail
+          context.pushReplacement('/product-detail', extra: p);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Image.network(
+                  p['image'] ?? '',
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              p['name'] ?? '',
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              '₹${p['price']}',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.electricBlue,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

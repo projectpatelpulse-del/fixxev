@@ -6,6 +6,8 @@ import 'package:fixxev/widgets/buttons/primary_button.dart';
 import 'package:fixxev/core/services/api_service.dart';
 import 'package:fixxev/core/providers/cart_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:fixxev/screens/products/widgets/cart_widgets.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -192,14 +194,68 @@ class _ProductsScreenState extends State<ProductsScreen> {
       drawer: isMobile
           ? Drawer(child: _buildCategorySidebar(isDrawer: true))
           : null,
-      // Mobile FAB for Cart
+      // Mobile FAB for Categories
       floatingActionButton: isMobile
           ? FloatingActionButton(
               backgroundColor: AppColors.electricBlue,
-              onPressed: () => _showMobileCart(),
-              child: const Icon(Icons.shopping_cart, color: Colors.white),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              mini: true,
+              child: const Icon(Icons.category, color: Colors.white),
             )
           : null,
+      bottomNavigationBar: isMobile ? _buildMobileBottomCart() : null,
+    );
+  }
+
+  Widget _buildMobileBottomCart() {
+    return Consumer<CartProvider>(
+      builder: (context, cart, _) {
+        if (cart.itemCount == 0) return const SizedBox.shrink();
+
+        return InkWell(
+          onTap: () => _showMobileCart(),
+          child: Container(
+            height: 60,
+            decoration: BoxDecoration(
+              color: AppColors.electricBlue,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 10,
+                  offset: const Offset(0, -5),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              children: [
+                const Icon(Icons.shopping_cart, color: Colors.white),
+                const SizedBox(width: 12),
+                Text(
+                  '${cart.itemCount} Item${cart.itemCount > 1 ? 's' : ''} in Cart',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '₹${cart.totalAmount.toStringAsFixed(0)}',
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios,
+                  size: 14,
+                  color: Colors.white70,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -381,23 +437,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        int crossAxisCount = 2;
-        if (constraints.maxWidth > 1100)
+        int crossAxisCount = 2; // Default for mobile
+        double screenWidth = MediaQuery.of(context).size.width;
+
+        if (screenWidth >= 1600) {
+          crossAxisCount = 6;
+        } else if (screenWidth >= 1200) {
           crossAxisCount = 5;
-        else if (constraints.maxWidth > 850)
+        } else if (screenWidth >= 900) {
           crossAxisCount = 4;
-        else if (constraints.maxWidth > 650)
+        } else if (screenWidth >= 600) {
           crossAxisCount = 3;
-        if (constraints.maxWidth < 600) crossAxisCount = 1;
+        } else {
+          crossAxisCount = 2;
+        }
 
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
-            childAspectRatio: 0.75,
-            crossAxisSpacing: 20,
-            mainAxisSpacing: 20,
+            childAspectRatio: 0.65, // Taller for more content to avoid overflow
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
           ),
           itemCount: _products.length,
           itemBuilder: (context, index) {
@@ -412,74 +474,81 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Widget _buildProductCard(BuildContext context, dynamic p) {
     final cart = Provider.of<CartProvider>(context, listen: false);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Image.network(
-              p['image'] ?? '',
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const Center(
-                child: Icon(
-                  Icons.shopping_bag_outlined,
-                  color: AppColors.textMuted,
+    return InkWell(
+      onTap: () => context.push('/product-detail', extra: p),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Image.network(
+                p['image'] ?? '',
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Center(
+                  child: Icon(
+                    Icons.shopping_bag_outlined,
+                    color: AppColors.textMuted,
+                  ),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  p['name'] ?? '',
-                  style: AppTextStyles.bodyLarge.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+            Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    p['name'] ?? '',
+                    style: AppTextStyles.bodyLarge.copyWith(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 12),
-                PrimaryButton(
-                  text: 'ADD TO CART',
-                  height: 38,
-                  fontSize: 11,
-                  onPressed: () {
-                    cart.addItem(
-                      p['_id'],
-                      p['name'],
-                      (p['price'] as num).toDouble(),
-                      p['image'] ?? '',
-                    );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${p['name']} added!'),
-                        duration: const Duration(seconds: 1),
-                      ),
-                    );
-                  },
-                  icon: Icons.add_shopping_cart,
-                ),
-              ],
+                  const SizedBox(height: 8), // Reduced from 12
+                  PrimaryButton(
+                    text: 'ADD TO CART',
+                    height: 38,
+                    width: double.infinity, // Take full width
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                    ), // Minimal padding
+                    fontSize: 11,
+                    onPressed: () {
+                      cart.addItem(
+                        p['_id'],
+                        p['name'],
+                        (p['price'] as num).toDouble(),
+                        p['image'] ?? '',
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('${p['name']} added!'),
+                          duration: const Duration(seconds: 1),
+                        ),
+                      );
+                    },
+                    icon: Icons.add_shopping_cart,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -518,141 +587,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
             const SizedBox(height: 24),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class CartListWidget extends StatelessWidget {
-  const CartListWidget({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final cart = Provider.of<CartProvider>(context);
-    final items = cart.items.values.toList();
-
-    if (items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.shopping_cart_outlined,
-              size: 64,
-              color: AppColors.textMuted.withOpacity(0.5),
-            ),
-            const SizedBox(height: 16),
-            Text('Your cart is empty', style: AppTextStyles.bodyMedium),
-          ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  item.image,
-                  width: 60,
-                  height: 60,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      '₹${item.price} x ${item.quantity}',
-                      style: AppTextStyles.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => cart.removeSingleItem(item.id),
-                    icon: const Icon(Icons.remove_circle_outline, size: 20),
-                  ),
-                  Text('${item.quantity}'),
-                  IconButton(
-                    onPressed: () => cart.addItem(
-                      item.id,
-                      item.name,
-                      item.price,
-                      item.image,
-                    ),
-                    icon: const Icon(Icons.add_circle_outline, size: 20),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class CartSummaryWidget extends StatelessWidget {
-  const CartSummaryWidget({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final cart = Provider.of<CartProvider>(context);
-
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 20,
-            offset: const Offset(0, -10),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Total Amount', style: AppTextStyles.bodyLarge),
-              Text(
-                '₹${cart.totalAmount.toStringAsFixed(2)}',
-                style: AppTextStyles.heading3.copyWith(
-                  color: AppColors.electricBlue,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          PrimaryButton(
-            text: 'CHECKOUT NOW',
-            width: double.infinity,
-            onPressed: cart.itemCount == 0 ? null : () {},
-          ),
-        ],
       ),
     );
   }
