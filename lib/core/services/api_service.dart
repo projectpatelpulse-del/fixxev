@@ -1,16 +1,28 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 class ApiService {
   final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: const String.fromEnvironment(
-        'API_URL',
-        defaultValue: 'https://api.fixxev.in/api',
-      ),
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
+      baseUrl: _getBaseUrl(),
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
     ),
   );
+
+  static String _getBaseUrl() {
+    // Priority 1: Environment variable if provided via --dart-define
+    const envUrl = String.fromEnvironment('API_URL');
+    if (envUrl.isNotEmpty) return envUrl;
+
+    // Priority 2: Use local backend if in debug mode on web/local
+    if (kDebugMode) {
+      return 'http://localhost:5001/api';
+    }
+
+    // Priority 3: Production fallback
+    return 'https://api.fixxev.in/api';
+  }
 
   // --- Services ---
   Future<List<dynamic>> getServices() async {
@@ -129,7 +141,7 @@ class ApiService {
     }
   }
 
-  // --- Settings ---
+  // --- Maintenance ---
   Future<Map<String, dynamic>> getSettings() async {
     try {
       final response = await _dio.get('/settings');
@@ -139,6 +151,39 @@ class ApiService {
       return {};
     } catch (e) {
       return {};
+    }
+  }
+
+  // --- User Auth ---
+  Future<Map<String, dynamic>> login(String email, String password) async {
+    try {
+      final response = await _dio.post(
+        '/user-auth/login',
+        data: {'email': email, 'password': password},
+      );
+      return response.data;
+    } catch (e) {
+      throw Exception('Login failed: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> signup(Map<String, dynamic> userData) async {
+    try {
+      final response = await _dio.post('/user-auth/signup', data: userData);
+      return response.data;
+    } catch (e) {
+      throw Exception('Signup failed: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> googleAuth(
+    Map<String, dynamic> googleData,
+  ) async {
+    try {
+      final response = await _dio.post('/user-auth/google', data: googleData);
+      return response.data;
+    } catch (e) {
+      throw Exception('Google Auth failed: $e');
     }
   }
 

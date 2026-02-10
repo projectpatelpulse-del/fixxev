@@ -78,12 +78,11 @@ class _CustomAppBarState extends State<CustomAppBar> {
   Color _getBackgroundColor() {
     if (widget.backgroundColor != null) return widget.backgroundColor!;
     if (widget.isTransparent) return Colors.transparent;
-    
+
     final hexStr = _navbarData['bgColor'] as String?;
     // Default to PURE WHITE if data is missing or invalid
     return AppColors.fromHex(hexStr, AppColors.white);
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -93,21 +92,22 @@ class _CustomAppBarState extends State<CustomAppBar> {
     final isDarkBg = bgColor.computeLuminance() < 0.5;
     // Only use light text if explicitly requested OR if the background is actually dark
     // NOT automatically when transparent, as hero sections can be light.
-    final bool lightText = widget.useLightText || (isDarkBg && !widget.isTransparent);
+    final bool lightText =
+        widget.useLightText || (isDarkBg && !widget.isTransparent);
 
     return Column(
       children: [
         // Top Bar removed per user request
         // if (!isMobile) _buildTopBar(lightText),
-        
         Container(
           height: 80,
-          padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? 16 : 60,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 60),
           decoration: BoxDecoration(
             color: bgColor,
-            boxShadow: (widget.isTransparent || widget.backgroundColor != null || isDarkBg)
+            boxShadow:
+                (widget.isTransparent ||
+                    widget.backgroundColor != null ||
+                    isDarkBg)
                 ? null
                 : [
                     BoxShadow(
@@ -122,7 +122,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
             children: [
               // Logo
               InkWell(
-                 onTap: () => context.go('/'),
+                onTap: () => context.go('/'),
                 child: _buildLogo(lightText),
               ),
               // Navigation or Menu
@@ -136,14 +136,19 @@ class _CustomAppBarState extends State<CustomAppBar> {
                   ),
                 )
               else
-                _isLoading ? const SizedBox(width: 200) : _buildNavigationLinks(context, lightText),
+                _isLoading
+                    ? const SizedBox(width: 200)
+                    : _buildNavigationLinks(context, lightText),
               // CTA Button
               if (!isMobile)
                 PrimaryButton(
                   text: _navbarData['ctaText'] ?? 'GET A QUOTE',
                   icon: Icons.arrow_forward,
                   onPressed: () => context.go('/contact'),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                 ),
             ],
           ),
@@ -182,7 +187,11 @@ class _CustomAppBarState extends State<CustomAppBar> {
     );
   }
 
-  Widget _buildTopBarItem({required IconData icon, required String label, required VoidCallback onTap}) {
+  Widget _buildTopBarItem({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       child: Row(
@@ -192,7 +201,11 @@ class _CustomAppBarState extends State<CustomAppBar> {
           const SizedBox(width: 8),
           Text(
             label,
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w400),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+            ),
           ),
         ],
       ),
@@ -201,8 +214,12 @@ class _CustomAppBarState extends State<CustomAppBar> {
 
   Widget _buildLogo(bool isLight) {
     final logoUrl = _navbarData['logoUrl'] as String?;
-    final double? width = double.tryParse(_navbarData['logoWidth']?.toString() ?? '140');
-    final double? height = double.tryParse(_navbarData['logoHeight']?.toString() ?? '50');
+    final double? width = double.tryParse(
+      _navbarData['logoWidth']?.toString() ?? '140',
+    );
+    final double? height = double.tryParse(
+      _navbarData['logoHeight']?.toString() ?? '50',
+    );
 
     return Container(
       height: height ?? 55,
@@ -212,9 +229,14 @@ class _CustomAppBarState extends State<CustomAppBar> {
         (logoUrl != null && logoUrl.isNotEmpty) ? logoUrl : 'logo.png',
         fit: BoxFit.contain,
         // Apply color filter ONLY if we are using the default 'logo.png' and on a white background
-        color: (!isLight && (logoUrl == null || logoUrl.isEmpty)) ? AppColors.primaryNavy : null,
-        colorBlendMode: (!isLight && (logoUrl == null || logoUrl.isEmpty)) ? BlendMode.srcIn : null,
-        errorBuilder: (context, error, stackTrace) => _buildDefaultLogo(isLight),
+        color: (!isLight && (logoUrl == null || logoUrl.isEmpty))
+            ? AppColors.primaryNavy
+            : null,
+        colorBlendMode: (!isLight && (logoUrl == null || logoUrl.isEmpty))
+            ? BlendMode.srcIn
+            : null,
+        errorBuilder: (context, error, stackTrace) =>
+            _buildDefaultLogo(isLight),
       ),
     );
   }
@@ -232,7 +254,11 @@ class _CustomAppBarState extends State<CustomAppBar> {
           child: const Center(
             child: Text(
               'F',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
           ),
         ),
@@ -242,21 +268,34 @@ class _CustomAppBarState extends State<CustomAppBar> {
             children: [
               TextSpan(
                 text: 'FIXX',
-                style: (isLight ? AppTextStyles.navLinkLight : AppTextStyles.navLink).copyWith(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                  color: isLight ? AppColors.textLight : AppColors.fromHex(_navbarData['textColor'], AppColors.primaryNavy),
-                ),
+                style:
+                    (isLight
+                            ? AppTextStyles.navLinkLight
+                            : AppTextStyles.navLink)
+                        .copyWith(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                          color: isLight
+                              ? AppColors.textLight
+                              : AppColors.fromHex(
+                                  _navbarData['textColor'],
+                                  AppColors.primaryNavy,
+                                ),
+                        ),
               ),
               TextSpan(
                 text: 'EV',
-                style: (isLight ? AppTextStyles.navLinkLight : AppTextStyles.navLink).copyWith(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                  color: AppColors.accentTeal,
-                ),
+                style:
+                    (isLight
+                            ? AppTextStyles.navLinkLight
+                            : AppTextStyles.navLink)
+                        .copyWith(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                          color: AppColors.accentTeal,
+                        ),
               ),
             ],
           ),
@@ -281,16 +320,25 @@ class _CustomAppBarState extends State<CustomAppBar> {
     ];
 
     // Force Blue if the data is missing or accidentally set to black in Admin
-    Color textColor = AppColors.fromHex(_navbarData['textColor'], AppColors.primaryNavy);
-    
+    Color textColor = AppColors.fromHex(
+      _navbarData['textColor'],
+      AppColors.primaryNavy,
+    );
+
     // Intelligently override if the color is too dark (near black)
     // 0xFF001F3F is dark navy, 0xFF000000 is black.
     if (!isLight && textColor.computeLuminance() < 0.15) {
-      textColor = AppColors.primaryNavy; 
+      textColor = AppColors.primaryNavy;
     }
 
-    final hoverColor = AppColors.fromHex(_navbarData['hoverColor'], AppColors.accentTeal);
-    final activeColor = AppColors.fromHex(_navbarData['activeColor'], AppColors.accentTeal);
+    final hoverColor = AppColors.fromHex(
+      _navbarData['hoverColor'],
+      AppColors.accentTeal,
+    );
+    final activeColor = AppColors.fromHex(
+      _navbarData['activeColor'],
+      AppColors.accentTeal,
+    );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -351,14 +399,24 @@ class _NavItemState extends State<_NavItem> {
             children: [
               AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 200),
-                style: (widget.isLight ? AppTextStyles.navLinkLight : AppTextStyles.navLink).copyWith(
-                  fontSize: 13,
-                  fontWeight: (_isHovered || widget.isActive) ? FontWeight.w700 : FontWeight.w500,
-                  color: widget.isActive 
-                      ? widget.activeColor 
-                      : (_isHovered ? widget.hoverColor : (widget.isLight ? AppColors.textLight : widget.textColor)),
-                  letterSpacing: 0.5,
-                ),
+                style:
+                    (widget.isLight
+                            ? AppTextStyles.navLinkLight
+                            : AppTextStyles.navLink)
+                        .copyWith(
+                          fontSize: 13,
+                          fontWeight: (_isHovered || widget.isActive)
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: widget.isActive
+                              ? widget.activeColor
+                              : (_isHovered
+                                    ? widget.hoverColor
+                                    : (widget.isLight
+                                          ? AppColors.textLight
+                                          : widget.textColor)),
+                          letterSpacing: 0.5,
+                        ),
                 child: Text(widget.label),
               ),
               const SizedBox(height: 4),
@@ -367,7 +425,9 @@ class _NavItemState extends State<_NavItem> {
                 height: 2,
                 width: (_isHovered || widget.isActive) ? 20 : 0,
                 decoration: BoxDecoration(
-                  color: widget.isActive ? widget.activeColor : widget.hoverColor,
+                  color: widget.isActive
+                      ? widget.activeColor
+                      : widget.hoverColor,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -428,7 +488,10 @@ class _MobileDrawerState extends State<MobileDrawer> {
     final phone = _settingsData['contactPhone'] ?? AppConstants.phoneNumber;
 
     final bgColor = AppColors.fromHex(_navbarData['bgColor'], AppColors.white);
-    Color textColor = AppColors.fromHex(_navbarData['textColor'], AppColors.primaryNavy);
+    Color textColor = AppColors.fromHex(
+      _navbarData['textColor'],
+      AppColors.primaryNavy,
+    );
     if (textColor.computeLuminance() < 0.15) {
       textColor = AppColors.primaryNavy;
     }
@@ -441,32 +504,42 @@ class _MobileDrawerState extends State<MobileDrawer> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 200),
                   child: Image.network(
-                    (logoUrl != null && logoUrl.isNotEmpty) ? logoUrl : 'logo.png',
-                    height: double.tryParse(_navbarData['logoHeight']?.toString() ?? '50'),
+                    (logoUrl != null && logoUrl.isNotEmpty)
+                        ? logoUrl
+                        : 'logo.png',
+                    height: double.tryParse(
+                      _navbarData['logoHeight']?.toString() ?? '50',
+                    ),
                     fit: BoxFit.contain,
                     alignment: Alignment.centerLeft,
                     errorBuilder: (context, error, stackTrace) => Text(
                       'FIXXEV',
-                      style: TextStyle(color: textColor, fontSize: 24, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
               ),
-              Container(
-                height: 1,
-                color: AppColors.textLight.withAlpha(30),
-              ),
+              Container(height: 1, color: AppColors.textLight.withAlpha(30)),
               // Contact info removed per user request
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   children: navItems.map((item) {
                     return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                      ),
                       title: Text(
                         item['label']!.toUpperCase(),
                         style: AppTextStyles.navLink.copyWith(
@@ -517,7 +590,10 @@ class _MobileDrawerState extends State<MobileDrawer> {
         children: [
           Icon(icon, color: Colors.white70, size: 14),
           const SizedBox(width: 8),
-          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ),
         ],
       ),
     );

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../screens/home/home_screen.dart';
 import '../../screens/about/about_screen.dart';
@@ -12,6 +11,8 @@ import '../../screens/blog/blog_screen.dart';
 import '../../screens/products/product_detail_screen.dart';
 
 import '../../screens/maintenance/maintenance_screen.dart';
+import '../../screens/auth/auth_screen.dart';
+import '../../screens/checkout/checkout_screen.dart';
 import '../../core/services/api_service.dart';
 
 class AppRouter {
@@ -71,6 +72,11 @@ class AppRouter {
           return ProductDetailScreen(product: product);
         },
       ),
+      GoRoute(
+        path: '/checkout',
+        builder: (context, state) => const CheckoutScreen(),
+      ),
+      GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
     ],
   );
 }

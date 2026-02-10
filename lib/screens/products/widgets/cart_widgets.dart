@@ -3,7 +3,10 @@ import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:fixxev/widgets/buttons/primary_button.dart';
 import 'package:fixxev/core/providers/cart_provider.dart';
+import 'package:fixxev/core/providers/auth_provider.dart';
+import 'package:fixxev/screens/auth/auth_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 class CartListWidget extends StatelessWidget {
   const CartListWidget({super.key});
@@ -20,77 +23,154 @@ class CartListWidget extends StatelessWidget {
           children: [
             Icon(
               Icons.shopping_cart_outlined,
-              size: 64,
-              color: AppColors.textMuted.withOpacity(0.5),
+              size: 48,
+              color: Colors.grey.shade300,
             ),
             const SizedBox(height: 16),
-            Text('Your cart is empty', style: AppTextStyles.bodyMedium),
+            Text(
+              'Your cart is empty',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
           ],
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+    return ListView.separated(
+      padding: const EdgeInsets.all(24),
       itemCount: items.length,
+      separatorBuilder: (context, index) => const Divider(height: 48),
       itemBuilder: (context, index) {
         final item = items[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  item.image,
-                  width: 60,
-                  height: 60,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image),
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Thumbnail
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Image.network(
+                item.image,
+                width: 50,
+                height: 50,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 50,
+                  height: 50,
+                  color: Colors.grey.shade100,
+                  child: const Icon(Icons.broken_image, size: 20),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      '₹${item.price} x ${item.quantity}',
-                      style: AppTextStyles.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              Row(
+            ),
+            const SizedBox(width: 16),
+            // Details
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton(
-                    onPressed: () => cart.removeSingleItem(item.id),
-                    icon: const Icon(Icons.remove_circle_outline, size: 20),
-                  ),
-                  Text('${item.quantity}'),
-                  IconButton(
-                    onPressed: () => cart.addItem(
-                      item.id,
-                      item.name,
-                      item.price,
-                      item.image,
+                  Text(
+                    item.name,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
                     ),
-                    icon: const Icon(Icons.add_circle_outline, size: 20),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '₹${item.price.toStringAsFixed(0)} / PCS',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Quantity Selector
+                  Container(
+                    height: 32,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: AppColors.electricBlue.withOpacity(0.2),
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                      color: AppColors.electricBlue.withOpacity(0.05),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _QtyBtn(
+                          icon: Icons.remove,
+                          onPressed: () => cart.removeItem(item.id),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          color: AppColors.electricBlue.withOpacity(0.2),
+                        ),
+                        Container(
+                          width: 32,
+                          alignment: Alignment.center,
+                          child: Text(
+                            '${item.quantity}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.electricBlue,
+                            ),
+                          ),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          color: AppColors.electricBlue.withOpacity(0.2),
+                        ),
+                        _QtyBtn(
+                          icon: Icons.add,
+                          onPressed: () => cart.addItem(
+                            item.id,
+                            item.name,
+                            item.price,
+                            item.image,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            // Subtotal
+            const SizedBox(width: 12),
+            Text(
+              '₹${(item.price * item.quantity).toStringAsFixed(0)}',
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: AppColors.electricBlue,
+              ),
+            ),
+          ],
         );
       },
+    );
+  }
+}
+
+class _QtyBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onPressed;
+  const _QtyBtn({required this.icon, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onPressed,
+      child: Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        child: Icon(icon, size: 14, color: AppColors.electricBlue),
+      ),
     );
   }
 }
@@ -106,33 +186,53 @@ class CartSummaryWidget extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 20,
-            offset: const Offset(0, -10),
-          ),
-        ],
+        border: Border(top: BorderSide(color: Colors.grey.shade100)),
       ),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Total Amount', style: AppTextStyles.bodyLarge),
               Text(
-                '₹${cart.totalAmount.toStringAsFixed(2)}',
-                style: AppTextStyles.heading3.copyWith(
+                'Subtotal (${cart.itemCount} Items)',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+              Text(
+                '₹${cart.totalAmount.toStringAsFixed(0)}',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.bold,
                   color: AppColors.electricBlue,
+                  fontSize: 18,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           PrimaryButton(
-            text: 'CHECKOUT NOW',
+            text: 'Proceed to checkout',
             width: double.infinity,
-            onPressed: cart.itemCount == 0 ? null : () {},
+            height: 48,
+            onPressed: cart.itemCount == 0
+                ? null
+                : () async {
+                    final auth = Provider.of<AuthProvider>(
+                      context,
+                      listen: false,
+                    );
+                    if (!auth.isAuthenticated) {
+                      final result = await showDialog(
+                        context: context,
+                        builder: (context) => const AuthScreen(),
+                      );
+                      if (result == true && context.mounted) {
+                        context.push('/checkout');
+                      }
+                    } else {
+                      context.push('/checkout');
+                    }
+                  },
           ),
         ],
       ),

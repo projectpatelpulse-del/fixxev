@@ -4,6 +4,7 @@ import 'package:fixxev/core/router/app_router.dart';
 import 'package:fixxev/core/config/url_strategy.dart'; // Import URL strategy
 import 'package:provider/provider.dart';
 import 'package:fixxev/core/providers/theme_provider.dart';
+import 'package:fixxev/core/providers/auth_provider.dart';
 import 'package:fixxev/core/providers/cart_provider.dart';
 import 'package:fixxev/core/providers/recently_viewed_provider.dart';
 
@@ -24,6 +25,7 @@ void main() {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => RecentlyViewedProvider()),

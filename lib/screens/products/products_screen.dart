@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:fixxev/widgets/custom_app_bar.dart';
-import 'package:fixxev/widgets/buttons/primary_button.dart';
 import 'package:fixxev/core/services/api_service.dart';
 import 'package:fixxev/core/providers/cart_provider.dart';
 import 'package:provider/provider.dart';
@@ -21,14 +20,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+
   List<dynamic> _categories = [];
   List<dynamic> _products = [];
   String? _selectedCategoryId;
+  String _searchQuery = '';
+
   bool _isLoading = true;
   int _currentPage = 1;
   final int _limit = 12;
   bool _hasMore = true;
   bool _isFetchingMore = false;
+  bool _showBackToTop = false;
 
   @override
   void initState() {
@@ -44,6 +48,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   void _scrollListener() {
+    if (_scrollController.offset >= 400 && !_showBackToTop) {
+      setState(() => _showBackToTop = true);
+    } else if (_scrollController.offset < 400 && _showBackToTop) {
+      setState(() => _showBackToTop = false);
+    }
+
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
       if (!_isFetchingMore && _hasMore && !_isLoading) {
@@ -129,9 +139,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: AppColors.electricBlue.withOpacity(
-        0.04,
-      ), // Blue theme background
+      backgroundColor: AppColors.backgroundLight,
       body: Stack(
         children: [
           _isLoading
@@ -143,34 +151,45 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
                     // 2. Center Content (Products)
                     Expanded(
-                      child: Column(
-                        children: [
-                          const SizedBox(height: 100), // Space for App Bar
-                          Expanded(
-                            child: SingleChildScrollView(
-                              controller: _scrollController,
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildHeaderSection(),
-                                  const SizedBox(height: 32),
-                                  _buildProductGrid(context),
-                                  if (_isFetchingMore)
-                                    const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: 32,
-                                      ),
-                                      child: Center(
-                                        child: CircularProgressIndicator(),
+                      child: Container(
+                        color: AppColors.backgroundLight,
+                        child: Column(
+                          children: [
+                            if (!isMobile)
+                              const SizedBox(height: 100), // Space for App Bar
+                            if (isMobile)
+                              _buildMobileHeader(), // Mobile Specific Search Header
+                            Expanded(
+                              child: CustomScrollView(
+                                controller: _scrollController,
+                                slivers: [
+                                  if (!isMobile)
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 40,
+                                          vertical: 32,
+                                        ),
+                                        child: _buildHeaderSection(),
                                       ),
                                     ),
-                                  const SizedBox(height: 40),
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: isMobile ? 16 : 40,
+                                      ),
+                                      child: _buildCategoryCarousel(),
+                                    ),
+                                  ),
+                                  _buildSliverProductList(context, isMobile),
+                                  const SliverToBoxAdapter(
+                                    child: SizedBox(height: 80),
+                                  ),
                                 ],
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
 
@@ -179,15 +198,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ],
                 ),
 
-          // Floating App Bar
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: CustomAppBar(
-              onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+          // Floating App Bar (Desktop Only)
+          if (!isMobile)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: CustomAppBar(
+                onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              ),
             ),
-          ),
+
+          // Mobile Floating Buttons
+          if (isMobile) _buildMobileFloatingButtons(),
         ],
       ),
       // Mobile Drawer for Categories
@@ -195,97 +218,188 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ? Drawer(child: _buildCategorySidebar(isDrawer: true))
           : null,
       // Mobile FAB for Categories
-      floatingActionButton: isMobile
-          ? FloatingActionButton(
-              backgroundColor: AppColors.electricBlue,
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-              mini: true,
-              child: const Icon(Icons.category, color: Colors.white),
-            )
-          : null,
+      floatingActionButton: null,
       bottomNavigationBar: isMobile ? _buildMobileBottomCart() : null,
     );
   }
 
-  Widget _buildMobileBottomCart() {
-    return Consumer<CartProvider>(
-      builder: (context, cart, _) {
-        if (cart.itemCount == 0) return const SizedBox.shrink();
+  Widget _buildSearchBar() {
+    return Container(
+      height: 44,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.electricBlue.withOpacity(0.1)),
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (v) => setState(() => _searchQuery = v),
+        decoration: const InputDecoration(
+          hintText: 'Search products...',
+          prefixIcon: Icon(
+            Icons.search,
+            size: 20,
+            color: AppColors.electricBlue,
+          ),
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(vertical: 11),
+        ),
+      ),
+    );
+  }
 
-        return InkWell(
-          onTap: () => _showMobileCart(),
-          child: Container(
-            height: 60,
-            decoration: BoxDecoration(
-              color: AppColors.electricBlue,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 10,
-                  offset: const Offset(0, -5),
+  Widget _buildMobileHeader() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 48, 16, 12),
+      color: Colors.white,
+      child: Row(
+        children: [
+          Expanded(child: _buildSearchBar()),
+          const SizedBox(width: 12),
+          Consumer<CartProvider>(
+            builder: (context, cart, _) => InkWell(
+              onTap: () => _showMobileCart(),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
                 ),
-              ],
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              children: [
-                const Icon(Icons.shopping_cart, color: Colors.white),
-                const SizedBox(width: 12),
-                Text(
-                  '${cart.itemCount} Item${cart.itemCount > 1 ? 's' : ''} in Cart',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryNavy,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                const Spacer(),
-                Text(
-                  '₹${cart.totalAmount.toStringAsFixed(0)}',
-                  style: AppTextStyles.bodyLarge.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.shopping_bag_outlined,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${cart.itemCount}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-                const Icon(
-                  Icons.arrow_forward_ios,
-                  size: 14,
-                  color: Colors.white70,
-                ),
-              ],
+              ),
             ),
           ),
-        );
-      },
+        ],
+      ),
     );
+  }
+
+  Widget _buildMobileFloatingButtons() {
+    return Positioned(
+      bottom: 24,
+      left: 16,
+      right: 16,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Consumer<CartProvider>(
+            builder: (context, cart, _) {
+              if (cart.itemCount == 0) return const SizedBox.shrink();
+              return InkWell(
+                onTap: () => _showMobileCart(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryNavy,
+                    borderRadius: BorderRadius.circular(30),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.2),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.shopping_bag_outlined,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${cart.itemCount}  View cart',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          if (_showBackToTop) ...[
+            const SizedBox(width: 12),
+            FloatingActionButton.small(
+              onPressed: () => _scrollController.animateTo(
+                0,
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeOut,
+              ),
+              backgroundColor: Colors.white.withOpacity(0.9),
+              elevation: 4,
+              child: const Icon(Icons.keyboard_arrow_up, color: Colors.grey),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileBottomCart() {
+    return const SizedBox.shrink(); // Replaced with floating button
   }
 
   Widget _buildCategorySidebar({bool isDrawer = false}) {
     return Container(
-      width: isDrawer ? null : 280,
+      width: isDrawer ? null : 230,
       decoration: BoxDecoration(
-        color: AppColors.electricBlue, // Solid blue background
-        border: Border(right: BorderSide(color: Colors.white.withOpacity(0.1))),
+        color: AppColors.electricBlue,
+        border: Border(
+          right: BorderSide(color: AppColors.electricBlue.withOpacity(0.1)),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (isDrawer) const SizedBox(height: 60), // Space for Mobile
+          const SizedBox(height: 100),
           Padding(
-            padding: const EdgeInsets.all(24.0),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
             child: Text(
               'CATEGORIES',
-              style: AppTextStyles.heading3.copyWith(color: Colors.white),
+              style: AppTextStyles.bodySmall.copyWith(
+                color: Colors.white70,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1,
+              ),
             ),
           ),
           Expanded(
             child: ListView(
+              padding: EdgeInsets.zero,
               children: [
-                _buildCategoryItem(null, 'All Products', icon: 'grid_view'),
+                _buildCategoryItem(null, 'ALL PRODUCTS'),
                 ..._categories.map(
                   (cat) => _buildCategoryItem(
                     cat['_id'],
-                    cat['name'],
-                    icon: cat['icon'],
+                    cat['name'].toString().toUpperCase(),
                   ),
                 ),
               ],
@@ -296,97 +410,130 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
-  Widget _buildCategoryItem(String? id, String name, {String? icon}) {
+  Widget _buildCategoryItem(String? id, String name) {
     final isSelected = _selectedCategoryId == id;
     return InkWell(
       onTap: () => _filterByCategory(id),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
         decoration: BoxDecoration(
+          color: isSelected ? Colors.white.withOpacity(0.15) : null,
           border: Border(
             left: BorderSide(
               color: isSelected ? Colors.white : Colors.transparent,
               width: 4,
             ),
           ),
-          color: isSelected ? Colors.white.withOpacity(0.15) : null,
         ),
-        child: Row(
-          children: [
-            Icon(_getIconData(icon), size: 20, color: Colors.white),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                name,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: Colors.white,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ],
+        child: Text(
+          name,
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: isSelected ? Colors.white : Colors.white70,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            fontSize: 12,
+            letterSpacing: 0.5,
+          ),
         ),
       ),
     );
   }
 
-  IconData _getIconData(String? iconName) {
-    switch (iconName) {
-      case 'grid_view':
-        return Icons.grid_view_rounded;
-      case 'motor':
-      case 'hvac':
-        return Icons.settings_input_component;
-      case 'battery_charging_full':
-        return Icons.battery_charging_full;
-      case 'bolt':
-        return Icons.bolt;
-      case 'memory':
-        return Icons.memory;
-      case 'speed':
-        return Icons.speed;
-      case 'lock':
-        return Icons.lock;
-      case 'lightbulb':
-        return Icons.lightbulb_outline;
-      case 'build':
-        return Icons.build_circle_outlined;
-      case 'electrical_services':
-        return Icons.electrical_services;
-      case 'directions_car':
-        return Icons.electric_car_outlined;
-      case 'settings_input_component':
-        return Icons.settings_suggest_outlined;
-      case 'horizontal_split':
-        return Icons.view_headline;
-      default:
-        return Icons.category_outlined;
-    }
+  Widget _buildCategoryCarousel() {
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          // Grid Icon to open drawer
+          InkWell(
+            onTap: () => _scaffoldKey.currentState?.openDrawer(),
+            child: Container(
+              width: 44,
+              margin: const EdgeInsets.only(right: 12),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade200),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.grid_view_rounded,
+                size: 20,
+                color: Colors.grey,
+              ),
+            ),
+          ),
+          _buildCarouselItem(null, 'All Products'),
+          ..._categories.map(
+            (cat) => _buildCarouselItem(cat['_id'], cat['name']),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCarouselItem(String? id, String name) {
+    final isSelected = _selectedCategoryId == id;
+    return InkWell(
+      onTap: () => _filterByCategory(id),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        margin: const EdgeInsets.only(right: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.electricBlue.withOpacity(0.08)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? AppColors.electricBlue : Colors.grey.shade200,
+            width: 1,
+          ),
+        ),
+        child: Text(
+          name,
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: isSelected ? AppColors.electricBlue : AppColors.textDark,
+            fontSize: 13,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildCartSidebar() {
+    final cart = Provider.of<CartProvider>(context);
     return Container(
-      width: 320,
+      width: 350,
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(
-          left: BorderSide(color: AppColors.electricBlue.withOpacity(0.1)),
-        ),
+        border: Border(left: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 100),
           Padding(
-            padding: const EdgeInsets.all(24.0),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Icon(
-                  Icons.shopping_cart_outlined,
-                  color: AppColors.electricBlue,
+                Text(
+                  'Cart',
+                  style: AppTextStyles.heading3.copyWith(fontSize: 20),
                 ),
-                const SizedBox(width: 12),
-                Text('YOUR CART', style: AppTextStyles.heading3),
+                TextButton(
+                  onPressed: () => cart.clear(),
+                  child: const Text(
+                    'Clear Cart',
+                    style: TextStyle(
+                      color: AppColors.electricBlue,
+                      decoration: TextDecoration.underline,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -398,158 +545,233 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Widget _buildHeaderSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'EXPLORE OUR INVENTORY',
-          style: AppTextStyles.sectionLabel.copyWith(
-            color: AppColors.accentBlue,
-            letterSpacing: 2,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            _selectedCategoryId == null
+                ? 'All Products'
+                : _categories.firstWhere(
+                    (c) => c['_id'] == _selectedCategoryId,
+                    orElse: () => {'name': 'Products'},
+                  )['name'],
+            style: AppTextStyles.heading2.copyWith(
+              fontSize: 24,
+              color: AppColors.textDark,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          _selectedCategoryId == null
-              ? 'All Products'
-              : _categories.firstWhere(
-                  (c) => c['_id'] == _selectedCategoryId,
-                  orElse: () => {'name': 'Products'},
-                )['name'],
-          style: AppTextStyles.heroTitle.copyWith(
-            fontSize: 48,
-            color: AppColors.textDark,
-          ),
-        ),
-      ],
+          const SizedBox(width: 24),
+          SizedBox(width: 300, child: _buildSearchBar()),
+        ],
+      ),
     );
   }
 
-  Widget _buildProductGrid(BuildContext context) {
-    if (_products.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 100),
-          child: Text('No products found in this category.'),
+  Widget _buildSliverProductList(BuildContext context, bool isMobile) {
+    final filteredProds = _products.where((p) {
+      if (_searchQuery.isEmpty) return true;
+      return p['name'].toString().toLowerCase().contains(
+        _searchQuery.toLowerCase(),
+      );
+    }).toList();
+
+    if (filteredProds.isEmpty) {
+      return const SliverToBoxAdapter(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 100),
+            child: Text('No products found.'),
+          ),
         ),
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        int crossAxisCount = 2; // Default for mobile
-        double screenWidth = MediaQuery.of(context).size.width;
-
-        if (screenWidth >= 1600) {
-          crossAxisCount = 6;
-        } else if (screenWidth >= 1200) {
-          crossAxisCount = 5;
-        } else if (screenWidth >= 900) {
-          crossAxisCount = 4;
-        } else if (screenWidth >= 600) {
-          crossAxisCount = 3;
-        } else {
-          crossAxisCount = 2;
-        }
-
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            childAspectRatio: 0.65, // Taller for more content to avoid overflow
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-          ),
-          itemCount: _products.length,
-          itemBuilder: (context, index) {
-            final p = _products[index];
-            return _buildProductCard(context, p);
-          },
-        );
-      },
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 16 : 40,
+        vertical: 24,
+      ),
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate((context, index) {
+          if (index.isOdd) {
+            return const Divider(height: 48);
+          }
+          final itemIndex = index ~/ 2;
+          final p = filteredProds[itemIndex];
+          return _buildProductListItem(context, p);
+        }, childCount: filteredProds.length * 2 - 1),
+      ),
     );
   }
 
-  Widget _buildProductCard(BuildContext context, dynamic p) {
-    final cart = Provider.of<CartProvider>(context, listen: false);
+  Widget _buildProductListItem(BuildContext context, dynamic p) {
+    final cart = Provider.of<CartProvider>(context);
+    final cartItem = cart.items[p['_id']];
+    final hasInCart = cartItem != null;
 
-    return InkWell(
-      onTap: () => context.push('/product-detail', extra: p),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Image.network(
-                p['image'] ?? '',
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(
-                    Icons.shopping_bag_outlined,
-                    color: AppColors.textMuted,
+    return Row(
+      children: [
+        // Image + Description clickable area
+        Expanded(
+          child: InkWell(
+            onTap: () => context.push('/product-detail', extra: p),
+            child: Row(
+              children: [
+                // Image
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(
+                    p['image'] ?? '',
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 80,
+                      height: 80,
+                      color: Colors.grey.shade100,
+                      child: const Icon(Icons.broken_image, color: Colors.grey),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    p['name'] ?? '',
-                    style: AppTextStyles.bodyLarge.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 8), // Reduced from 12
-                  PrimaryButton(
-                    text: 'ADD TO CART',
-                    height: 38,
-                    width: double.infinity, // Take full width
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                    ), // Minimal padding
-                    fontSize: 11,
-                    onPressed: () {
-                      cart.addItem(
-                        p['_id'],
-                        p['name'],
-                        (p['price'] as num).toDouble(),
-                        p['image'] ?? '',
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('${p['name']} added!'),
-                          duration: const Duration(seconds: 1),
+                const SizedBox(width: 24),
+                // Description
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p['name'] ?? '',
+                        style: AppTextStyles.bodyLarge.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
                         ),
-                      );
-                    },
-                    icon: Icons.add_shopping_cart,
+                      ),
+                      const SizedBox(height: 12),
+                      RichText(
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '₹${p['price']} ',
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.electricBlue,
+                              ),
+                            ),
+                            TextSpan(
+                              text: '/ PCS',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 24),
+        // Action
+        if (!hasInCart)
+          OutlinedButton(
+            onPressed: () {
+              cart.addItem(
+                p['_id'],
+                p['name'],
+                (p['price'] as num).toDouble(),
+                p['image'] ?? '',
+              );
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.electricBlue,
+              side: const BorderSide(color: AppColors.electricBlue),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
               ),
             ),
-          ],
-        ),
-      ),
+            child: Row(
+              children: [
+                const Text(
+                  'Add to Quote',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.add, size: 18),
+              ],
+            ),
+          )
+        else
+          Container(
+            height: 40,
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: AppColors.electricBlue.withOpacity(0.2),
+              ),
+              borderRadius: BorderRadius.circular(8),
+              color: AppColors.electricBlue.withOpacity(0.05),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: () => cart.removeItem(p['_id']),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: AppColors.textGrey,
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 40,
+                    minHeight: 40,
+                  ),
+                ),
+                VerticalDivider(
+                  width: 1,
+                  color: AppColors.electricBlue.withOpacity(0.2),
+                ),
+                Container(
+                  width: 40,
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${cartItem.quantity}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.electricBlue,
+                    ),
+                  ),
+                ),
+                VerticalDivider(
+                  width: 1,
+                  color: AppColors.electricBlue.withOpacity(0.2),
+                ),
+                IconButton(
+                  onPressed: () => cart.addItem(
+                    p['_id'],
+                    p['name'],
+                    (p['price'] as num).toDouble(),
+                    p['image'] ?? '',
+                  ),
+                  icon: const Icon(
+                    Icons.add,
+                    size: 18,
+                    color: AppColors.electricBlue,
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 40,
+                    minHeight: 40,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 

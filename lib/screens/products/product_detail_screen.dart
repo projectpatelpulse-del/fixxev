@@ -488,13 +488,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            Text(
-              '₹${p['price']}',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.electricBlue,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
           ],
         ),
       ),

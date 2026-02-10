@@ -50,6 +50,7 @@ app.use('/api/franchise-types', require('./routes/franchiseTypes'));
 app.use('/api/ckd-features', require('./routes/ckdFeatures'));
 app.use('/api/upload', require('./routes/upload'));
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/user-auth', require('./routes/userAuth'));
 
 // Seed Default Admin
 const Admin = require('./models/Admin');

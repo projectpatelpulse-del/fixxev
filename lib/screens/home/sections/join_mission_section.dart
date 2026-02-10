@@ -45,7 +45,7 @@ class JoinMissionSection extends StatelessWidget {
         image: DecorationImage(
           image: NetworkImage(
             content['joinBgImage'] ??
-                'https://images.unsplash.com/photo-1632823471565-1ec21633b4b2?auto=format&fit=crop&w=2000&q=80',
+                'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?q=80&w=2000&auto=format&fit=crop',
           ),
           fit: BoxFit.cover,
           opacity: 0.08,

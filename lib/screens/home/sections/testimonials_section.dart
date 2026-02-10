@@ -56,8 +56,10 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
     const minGap = 60.0;
     const maxGap = 86.0;
     if (width <= minWidth) return minGap;
-    if (width >= maxWidth) return (maxGap + 0.06018 * (width - maxWidth)).clamp(minGap, 200.0);
-    return minGap + (maxGap - minGap) * ((width - minWidth) / (maxWidth - minWidth));
+    if (width >= maxWidth)
+      return (maxGap + 0.06018 * (width - maxWidth)).clamp(minGap, 200.0);
+    return minGap +
+        (maxGap - minGap) * ((width - minWidth) / (maxWidth - minWidth));
   }
 
   @override
@@ -70,33 +72,46 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 1000;
-    
+
     final dynamic dynamicTestimonials = widget.content['testimonials'];
-    final List<Map<String, dynamic>> testimonials = (dynamicTestimonials != null && dynamicTestimonials is List && dynamicTestimonials.isNotEmpty)
-        ? dynamicTestimonials.map((t) => {
-            'name': (t['name'] ?? '').toString(),
-            'role': (t['role'] ?? '').toString(),
-            'content': (t['content'] ?? '').toString(),
-            'image': (t['image'] ?? '').toString(),
-          }).toList()
+    final List<Map<String, dynamic>> testimonials =
+        (dynamicTestimonials != null &&
+            dynamicTestimonials is List &&
+            dynamicTestimonials.isNotEmpty)
+        ? dynamicTestimonials
+              .map(
+                (t) => {
+                  'name': (t['name'] ?? '').toString(),
+                  'role': (t['role'] ?? '').toString(),
+                  'content': (t['content'] ?? '').toString(),
+                  'image': (t['image'] ?? '').toString(),
+                },
+              )
+              .toList()
         : [
             {
               'name': 'Rahul Sharma',
               'role': 'Zomato Delivery Partner',
-              'content': 'The AIOT diagnostics at FIXXEV saved me from a major battery failure. Truly impressive tech!',
-              'image': 'https://res.cloudinary.com/dqr6m8v7f/image/upload/v1/fixxev/testimonials/rahul_sharma',
+              'content':
+                  'The AIOT diagnostics at FIXXEV saved me from a major battery failure. Truly impressive tech!',
+              'image':
+                  'https://images.unsplash.com/photo-1548142813-c348350df52b?q=80&w=800&auto=format&fit=crop',
             },
             {
               'name': 'Ananya Patel',
               'role': 'Ather User',
-              'content': 'Top-notch service! The technicians really know their way around electric vehicles. Highly recommend.',
-              'image': 'https://res.cloudinary.com/dqr6m8v7f/image/upload/v1/fixxev/testimonials/ananya_patel',
+              'content':
+                  'Top-notch service! The technicians really know their way around electric vehicles. Highly recommend.',
+              'image':
+                  'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=800&auto=format&fit=crop',
             },
             {
               'name': 'Amit Kumar',
               'role': 'Fleet Manager',
-              'content': 'Fast service, honest support, and now I\'m earning more without stress. Best in the business.',
-              'image': 'https://images.unsplash.com/photo-1512316609839-ce289d3eba0a?q=80&w=1368&auto=format&fit=crop',
+              'content':
+                  'Fast service, honest support, and now I\'m earning more without stress. Best in the business.',
+              'image':
+                  'https://images.unsplash.com/photo-1512316609839-ce289d3eba0a?q=80&w=1368&auto=format&fit=crop',
             },
           ];
 
@@ -106,7 +121,10 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
     return Container(
       width: double.infinity,
       color: const Color(0xFFF7F7FA),
-      padding: EdgeInsets.symmetric(vertical: isMobile ? 40 : 30, horizontal: isMobile ? 20 : 40),
+      padding: EdgeInsets.symmetric(
+        vertical: isMobile ? 40 : 30,
+        horizontal: isMobile ? 20 : 40,
+      ),
       child: Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 1200),
@@ -140,18 +158,24 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
                   if (isMobile) {
                     return Column(
                       children: [
-                         _buildMobileImage(activeTestimonial['image']),
-                         const SizedBox(height: 30),
-                         _buildMobileContent(activeTestimonial),
+                        _buildMobileImage(activeTestimonial['image']),
+                        const SizedBox(height: 30),
+                        _buildMobileContent(activeTestimonial),
                       ],
                     );
                   }
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Expanded(flex: 1, child: _buildImageStack(testimonials, isMobile)),
+                      Expanded(
+                        flex: 1,
+                        child: _buildImageStack(testimonials, isMobile),
+                      ),
                       const SizedBox(width: 80),
-                      Expanded(flex: 1, child: _buildContent(activeTestimonial, isMobile)),
+                      Expanded(
+                        flex: 1,
+                        child: _buildContent(activeTestimonial, isMobile),
+                      ),
                     ],
                   );
                 },
@@ -174,7 +198,7 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
             color: Colors.black.withOpacity(0.1),
             blurRadius: 20,
             offset: const Offset(0, 10),
-          )
+          ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
@@ -193,7 +217,11 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.format_quote_rounded, size: 50, color: AppColors.accentBlue.withOpacity(0.5)),
+        Icon(
+          Icons.format_quote_rounded,
+          size: 50,
+          color: AppColors.accentBlue.withOpacity(0.5),
+        ),
         Text(
           testimonial['name'],
           style: AppTextStyles.heading2.copyWith(
@@ -205,10 +233,7 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
         const SizedBox(height: 4),
         Text(
           testimonial['role'],
-          style: GoogleFonts.poppins(
-            fontSize: 18,
-            color: Colors.grey.shade600,
-          ),
+          style: GoogleFonts.poppins(fontSize: 18, color: Colors.grey.shade600),
         ),
         const SizedBox(height: 20),
         Text(
@@ -231,15 +256,28 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
     );
   }
 
-  Widget _buildImageStack(List<Map<String, dynamic>> testimonials, bool isMobile) {
+  Widget _buildImageStack(
+    List<Map<String, dynamic>> testimonials,
+    bool isMobile,
+  ) {
     final gap = _calculateGap(_containerWidth);
     final stickUp = gap * 0.8;
     final len = testimonials.length;
 
     final List<int> sortedIndices = List.generate(len, (i) => i);
     sortedIndices.sort((a, b) {
-      int zA = (a == _activeIndex) ? 3 : (a == (_activeIndex - 1 + len) % len || a == (_activeIndex + 1) % len) ? 2 : 1;
-      int zB = (b == _activeIndex) ? 3 : (b == (_activeIndex - 1 + len) % len || b == (_activeIndex + 1) % len) ? 2 : 1;
+      int zA = (a == _activeIndex)
+          ? 3
+          : (a == (_activeIndex - 1 + len) % len ||
+                a == (_activeIndex + 1) % len)
+          ? 2
+          : 1;
+      int zB = (b == _activeIndex)
+          ? 3
+          : (b == (_activeIndex - 1 + len) % len ||
+                b == (_activeIndex + 1) % len)
+          ? 2
+          : 1;
       return zA.compareTo(zB);
     });
 
@@ -267,13 +305,13 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
             translateY = -stickUp * 1.2;
             scale = 0.9;
             opacity = 0.95;
-            rotateY = 0.4; 
+            rotateY = 0.4;
           } else if (isRight) {
             translateX = gap * 0.75;
             translateY = -stickUp * 1.2;
             scale = 0.9;
             opacity = 0.95;
-            rotateY = -0.4; 
+            rotateY = -0.4;
           }
 
           return AnimatedContainer(
@@ -299,12 +337,15 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
                       color: Colors.black.withOpacity(isActive ? 0.25 : 0.15),
                       blurRadius: isActive ? 40 : 20,
                       offset: Offset(0, isActive ? 20 : 10),
-                    )
+                    ),
                   ],
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: isActive ? 0 : 4, sigmaY: isActive ? 0 : 4),
+                  imageFilter: ImageFilter.blur(
+                    sigmaX: isActive ? 0 : 4,
+                    sigmaY: isActive ? 0 : 4,
+                  ),
                   child: Image.network(
                     testimonials[index]['image'],
                     fit: BoxFit.cover,
@@ -342,7 +383,11 @@ class _TestimonialsSectionState extends State<TestimonialsSection>
               children: [
                 Opacity(
                   opacity: 0.5,
-                  child: Icon(Icons.format_quote_rounded, size: 50, color: AppColors.accentBlue),
+                  child: Icon(
+                    Icons.format_quote_rounded,
+                    size: 50,
+                    color: AppColors.accentBlue,
+                  ),
                 ),
                 Text(
                   testimonial['name'],
