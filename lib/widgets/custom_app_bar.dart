@@ -8,6 +8,7 @@ import 'package:fixxev/core/providers/theme_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
+import 'package:fixxev/core/providers/auth_provider.dart';
 
 /// Custom App Bar with dynamic content from Admin
 class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
@@ -145,10 +146,44 @@ class _CustomAppBarState extends State<CustomAppBar> {
                   text: _navbarData['ctaText'] ?? 'GET A QUOTE',
                   icon: Icons.arrow_forward,
                   onPressed: () => context.go('/contact'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
+                  padding: const EdgeInsets.symmetric(),
+                ),
+              // User Profile (Desktop)
+              if (!isMobile)
+                Consumer<AuthProvider>(
+                  builder: (context, auth, _) {
+                    if (!auth.isAuthenticated) return const SizedBox.shrink();
+                    final user = auth.user;
+                    final initials =
+                        (user?['name']?.toString() ?? 'U').isNotEmpty
+                        ? (user?['name']?.toString() ?? 'U')[0].toUpperCase()
+                        : 'U';
+
+                    final hasImage =
+                        user?['profileImage'] != null &&
+                        user!['profileImage'].toString().isNotEmpty;
+
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: InkWell(
+                        onTap: () => context.push('/profile'),
+                        borderRadius: BorderRadius.circular(20),
+                        child: CircleAvatar(
+                          radius: 20,
+                          backgroundColor: AppColors.primary,
+                          backgroundImage: hasImage
+                              ? NetworkImage(user!['profileImage'])
+                              : null,
+                          child: !hasImage
+                              ? Text(
+                                  initials,
+                                  style: const TextStyle(color: Colors.white),
+                                )
+                              : null,
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -472,6 +507,7 @@ class _MobileDrawerState extends State<MobileDrawer> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = Provider.of<AuthProvider>(context);
     final navItems = [
       {'label': 'HOME', 'path': '/'},
       {'label': 'ABOUT', 'path': '/about'},
@@ -482,6 +518,13 @@ class _MobileDrawerState extends State<MobileDrawer> {
       {'label': 'BLOG', 'path': '/blog'},
       {'label': 'CONTACT', 'path': '/contact'},
     ];
+
+    if (auth.isAuthenticated) {
+      navItems.add({'label': 'MY PROFILE', 'path': '/profile'});
+      navItems.add({'label': 'LOGOUT', 'path': '/logout'});
+    } else {
+      navItems.add({'label': 'LOGIN / SIGNUP', 'path': '/auth'});
+    }
 
     final logoUrl = _navbarData['logoUrl'] as String?;
     final email = _settingsData['contactEmail'] ?? AppConstants.email;
@@ -531,11 +574,14 @@ class _MobileDrawerState extends State<MobileDrawer> {
                 ),
               ),
               Container(height: 1, color: AppColors.textLight.withAlpha(30)),
-              // Contact info removed per user request
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   children: navItems.map((item) {
+                    final isLogout = item['path'] == '/logout';
+                    final isProfile =
+                        item['path'] == '/profile' || item['path'] == '/auth';
+
                     return ListTile(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 24,
@@ -545,17 +591,33 @@ class _MobileDrawerState extends State<MobileDrawer> {
                         style: AppTextStyles.navLink.copyWith(
                           fontSize: 16,
                           letterSpacing: 1,
-                          color: textColor,
+                          color: isLogout
+                              ? Colors.red
+                              : (isProfile ? AppColors.accentTeal : textColor),
+                          fontWeight: (isLogout || isProfile)
+                              ? FontWeight.bold
+                              : FontWeight.normal,
                         ),
                       ),
                       trailing: Icon(
-                        Icons.arrow_forward_ios,
-                        color: textColor,
-                        size: 14,
+                        isLogout
+                            ? Icons.logout
+                            : (isProfile
+                                  ? Icons.person
+                                  : Icons.arrow_forward_ios),
+                        color: isLogout
+                            ? Colors.red
+                            : (isProfile ? AppColors.accentTeal : textColor),
+                        size: (isLogout || isProfile) ? 20 : 14,
                       ),
                       onTap: () {
                         Navigator.pop(context);
-                        context.go(item['path']!);
+                        if (item['path'] == '/logout') {
+                          auth.logout();
+                          context.go('/');
+                        } else {
+                          context.go(item['path']!);
+                        }
                       },
                     );
                   }).toList(),

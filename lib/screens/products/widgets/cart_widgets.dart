@@ -214,25 +214,30 @@ class CartSummaryWidget extends StatelessWidget {
             text: 'Proceed to checkout',
             width: double.infinity,
             height: 48,
-            onPressed: cart.itemCount == 0
-                ? null
-                : () async {
-                    final auth = Provider.of<AuthProvider>(
-                      context,
-                      listen: false,
-                    );
-                    if (!auth.isAuthenticated) {
-                      final result = await showDialog(
-                        context: context,
-                        builder: (context) => const AuthScreen(),
-                      );
-                      if (result == true && context.mounted) {
-                        context.push('/checkout');
-                      }
-                    } else {
-                      context.push('/checkout');
-                    }
-                  },
+            onPressed: () async {
+              if (cart.itemCount == 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please add items to your cart first'),
+                    backgroundColor: Colors.redAccent,
+                  ),
+                );
+                return;
+              }
+
+              final auth = Provider.of<AuthProvider>(context, listen: false);
+              if (!auth.isAuthenticated) {
+                final result = await showDialog(
+                  context: context,
+                  builder: (context) => const AuthScreen(),
+                );
+                if (result == true && context.mounted) {
+                  context.push('/checkout');
+                }
+              } else {
+                context.push('/checkout');
+              }
+            },
           ),
         ],
       ),

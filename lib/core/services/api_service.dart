@@ -1,5 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:http_parser/http_parser.dart';
+import 'package:mime/mime.dart';
 
 class ApiService {
   final Dio _dio = Dio(
@@ -183,7 +186,31 @@ class ApiService {
       final response = await _dio.post('/user-auth/google', data: googleData);
       return response.data;
     } catch (e) {
+      if (e is DioException) {
+        final errorData = e.response?.data;
+        final errorMessage = errorData is Map ? errorData['error'] : errorData;
+        throw Exception(errorMessage?.toString() ?? e.message);
+      }
       throw Exception('Google Auth failed: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> updateProfile(
+    Map<String, dynamic> updateData,
+  ) async {
+    try {
+      final response = await _dio.post(
+        '/user-auth/update-profile',
+        data: updateData,
+      );
+      return response.data;
+    } catch (e) {
+      if (e is DioException) {
+        final errorData = e.response?.data;
+        final errorMessage = errorData is Map ? errorData['error'] : errorData;
+        throw Exception(errorMessage?.toString() ?? e.message);
+      }
+      throw Exception('Profile update failed: $e');
     }
   }
 
@@ -204,6 +231,27 @@ class ApiService {
       return response.data;
     } catch (e) {
       return [];
+    }
+  }
+
+  Future<String?> uploadImage(XFile file) async {
+    try {
+      String fileName = file.name;
+      String? mimeType = lookupMimeType(fileName);
+
+      FormData formData = FormData.fromMap({
+        'image': await MultipartFile.fromBytes(
+          await file.readAsBytes(),
+          filename: fileName,
+          contentType: mimeType != null ? MediaType.parse(mimeType) : null,
+        ),
+      });
+
+      final response = await _dio.post('/upload', data: formData);
+      return response.data['url'];
+    } catch (e) {
+      if (kDebugMode) print('Image upload failed: $e');
+      return null;
     }
   }
 

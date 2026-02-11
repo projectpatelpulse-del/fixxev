@@ -13,6 +13,7 @@ import '../../screens/products/product_detail_screen.dart';
 import '../../screens/maintenance/maintenance_screen.dart';
 import '../../screens/auth/auth_screen.dart';
 import '../../screens/checkout/checkout_screen.dart';
+import '../../screens/profile/profile_screen.dart';
 import '../../core/services/api_service.dart';
 
 class AppRouter {
@@ -77,6 +78,10 @@ class AppRouter {
         builder: (context, state) => const CheckoutScreen(),
       ),
       GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfileScreen(),
+      ),
     ],
   );
 }

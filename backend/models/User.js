@@ -2,8 +2,9 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const UserSchema = new mongoose.Schema({
-    name: { type: String, required: true },
+    name: { type: String, default: 'FixxEV User' },
     email: { type: String, required: true, unique: true },
+    phone: { type: String },
     password: { type: String },
     profileImage: { type: String, default: '' },
     isGoogleUser: { type: Boolean, default: false },

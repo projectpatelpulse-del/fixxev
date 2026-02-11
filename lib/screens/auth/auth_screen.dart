@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:fixxev/widgets/buttons/primary_button.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:fixxev/screens/auth/widgets/google_details_form.dart';
 
 class AuthScreen extends StatefulWidget {
   final bool isSignUp;
@@ -35,31 +36,82 @@ class _AuthScreenState extends State<AuthScreen> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
 
     try {
-      if (_isSignUp) {
-        // Just fetch info to allow setting a password
-        final GoogleSignIn googleSignIn = GoogleSignIn(
-          scopes: ['email', 'profile'],
-        );
-        final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-        if (googleUser != null) {
-          setState(() {
-            _isGoogleUser = true;
-            _emailController.text = googleUser.email;
-            _googleId = googleUser.id;
-          });
-        }
-      } else {
-        // Direct Login
-        await auth.loginWithGoogle();
-        if (mounted && auth.isAuthenticated) {
+      // Direct Login/Signup via Google (One-click)
+      final user = await auth.loginWithGoogle();
+
+      if (mounted && auth.isAuthenticated && user != null) {
+        // Check if phone number is missing (New Google User)
+        if (user['phone'] == null || user['phone'].toString().isEmpty) {
+          if (!mounted) return;
+
+          await showDialog(
+            context: context,
+            barrierDismissible: false, // Force completion
+            builder: (context) => GoogleDetailsForm(
+              googleData: user,
+              onSubmit: (data) async {
+                try {
+                  // user already logged in, so just update profile
+                  await auth.updateUserProfile({
+                    'email': user['email'],
+                    'name': data['name'], // Ensure name is passed
+                    'phone': data['phone'],
+                    'password': data['password'],
+                    'profileImage': data['profileImage'],
+                  });
+                  if (mounted) {
+                    Navigator.pop(context); // Close Form
+                    context.pop(true); // Close Auth Screen
+                  }
+                } catch (e) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('Update failed: $e')));
+                }
+              },
+            ),
+          );
+        } else {
           context.pop(true);
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Google Sign-In Error: $e')));
+        // If it fails on web because of missing Client ID or other issues in debug mode,
+        // offer a mock login to allow testing the flow.
+        if (kDebugMode) {
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Google Sign-In Error'),
+              content: Text(
+                'Error: $e\n\nWould you like to simulate a successful login for testing? (Dev Only)',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('CANCEL'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('PROCEED (MOCK)'),
+                ),
+              ],
+            ),
+          );
+
+          if (proceed == true && mounted) {
+            // Mock Login
+            await auth.loginWithEmail('testuser@example.com', 'password123');
+            if (mounted && auth.isAuthenticated) {
+              context.pop(true);
+            }
+          }
+        } else {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Google Sign-In Error: $e')));
+        }
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

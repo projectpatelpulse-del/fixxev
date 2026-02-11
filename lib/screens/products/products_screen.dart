@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:fixxev/widgets/custom_app_bar.dart';
@@ -34,6 +35,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
   bool _isFetchingMore = false;
   bool _showBackToTop = false;
 
+  // Scroll Spy Logic
+  final Map<String, GlobalKey> _categoryKeys = {};
+  bool _isAutoScrolling = false;
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +59,37 @@ class _ProductsScreenState extends State<ProductsScreen> {
       setState(() => _showBackToTop = false);
     }
 
+    // Scroll Spy: Find which category is currently prominent
+    if (!_isAutoScrolling) {
+      String? foundCategoryId;
+
+      // Determine threshold based on header height
+      final isMobile = MediaQuery.of(context).size.width < 900;
+      final threshold = isMobile ? 200.0 : 180.0;
+
+      for (var entry in _categoryKeys.entries) {
+        final context = entry.value.currentContext;
+        if (context != null) {
+          final RenderBox box = context.findRenderObject() as RenderBox;
+          final position = box.localToGlobal(Offset.zero).dy;
+
+          // If this header has crossed or hit the threshold, it's a candidate
+          if (position <= threshold + 20) {
+            foundCategoryId = entry.key;
+          }
+        }
+      }
+
+      if (_scrollController.offset < 50) {
+        if (_selectedCategoryId != null) {
+          setState(() => _selectedCategoryId = null);
+        }
+      } else if (foundCategoryId != null &&
+          foundCategoryId != _selectedCategoryId) {
+        setState(() => _selectedCategoryId = foundCategoryId);
+      }
+    }
+
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
       if (!_isFetchingMore && _hasMore && !_isLoading) {
@@ -70,15 +106,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
     });
     try {
       final cats = await _apiService.getCategories();
+      // Load a reasonable batch for the grouped view
+      const initialLimit = 100;
       final prods = await _apiService.getNewProducts(
-        categoryId: _selectedCategoryId,
+        categoryId: null,
         page: _currentPage,
-        limit: _limit,
+        limit: initialLimit,
       );
+
+      // Debug data structure
+      if (kDebugMode) {
+        if (cats.isNotEmpty) debugPrint('DEBUG: Category 0: ${cats[0]}');
+        if (prods.isNotEmpty) debugPrint('DEBUG: Product 0: ${prods[0]}');
+      }
+
       setState(() {
         _categories = cats;
         _products = prods;
-        if (prods.length < _limit) _hasMore = false;
+        if (prods.length < initialLimit) _hasMore = false;
+
+        // Initialize keys for categories
+        for (var cat in cats) {
+          final id = (cat['_id'] ?? cat['id'])?.toString();
+          if (id != null) {
+            _categoryKeys[id] = GlobalKey();
+          }
+        }
       });
     } catch (e) {
       debugPrint('Error loading initial data: $e');
@@ -108,27 +161,39 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
-  Future<void> _filterByCategory(String? categoryId) async {
-    setState(() {
-      _selectedCategoryId = categoryId;
-      _isLoading = true;
-      _currentPage = 1;
-      _hasMore = true;
-    });
-    try {
-      final prods = await _apiService.getNewProducts(
-        categoryId: categoryId,
-        page: _currentPage,
-        limit: _limit,
+  void _filterByCategory(String? categoryId) {
+    if (categoryId == null) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
       );
+      setState(() => _selectedCategoryId = null);
+      return;
+    }
+
+    _scrollToCategory(categoryId);
+  }
+
+  void _scrollToCategory(String categoryId) {
+    final key = _categoryKeys[categoryId];
+    if (key != null && key.currentContext != null) {
       setState(() {
-        _products = prods;
-        if (prods.length < _limit) _hasMore = false;
+        _isAutoScrolling = true;
+        _selectedCategoryId = categoryId;
       });
-    } catch (e) {
-      debugPrint('Error filtering products: $e');
-    } finally {
-      setState(() => _isLoading = false);
+
+      Scrollable.ensureVisible(
+        key.currentContext!,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
+        alignment: 0.1, // Align near the top
+      ).then((_) {
+        // Wait a bit before re-enabling manual scroll tracking
+        Future.delayed(const Duration(milliseconds: 100), () {
+          _isAutoScrolling = false;
+        });
+      });
     }
   }
 
@@ -157,30 +222,77 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           children: [
                             if (!isMobile)
                               const SizedBox(height: 100), // Space for App Bar
-                            if (isMobile)
-                              _buildMobileHeader(), // Mobile Specific Search Header
                             Expanded(
                               child: CustomScrollView(
                                 controller: _scrollController,
                                 slivers: [
                                   if (!isMobile)
-                                    SliverToBoxAdapter(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 40,
-                                          vertical: 32,
+                                    SliverPersistentHeader(
+                                      pinned: true,
+                                      delegate: _SliverHeaderDelegate(
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: AppColors.backgroundLight,
+                                            border: Border(
+                                              bottom: BorderSide(
+                                                color: Colors.grey.withOpacity(
+                                                  0.1,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 40,
+                                            vertical: 16,
+                                          ),
+                                          child: Column(
+                                            children: [
+                                              _buildHeaderSection(),
+                                              const SizedBox(height: 16),
+                                              _buildCategoryCarousel(),
+                                            ],
+                                          ),
                                         ),
-                                        child: _buildHeaderSection(),
+                                        minHeight: 160,
+                                        maxHeight: 160,
                                       ),
                                     ),
-                                  SliverToBoxAdapter(
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: isMobile ? 16 : 40,
+                                  if (isMobile)
+                                    SliverPersistentHeader(
+                                      pinned: true,
+                                      delegate: _SliverHeaderDelegate(
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            border: Border(
+                                              bottom: BorderSide(
+                                                color: Colors.grey.withOpacity(
+                                                  0.1,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          child: Column(
+                                            children: [
+                                              _buildMobileHeader(),
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      16,
+                                                      0,
+                                                      16,
+                                                      12,
+                                                    ),
+                                                child: _buildCategoryCarousel(),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        minHeight:
+                                            180, // Mobile height (Search/Cart + Categories)
+                                        maxHeight: 180,
                                       ),
-                                      child: _buildCategoryCarousel(),
                                     ),
-                                  ),
                                   _buildSliverProductList(context, isMobile),
                                   const SliverToBoxAdapter(
                                     child: SizedBox(height: 80),
@@ -380,14 +492,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 100),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-            child: Text(
-              'CATEGORIES',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: Colors.white70,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1,
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+              child: Text(
+                'CATEGORIES',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.heading3.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 20,
+                  letterSpacing: 1.5,
+                ),
               ),
             ),
           ),
@@ -429,10 +545,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
         child: Text(
           name,
           style: AppTextStyles.bodyMedium.copyWith(
-            color: isSelected ? Colors.white : Colors.white70,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 12,
-            letterSpacing: 0.5,
+            color: isSelected ? Colors.white : Colors.white.withOpacity(0.85),
+            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+            fontSize: 13,
+            letterSpacing: 0.8,
           ),
         ),
       ),
@@ -570,6 +686,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Widget _buildSliverProductList(BuildContext context, bool isMobile) {
+    // 1. Group and Filter products
     final filteredProds = _products.where((p) {
       if (_searchQuery.isEmpty) return true;
       return p['name'].toString().toLowerCase().contains(
@@ -588,6 +705,71 @@ class _ProductsScreenState extends State<ProductsScreen> {
       );
     }
 
+    // 2. Prepare a flat list of items (headers and products) for the SliverList
+    final List<dynamic> itemsToRender = [];
+    final List<dynamic> unassignedProds = List.from(filteredProds);
+
+    // Group by known categories
+    for (var cat in _categories) {
+      final catId = (cat['_id'] ?? cat['id'])?.toString();
+      if (catId == null) continue;
+
+      final catProds = filteredProds.where((p) {
+        // The backend uses 'categoryId' for the ID string, and 'category' for the object
+        final prodCatId =
+            (p['categoryId'] ??
+                    (p['category'] is Map
+                        ? (p['category']['_id'] ?? p['category']['id'])
+                        : p['category']))
+                ?.toString();
+
+        if (prodCatId == null) return false;
+        return prodCatId.trim() == catId.trim();
+      }).toList();
+
+      if (catProds.isNotEmpty) {
+        // Remove from unassigned using ID comparison for precision
+        final catProdIds = catProds
+            .map((cp) => (cp['_id'] ?? cp['id']).toString())
+            .toSet();
+        unassignedProds.removeWhere(
+          (up) => catProdIds.contains((up['_id'] ?? up['id']).toString()),
+        );
+
+        // Add Category Header
+        itemsToRender.add({
+          'type': 'header',
+          'id': catId,
+          'name': (cat['name'] ?? 'CATEGORY').toString().toUpperCase(),
+        });
+
+        // Add Products for this category
+        for (int i = 0; i < catProds.length; i++) {
+          itemsToRender.add({'type': 'product', 'data': catProds[i]});
+          if (i < catProds.length - 1) {
+            itemsToRender.add({'type': 'divider'});
+          }
+        }
+        itemsToRender.add({'type': 'group_spacer'});
+      }
+    }
+
+    // Add Uncategorized products if any remain
+    if (unassignedProds.isNotEmpty) {
+      itemsToRender.add({
+        'type': 'header',
+        'id': 'uncategorized',
+        'name': 'OTHER PRODUCTS',
+      });
+      for (int i = 0; i < unassignedProds.length; i++) {
+        itemsToRender.add({'type': 'product', 'data': unassignedProds[i]});
+        if (i < unassignedProds.length - 1) {
+          itemsToRender.add({'type': 'divider'});
+        }
+      }
+      itemsToRender.add({'type': 'group_spacer'});
+    }
+
     return SliverPadding(
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 16 : 40,
@@ -595,13 +777,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
       ),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, index) {
-          if (index.isOdd) {
+          final item = itemsToRender[index];
+
+          if (item['type'] == 'header') {
+            return Container(
+              key: _categoryKeys[item['id']],
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                item['name'],
+                style: AppTextStyles.heading3.copyWith(
+                  color: AppColors.textDark,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            );
+          } else if (item['type'] == 'divider') {
             return const Divider(height: 48);
+          } else if (item['type'] == 'group_spacer') {
+            return const SizedBox(height: 80);
+          } else {
+            return _buildProductListItem(context, item['data']);
           }
-          final itemIndex = index ~/ 2;
-          final p = filteredProds[itemIndex];
-          return _buildProductListItem(context, p);
-        }, childCount: filteredProds.length * 2 - 1),
+        }, childCount: itemsToRender.length),
       ),
     );
   }
@@ -811,5 +1009,39 @@ class _ProductsScreenState extends State<ProductsScreen> {
         ),
       ),
     );
+  }
+}
+
+class _SliverHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+  final double minHeight;
+  final double maxHeight;
+
+  _SliverHeaderDelegate({
+    required this.child,
+    required this.minHeight,
+    required this.maxHeight,
+  });
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return SizedBox.expand(child: child);
+  }
+
+  @override
+  double get maxExtent => maxHeight;
+
+  @override
+  double get minExtent => minHeight;
+
+  @override
+  bool shouldRebuild(covariant _SliverHeaderDelegate oldDelegate) {
+    return oldDelegate.maxHeight != maxHeight ||
+        oldDelegate.minHeight != minHeight ||
+        oldDelegate.child != child;
   }
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:fixxev/core/theme/app_text_styles.dart'; // Added as per instruction, though not used in this snippet
 import 'package:fixxev/widgets/custom_app_bar.dart';
 import 'package:fixxev/widgets/footer_widget.dart';
 import 'sections/hero_slider_section.dart';

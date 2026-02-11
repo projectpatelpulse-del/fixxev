@@ -73,14 +73,51 @@ router.post('/google', async (req, res) => {
             });
             await user.save();
         } else {
-            user.googleId = googleId;
-            user.isGoogleUser = true;
-            if (profileImage) user.profileImage = profileImage;
-            await user.save();
+            // Existing user found - update/merge google info
+            if (!user.googleId) {
+                user.googleId = googleId;
+                user.isGoogleUser = true;
+                if (profileImage && !user.profileImage) user.profileImage = profileImage;
+                await user.save();
+            }
         }
 
         const token = jwt.sign({ _id: user._id.toString() }, process.env.JWT_SECRET || 'fixxev_secret');
         res.send({ user, token });
+    } catch (e) {
+        res.status(400).send(e.message);
+    }
+});
+
+// Update Profile (After Google Login)
+router.post('/update-profile', async (req, res) => {
+    try {
+        const { email, phone, password } = req.body;
+        const user = await User.findOne({ email });
+
+        if (!user) {
+            return res.status(404).send({ error: 'User not found' });
+        }
+
+        if (phone) user.phone = phone;
+        if (req.body.name) user.name = req.body.name;
+        if (req.body.profileImage) user.profileImage = req.body.profileImage;
+        if (password) user.password = password; // Will be hashed by pre-save hook
+
+        await user.save();
+
+        // Cleanup: Remove old/duplicate fields that are no longer in schema
+        await User.updateOne(
+            { _id: user._id },
+            { $unset: { photoURL: 1, displayName: 1, phoneNumber: 1 } }
+        );
+
+        // Fetch fresh user to return clean object
+        const cleanUser = await User.findById(user._id);
+
+        // Return fresh user data
+        const token = jwt.sign({ _id: cleanUser._id.toString() }, process.env.JWT_SECRET || 'fixxev_secret');
+        res.send({ user: cleanUser, token });
     } catch (e) {
         res.status(400).send(e.message);
     }
