@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
@@ -13,12 +14,9 @@ class ApiService {
   ApiService._internal() {
     _dio = Dio(
       BaseOptions(
-        baseUrl: const String.fromEnvironment(
-          'API_URL',
-          defaultValue: 'https://api.fixxev.in/api',
-        ),
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 10),
+        baseUrl: _getBaseUrl(),
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
       ),
     );
 
@@ -32,6 +30,17 @@ class ApiService {
         },
       ),
     );
+  }
+
+  static String _getBaseUrl() {
+    const envUrl = String.fromEnvironment('API_URL');
+    if (envUrl.isNotEmpty) return envUrl;
+
+    if (kDebugMode) {
+      return 'http://localhost:5001/api';
+    }
+
+    return 'https://api.fixxev.in/api';
   }
 
   static Future<void> init() async {

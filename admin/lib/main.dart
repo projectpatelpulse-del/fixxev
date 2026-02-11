@@ -39,8 +39,10 @@ import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/widgets/sidebar.dart';
 
 import 'package:fixxev_admin/core/services/api_service.dart';
+import 'package:fixxev_admin/core/config/url_strategy.dart';
 
 void main() async {
+  configureUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   await ApiService.init();
   runApp(const FixxevAdminApp());
