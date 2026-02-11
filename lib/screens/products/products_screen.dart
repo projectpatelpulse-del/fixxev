@@ -232,8 +232,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         color: AppColors.backgroundLight,
                         child: Column(
                           children: [
-                            if (!isMobile)
-                              const SizedBox(height: 100), // Space for App Bar
+                            SizedBox(
+                              height: isMobile ? 60 : 100,
+                            ), // Space for App Bar
                             Expanded(
                               child: CustomScrollView(
                                 controller: _scrollController,
@@ -783,8 +784,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     return SliverPadding(
       padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 16 : 40,
-        vertical: 24,
+        horizontal: isMobile ? 12 : 40,
+        vertical: isMobile ? 12 : 24,
       ),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, index) {
@@ -793,20 +794,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
           if (item['type'] == 'header') {
             return Container(
               key: _categoryKeys[item['id']],
-              padding: const EdgeInsets.symmetric(vertical: 24),
+              padding: EdgeInsets.symmetric(vertical: isMobile ? 12 : 24),
               child: Text(
                 item['name'],
                 style: AppTextStyles.heading3.copyWith(
                   color: AppColors.textDark,
-                  fontSize: 22,
+                  fontSize: isMobile ? 16 : 22,
                   fontWeight: FontWeight.w900,
                 ),
               ),
             );
           } else if (item['type'] == 'divider') {
-            return const Divider(height: 48);
+            return Divider(height: isMobile ? 24 : 48);
           } else if (item['type'] == 'group_spacer') {
-            return const SizedBox(height: 30);
+            return SizedBox(height: isMobile ? 16 : 30);
           } else {
             return _buildProductListItem(context, item['data']);
           }
@@ -819,6 +820,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final cart = Provider.of<CartProvider>(context);
     final cartItem = cart.items[p['_id']];
     final hasInCart = cartItem != null;
+    final isMobile = MediaQuery.of(context).size.width < 768;
+    final imgSize = isMobile ? 56.0 : 80.0;
 
     return Row(
       children: [
@@ -833,18 +836,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   borderRadius: BorderRadius.circular(8),
                   child: Image.network(
                     p['image'] ?? '',
-                    width: 80,
-                    height: 80,
+                    width: imgSize,
+                    height: imgSize,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Container(
-                      width: 80,
-                      height: 80,
+                      width: imgSize,
+                      height: imgSize,
                       color: Colors.grey.shade100,
                       child: const Icon(Icons.broken_image, color: Colors.grey),
                     ),
                   ),
                 ),
-                const SizedBox(width: 24),
+                SizedBox(width: isMobile ? 12 : 24),
                 // Description
                 Expanded(
                   child: Column(
@@ -854,10 +857,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         p['name'] ?? '',
                         style: AppTextStyles.bodyLarge.copyWith(
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: isMobile ? 13 : 16,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: isMobile ? 6 : 12),
                       RichText(
                         text: TextSpan(
                           children: [
@@ -866,12 +869,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               style: AppTextStyles.bodyMedium.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.electricBlue,
+                                fontSize: isMobile ? 13 : null,
                               ),
                             ),
                             TextSpan(
                               text: '/ PCS',
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.textMuted,
+                                fontSize: isMobile ? 11 : null,
                               ),
                             ),
                           ],
@@ -884,7 +889,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
           ),
         ),
-        const SizedBox(width: 24),
+        SizedBox(width: isMobile ? 8 : 24),
         // Action
         if (!hasInCart)
           OutlinedButton(
@@ -899,19 +904,25 @@ class _ProductsScreenState extends State<ProductsScreen> {
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.electricBlue,
               side: const BorderSide(color: AppColors.electricBlue),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: EdgeInsets.symmetric(
+                horizontal: isMobile ? 10 : 16,
+                vertical: isMobile ? 8 : 12,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
             child: Row(
               children: [
-                const Text(
+                Text(
                   'Add to Quote',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: isMobile ? 11 : 14,
+                  ),
                 ),
-                const SizedBox(width: 8),
-                const Icon(Icons.add, size: 18),
+                SizedBox(width: isMobile ? 4 : 8),
+                Icon(Icons.add, size: isMobile ? 14 : 18),
               ],
             ),
           )
