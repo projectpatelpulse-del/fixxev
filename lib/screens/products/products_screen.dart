@@ -26,6 +26,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   List<dynamic> _categories = [];
   List<dynamic> _products = [];
   String? _selectedCategoryId;
+  String? _currentFilterId; // New: Tracks the actual data filter
   String _searchQuery = '';
 
   bool _isLoading = true;
@@ -59,8 +60,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       setState(() => _showBackToTop = false);
     }
 
-    // Scroll Spy: Find which category is currently prominent
-    if (!_isAutoScrolling) {
+    // Scroll Spy: Only active if we are in "All Products" mode
+    if (!_isAutoScrolling && _currentFilterId == null) {
       String? foundCategoryId;
 
       // Determine threshold based on header height
@@ -103,6 +104,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       _isLoading = true;
       _currentPage = 1;
       _hasMore = true;
+      _currentFilterId = null;
+      _selectedCategoryId = null;
     });
     try {
       final cats = await _apiService.getCategories();
@@ -113,12 +116,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
         page: _currentPage,
         limit: initialLimit,
       );
-
-      // Debug data structure
-      if (kDebugMode) {
-        if (cats.isNotEmpty) debugPrint('DEBUG: Category 0: ${cats[0]}');
-        if (prods.isNotEmpty) debugPrint('DEBUG: Product 0: ${prods[0]}');
-      }
 
       setState(() {
         _categories = cats;
@@ -145,7 +142,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     try {
       _currentPage++;
       final moreProds = await _apiService.getNewProducts(
-        categoryId: _selectedCategoryId,
+        categoryId: _currentFilterId, // Use the active filter
         page: _currentPage,
         limit: _limit,
       );
@@ -162,38 +159,53 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   void _filterByCategory(String? categoryId) {
+    if (categoryId == _currentFilterId) return;
+
     if (categoryId == null) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
-      );
-      setState(() => _selectedCategoryId = null);
+      // Reload All
+      _loadInitialData();
       return;
     }
 
-    _scrollToCategory(categoryId);
+    // Load Specific Category
+    setState(() {
+      _isLoading = true;
+      _currentFilterId = categoryId;
+      _selectedCategoryId = categoryId;
+      _currentPage = 1;
+      _hasMore = true;
+      _products = [];
+    });
+
+    // Scroll to top
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+
+    _loadFilteredData(categoryId);
   }
 
-  void _scrollToCategory(String categoryId) {
-    final key = _categoryKeys[categoryId];
-    if (key != null && key.currentContext != null) {
-      setState(() {
-        _isAutoScrolling = true;
-        _selectedCategoryId = categoryId;
-      });
+  Future<void> _loadFilteredData(String categoryId) async {
+    try {
+      final prods = await _apiService.getNewProducts(
+        categoryId: categoryId,
+        page: 1,
+        limit: 20, // Smaller batch for specific category is fine
+      );
 
-      Scrollable.ensureVisible(
-        key.currentContext!,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
-        alignment: 0.1, // Align near the top
-      ).then((_) {
-        // Wait a bit before re-enabling manual scroll tracking
-        Future.delayed(const Duration(milliseconds: 100), () {
-          _isAutoScrolling = false;
+      if (mounted) {
+        setState(() {
+          _products = prods;
+          _isLoading = false;
+          // If response is full page, assume more exists
+          if (prods.length < 20) _hasMore = false;
         });
-      });
+      }
+    } catch (e) {
+      debugPrint('Error loading category data: $e');
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -310,16 +322,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ],
                 ),
 
-          // Floating App Bar (Desktop Only)
-          if (!isMobile)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: CustomAppBar(
-                onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
-              ),
+          // Floating App Bar
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: CustomAppBar(
+              onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
             ),
+          ),
 
           // Mobile Floating Buttons
           if (isMobile) _buildMobileFloatingButtons(),
@@ -795,7 +806,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           } else if (item['type'] == 'divider') {
             return const Divider(height: 48);
           } else if (item['type'] == 'group_spacer') {
-            return const SizedBox(height: 80);
+            return const SizedBox(height: 30);
           } else {
             return _buildProductListItem(context, item['data']);
           }

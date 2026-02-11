@@ -24,6 +24,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late TextEditingController _nameController;
   late TextEditingController _phoneController;
   late TextEditingController _emailController; // Read-only
+  late TextEditingController _passwordController;
 
   bool _isEditing = false;
   bool _isLoading = false;
@@ -36,6 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nameController = TextEditingController(text: user?['name'] ?? '');
     _phoneController = TextEditingController(text: user?['phone'] ?? '');
     _emailController = TextEditingController(text: user?['email'] ?? '');
+    _passwordController = TextEditingController();
     _uploadedImageUrl = user?['profileImage'];
   }
 
@@ -66,6 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -97,16 +100,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
 
     try {
-      await auth.updateUserProfile({
-        'email':
-            _emailController.text, // Email needed to identify user backend side
+      final profileData = {
+        'email': _emailController.text,
         'name': _nameController.text,
         'phone': _phoneController.text,
         'profileImage': _uploadedImageUrl,
-      });
+      };
+
+      // Only include password if user entered a new one
+      if (_passwordController.text.isNotEmpty) {
+        profileData['password'] = _passwordController.text;
+      }
+
+      await auth.updateUserProfile(profileData);
 
       setState(() {
         _isEditing = false;
+        _passwordController.clear();
       });
 
       if (mounted) {
@@ -293,6 +303,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             : null,
                       ),
 
+                      // Change Password Field (only in edit mode)
+                      if (_isEditing) ...[
+                        const SizedBox(height: 24),
+                        _buildPasswordField(),
+                      ],
+
                       const SizedBox(height: 48),
 
                       // Action Buttons
@@ -307,6 +323,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   _isEditing = false;
                                   _nameController.text = user['name'] ?? '';
                                   _phoneController.text = user['phone'] ?? '';
+                                  _passwordController.clear();
                                   _uploadedImageUrl = user['profileImage'];
                                 });
                               },
@@ -447,6 +464,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text(
+            'Change Password',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.textDark,
+            ),
+          ),
+        ),
+        TextFormField(
+          controller: _passwordController,
+          obscureText: true,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.lock, color: AppColors.primaryNavy),
+            hintText: 'Enter new password',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            filled: true,
+            fillColor: Colors.white,
+          ),
+          validator: (v) {
+            if (v != null && v.isNotEmpty && v.length < 6) {
+              return 'Password must be at least 6 characters';
+            }
+            return null;
+          },
+        ),
       ],
     );
   }

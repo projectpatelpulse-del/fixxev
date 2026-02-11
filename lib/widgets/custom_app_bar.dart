@@ -146,7 +146,6 @@ class _CustomAppBarState extends State<CustomAppBar> {
                   text: _navbarData['ctaText'] ?? 'GET A QUOTE',
                   icon: Icons.arrow_forward,
                   onPressed: () => context.go('/contact'),
-                  padding: const EdgeInsets.symmetric(),
                 ),
               // User Profile (Desktop)
               if (!isMobile)

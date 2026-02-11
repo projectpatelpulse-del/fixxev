@@ -141,9 +141,12 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) context.pop(true);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+        final message = _isSignUp
+            ? 'Sign up failed. This email may already be registered.'
+            : 'Invalid email or password. Please try again.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
