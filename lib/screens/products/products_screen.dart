@@ -21,6 +21,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   final ScrollController _scrollController = ScrollController();
+  final ScrollController _carouselScrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
   List<dynamic> _categories = [];
@@ -38,6 +39,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   // Scroll Spy Logic
   final Map<String, GlobalKey> _categoryKeys = {};
+  final Map<String, GlobalKey> _carouselItemKeys =
+      {}; // Keys for carousel chips
   bool _isAutoScrolling = false;
 
   @override
@@ -50,6 +53,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _carouselScrollController.dispose();
     super.dispose();
   }
 
@@ -84,10 +88,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
       if (_scrollController.offset < 50) {
         if (_selectedCategoryId != null) {
           setState(() => _selectedCategoryId = null);
+          _scrollCarouselToSelected(null);
         }
       } else if (foundCategoryId != null &&
           foundCategoryId != _selectedCategoryId) {
         setState(() => _selectedCategoryId = foundCategoryId);
+        _scrollCarouselToSelected(foundCategoryId);
       }
     }
 
@@ -567,10 +573,24 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
+  // Auto-scroll the carousel to bring the selected chip into view
+  void _scrollCarouselToSelected(String? categoryId) {
+    final key = _carouselItemKeys[categoryId ?? '__all__'];
+    if (key == null || key.currentContext == null) return;
+
+    Scrollable.ensureVisible(
+      key.currentContext!,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+      alignment: 0.3, // Position at ~30% from left edge
+    );
+  }
+
   Widget _buildCategoryCarousel() {
     return SizedBox(
       height: 44,
       child: ListView(
+        controller: _carouselScrollController,
         scrollDirection: Axis.horizontal,
         children: [
           // Grid Icon to open drawer
@@ -601,7 +621,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildCarouselItem(String? id, String name) {
     final isSelected = _selectedCategoryId == id;
+    final itemKey = _carouselItemKeys.putIfAbsent(
+      id ?? '__all__',
+      () => GlobalKey(),
+    );
     return InkWell(
+      key: itemKey,
       onTap: () => _filterByCategory(id),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
