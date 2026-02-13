@@ -1,42 +1,47 @@
-// Sync version 1.0.1
+// Sync version 1.1.0 - Cloudflare R2 Storage
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const path = require('path');
-const cloudinary = require('cloudinary').v2;
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
+const { S3Client } = require('@aws-sdk/client-s3');
+const multerS3 = require('multer-s3');
 const fs = require('fs');
-
-// Configure Cloudinary
-cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET
-});
 
 let upload;
 
-// Determine storage engine
-const useCloudinary = process.env.CLOUDINARY_CLOUD_NAME &&
-    process.env.CLOUDINARY_API_KEY &&
-    process.env.CLOUDINARY_API_SECRET;
+// Use R2 if credentials exist
+const useR2 = process.env.R2_ACCOUNT_ID &&
+    process.env.R2_ACCESS_KEY_ID &&
+    process.env.R2_SECRET_ACCESS_KEY &&
+    process.env.R2_BUCKET_NAME;
 
-if (useCloudinary) {
-    console.log('Using Cloudinary Storage');
-    const storage = new CloudinaryStorage({
-        cloudinary: cloudinary,
-        params: {
-            folder: 'fixxev_uploads',
-            allowed_formats: ['jpg', 'png', 'jpeg', 'webp', 'gif'],
-            public_id: (req, file) => {
-                const name = path.parse(file.originalname).name;
-                return `${Date.now()}-${name}`;
-            },
+if (useR2) {
+    console.log('Using Cloudflare R2 Storage');
+
+    const s3 = new S3Client({
+        region: 'auto',
+        endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        credentials: {
+            accessKeyId: process.env.R2_ACCESS_KEY_ID,
+            secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
         },
     });
+
+    const storage = multerS3({
+        s3: s3,
+        bucket: process.env.R2_BUCKET_NAME,
+        contentType: multerS3.AUTO_CONTENT_TYPE,
+        acl: 'public-read', // R2 buckets are private by default, but we enabled public access on bucket settings
+        key: function (req, file, cb) {
+            const name = path.parse(file.originalname).name.replace(/\s+/g, '-').toLowerCase();
+            const uniqueSuffix = Date.now();
+            cb(null, `uploads/${uniqueSuffix}-${name}${path.extname(file.originalname)}`);
+        }
+    });
+
     upload = multer({ storage: storage });
 } else {
-    console.log('Using Local Storage (Cloudinary credentials missing)');
+    console.log('Using Local Storage (R2 credentials missing)');
     const uploadDir = path.join(__dirname, '../uploads');
     if (!fs.existsSync(uploadDir)) {
         fs.mkdirSync(uploadDir, { recursive: true });
@@ -85,27 +90,30 @@ router.post('/', (req, res) => {
         }
 
         try {
-            console.log('File uploaded successfully:', req.file.path || req.file.filename);
+            console.log('File uploaded successfully:', req.file.location || req.file.filename);
 
-            // Cloudinary provides 'path' as the secure URL
-            // Local storage needs URL construction
             let url;
-            if (useCloudinary) {
-                url = req.file.path;
+            if (useR2) {
+                // R2 Public URL Construction
+                // If using custom domain: https://media.fixxev.in/uploads/filename
+                // If using r2.dev: https://pub-xxx.r2.dev/uploads/filename
+                const publicDomain = process.env.R2_PUBLIC_DOMAIN || '';
+                // multer-s3 returns 'key' in req.file
+                url = `${publicDomain}/${req.file.key}`;
             } else {
                 const protocol = req.protocol;
                 const host = req.get('host');
                 url = `${protocol}://${host}/uploads/${req.file.filename}`;
             }
 
-            res.json({
-                url,
-                fileName: req.file.filename,
-                message: 'Upload successful'
+            res.status(200).json({
+                message: 'Image uploaded successfully!',
+                file: req.file,
+                url: url
             });
         } catch (error) {
-            console.error('Route handler error:', error);
-            res.status(500).json({ message: 'Internal server error during URL construction' });
+            console.error('Error processing upload:', error);
+            res.status(500).json({ message: 'Server error processing upload' });
         }
     });
 });
