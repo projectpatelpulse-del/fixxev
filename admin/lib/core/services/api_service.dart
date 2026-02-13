@@ -43,6 +43,12 @@ class ApiService {
     return 'https://api.fixxev.in/api';
   }
 
+  // Public getter for Base URL
+  static String get baseUrl => _getBaseUrl();
+
+  // Public getter for Token
+  static String? get authToken => _token;
+
   static Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     _token = _prefs?.getString('auth_token');

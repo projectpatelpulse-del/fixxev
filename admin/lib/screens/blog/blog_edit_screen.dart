@@ -3,7 +3,7 @@ import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/core/theme/app_text_styles.dart';
 import 'package:fixxev_admin/widgets/sidebar.dart';
 import 'package:fixxev_admin/core/services/api_service.dart';
-import 'package:fixxev_admin/core/services/cloudinary_service.dart';
+import 'package:fixxev_admin/core/services/upload_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 class BlogEditScreen extends StatefulWidget {
@@ -16,7 +16,7 @@ class BlogEditScreen extends StatefulWidget {
 
 class _BlogEditScreenState extends State<BlogEditScreen> {
   final ApiService _apiService = ApiService();
-  final CloudinaryService _cloudinaryService = CloudinaryService();
+  final UploadService _uploadService = UploadService();
 
   late TextEditingController _titleController;
   late TextEditingController _catController;
@@ -56,7 +56,7 @@ class _BlogEditScreenState extends State<BlogEditScreen> {
 
       if (image != null) {
         setState(() => _isUploading = true);
-        final url = await _cloudinaryService.uploadImage(image);
+        final url = await _uploadService.uploadImage(image);
 
         if (mounted) {
           setState(() {

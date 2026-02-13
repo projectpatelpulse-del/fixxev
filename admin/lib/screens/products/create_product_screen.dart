@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/core/theme/app_text_styles.dart';
 import 'package:fixxev_admin/core/services/api_service.dart';
-import 'package:fixxev_admin/core/services/cloudinary_service.dart';
+import 'package:fixxev_admin/core/services/upload_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 class CreateNewProductScreen extends StatefulWidget {
@@ -16,7 +16,7 @@ class CreateNewProductScreen extends StatefulWidget {
 class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
   final _formKey = GlobalKey<FormState>();
   final ApiService _apiService = ApiService();
-  final CloudinaryService _cloudinaryService = CloudinaryService();
+  final UploadService _uploadService = UploadService();
 
   late TextEditingController _nameController;
   late TextEditingController _priceController;
@@ -90,7 +90,7 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
     if (image != null) {
       setState(() => _isUploading = true);
       try {
-        final result = await _cloudinaryService.uploadImageWithDetails(image);
+        final result = await _uploadService.uploadImageWithDetails(image);
         if (result != null) {
           setState(() {
             _imageUrl = result['url'];

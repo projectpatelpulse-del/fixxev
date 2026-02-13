@@ -3,7 +3,7 @@ import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/core/theme/app_text_styles.dart';
 import 'package:fixxev_admin/widgets/sidebar.dart';
 import 'package:fixxev_admin/core/services/api_service.dart';
-import 'package:fixxev_admin/core/services/cloudinary_service.dart';
+import 'package:fixxev_admin/core/services/upload_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 class ProductEditScreen extends StatefulWidget {
@@ -16,7 +16,7 @@ class ProductEditScreen extends StatefulWidget {
 
 class _ProductEditScreenState extends State<ProductEditScreen> {
   final ApiService _apiService = ApiService();
-  final CloudinaryService _cloudinaryService = CloudinaryService();
+  final UploadService _uploadService = UploadService();
 
   late TextEditingController _nameController;
   late TextEditingController _catController;
@@ -73,7 +73,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
 
       if (image != null) {
         setState(() => _isUploading = true);
-        final result = await _cloudinaryService.uploadImageWithDetails(image);
+        final result = await _uploadService.uploadImageWithDetails(image);
 
         if (mounted) {
           setState(() {

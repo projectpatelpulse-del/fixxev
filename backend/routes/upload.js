@@ -15,6 +15,14 @@ const useR2 = process.env.R2_ACCOUNT_ID &&
     process.env.R2_SECRET_ACCESS_KEY &&
     process.env.R2_BUCKET_NAME;
 
+console.log('--- STORAGE DEBUG ---');
+console.log('R2_ACCOUNT_ID:', process.env.R2_ACCOUNT_ID ? 'Set' : 'Missing');
+console.log('R2_ACCESS_KEY_ID:', process.env.R2_ACCESS_KEY_ID ? 'Set' : 'Missing');
+console.log('R2_SECRET_ACCESS_KEY:', process.env.R2_SECRET_ACCESS_KEY ? 'Set' : 'Missing');
+console.log('R2_BUCKET_NAME:', process.env.R2_BUCKET_NAME ? 'Set' : 'Missing');
+console.log('Storage Engine Selected:', useR2 ? 'Cloudflare R2' : 'Local Storage / Cloudinary');
+console.log('---------------------');
+
 if (useR2) {
     console.log('Using Cloudflare R2 Storage');
 
@@ -31,7 +39,7 @@ if (useR2) {
         s3: s3,
         bucket: process.env.R2_BUCKET_NAME,
         contentType: multerS3.AUTO_CONTENT_TYPE,
-        acl: 'public-read', // R2 buckets are private by default, but we enabled public access on bucket settings
+        // acl: 'public-read', // Removed to avoid R2 ACL issues
         key: function (req, file, cb) {
             const name = path.parse(file.originalname).name.replace(/\s+/g, '-').toLowerCase();
             const uniqueSuffix = Date.now();
@@ -41,6 +49,7 @@ if (useR2) {
 
     upload = multer({ storage: storage });
 } else {
+    // ... (local storage config remains same)
     console.log('Using Local Storage (R2 credentials missing)');
     const uploadDir = path.join(__dirname, '../uploads');
     if (!fs.existsSync(uploadDir)) {
@@ -78,10 +87,10 @@ router.post('/', (req, res) => {
     upload.single('image')(req, res, (err) => {
         if (err instanceof multer.MulterError) {
             console.error('Multer error:', err);
-            return res.status(400).json({ message: `Upload error: ${err.message}` });
+            return res.status(400).json({ message: `Upload error: ${err.message}`, error: err });
         } else if (err) {
-            console.error('Upload error:', err);
-            return res.status(400).json({ message: err.message });
+            console.error('Unknown Upload error:', err);
+            return res.status(400).json({ message: `Server Upload Error: ${err.message}`, error: err.toString() });
         }
 
         if (!req.file) {

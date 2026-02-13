@@ -3,7 +3,7 @@ import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/core/theme/app_text_styles.dart';
 import 'package:fixxev_admin/widgets/sidebar.dart';
 import 'package:fixxev_admin/core/services/api_service.dart';
-import 'package:fixxev_admin/core/services/cloudinary_service.dart';
+import 'package:fixxev_admin/core/services/upload_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 class CategoriesScreen extends StatefulWidget {
@@ -15,7 +15,7 @@ class CategoriesScreen extends StatefulWidget {
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
   final ApiService _apiService = ApiService();
-  final CloudinaryService _cloudinaryService = CloudinaryService();
+  final UploadService _uploadService = UploadService();
   late Future<List<dynamic>> _categoriesFuture;
 
   @override
@@ -69,8 +69,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                               if (image != null) {
                                 setDialogState(() => isUploading = true);
                                 try {
-                                  final url = await _cloudinaryService
-                                      .uploadImage(image);
+                                  final url = await _uploadService.uploadImage(
+                                    image,
+                                  );
                                   setDialogState(() {
                                     imageUrl = url;
                                     isUploading = false;

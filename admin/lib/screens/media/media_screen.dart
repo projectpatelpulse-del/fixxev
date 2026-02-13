@@ -3,7 +3,7 @@ import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/core/theme/app_text_styles.dart';
 import 'package:fixxev_admin/widgets/sidebar.dart';
 import 'package:fixxev_admin/core/services/api_service.dart';
-import 'package:fixxev_admin/core/services/cloudinary_service.dart';
+import 'package:fixxev_admin/core/services/upload_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 
@@ -16,7 +16,7 @@ class MediaScreen extends StatefulWidget {
 
 class _MediaScreenState extends State<MediaScreen> {
   final ApiService _apiService = ApiService();
-  final CloudinaryService _cloudinaryService = CloudinaryService();
+  final UploadService _uploadService = UploadService();
   late Future<List<dynamic>> _mediaFuture;
   bool _isUploading = false;
 
@@ -30,7 +30,7 @@ class _MediaScreenState extends State<MediaScreen> {
     setState(() {
       _mediaFuture = _apiService.getMedia();
     });
-    
+
     // Auto-seed if empty
     final items = await _mediaFuture;
     if (items.isEmpty && mounted) {
@@ -43,11 +43,11 @@ class _MediaScreenState extends State<MediaScreen> {
     try {
       final picker = ImagePicker();
       final image = await picker.pickImage(source: ImageSource.gallery);
-      
+
       if (image != null) {
         setState(() => _isUploading = true);
-        final url = await _cloudinaryService.uploadImage(image);
-        
+        final url = await _uploadService.uploadImage(image);
+
         if (url != null) {
           await _apiService.createMedia({
             'url': url,
@@ -56,17 +56,23 @@ class _MediaScreenState extends State<MediaScreen> {
           });
           _refreshMedia();
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Media uploaded and saved!')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Media uploaded and saved!')),
+            );
           }
         } else {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Upload failed.')));
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('Upload failed.')));
           }
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isUploading = false);
@@ -79,9 +85,15 @@ class _MediaScreenState extends State<MediaScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.cardDark,
         title: Text('Delete Media?', style: AppTextStyles.heading3),
-        content: const Text('This will remove it from the library.', style: TextStyle(color: AppColors.textGrey)),
+        content: const Text(
+          'This will remove it from the library.',
+          style: TextStyle(color: AppColors.textGrey),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
@@ -96,7 +108,10 @@ class _MediaScreenState extends State<MediaScreen> {
         await _apiService.deleteMedia(id);
         _refreshMedia();
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        if (mounted)
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -104,7 +119,10 @@ class _MediaScreenState extends State<MediaScreen> {
   void _copyToClipboard(String url) {
     Clipboard.setData(ClipboardData(text: url));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Link copied to clipboard!'), duration: Duration(seconds: 1)),
+      const SnackBar(
+        content: Text('Link copied to clipboard!'),
+        duration: Duration(seconds: 1),
+      ),
     );
   }
 
@@ -118,23 +136,34 @@ class _MediaScreenState extends State<MediaScreen> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppColors.backgroundDark,
-      drawer: isMobile ? const Drawer(child: AdminSidebar(currentRoute: '/media')) : null,
-      appBar: isMobile ? AppBar(
-        backgroundColor: AppColors.sidebarDark,
-        leading: IconButton(
-          icon: const Icon(Icons.menu, color: Colors.white),
-          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-        ),
-        title: Text('Media Library', style: AppTextStyles.heading3),
-        actions: [
-          IconButton(
-            onPressed: _isUploading ? null : _uploadMedia,
-            icon: _isUploading 
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.upload_file),
-          ),
-        ],
-      ) : null,
+      drawer: isMobile
+          ? const Drawer(child: AdminSidebar(currentRoute: '/media'))
+          : null,
+      appBar: isMobile
+          ? AppBar(
+              backgroundColor: AppColors.sidebarDark,
+              leading: IconButton(
+                icon: const Icon(Icons.menu, color: Colors.white),
+                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              ),
+              title: Text('Media Library', style: AppTextStyles.heading3),
+              actions: [
+                IconButton(
+                  onPressed: _isUploading ? null : _uploadMedia,
+                  icon: _isUploading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.upload_file),
+                ),
+              ],
+            )
+          : null,
       body: Row(
         children: [
           if (!isMobile) const AdminSidebar(currentRoute: '/media'),
@@ -152,21 +181,41 @@ class _MediaScreenState extends State<MediaScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Media Library', style: AppTextStyles.heading1),
+                            Text(
+                              'Media Library',
+                              style: AppTextStyles.heading1,
+                            ),
                             const SizedBox(height: 4),
-                            Text('Manage your images and assets', style: AppTextStyles.bodySmall.copyWith(color: AppColors.textGrey)),
+                            Text(
+                              'Manage your images and assets',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textGrey,
+                              ),
+                            ),
                           ],
                         ),
                         ElevatedButton.icon(
                           onPressed: _isUploading ? null : _uploadMedia,
-                          icon: _isUploading 
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.upload_file),
-                          label: Text(_isUploading ? 'Uploading...' : 'Upload New'),
+                          icon: _isUploading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.upload_file),
+                          label: Text(
+                            _isUploading ? 'Uploading...' : 'Upload New',
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.accentRed,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 16,
+                            ),
                           ),
                         ),
                       ],
@@ -174,7 +223,7 @@ class _MediaScreenState extends State<MediaScreen> {
                   )
                 else
                   const SizedBox(height: 16),
-                
+
                 // Media Grid
                 Expanded(
                   child: FutureBuilder<List<dynamic>>(
@@ -184,7 +233,12 @@ class _MediaScreenState extends State<MediaScreen> {
                         return const Center(child: CircularProgressIndicator());
                       }
                       if (snapshot.hasError) {
-                        return Center(child: Text('Error: ${snapshot.error}', style: const TextStyle(color: AppColors.error)));
+                        return Center(
+                          child: Text(
+                            'Error: ${snapshot.error}',
+                            style: const TextStyle(color: AppColors.error),
+                          ),
+                        );
                       }
 
                       final mediaItems = snapshot.data ?? [];
@@ -194,11 +248,23 @@ class _MediaScreenState extends State<MediaScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.image_search, size: 64, color: AppColors.textGrey.withOpacity(0.5)),
+                              Icon(
+                                Icons.image_search,
+                                size: 64,
+                                color: AppColors.textGrey.withOpacity(0.5),
+                              ),
                               const SizedBox(height: 16),
-                              Text('No media found', style: AppTextStyles.heading3.copyWith(color: AppColors.textGrey)),
+                              Text(
+                                'No media found',
+                                style: AppTextStyles.heading3.copyWith(
+                                  color: AppColors.textGrey,
+                                ),
+                              ),
                               const SizedBox(height: 8),
-                              const Text('Upload your first asset to get started', style: TextStyle(color: AppColors.textMuted)),
+                              const Text(
+                                'Upload your first asset to get started',
+                                style: TextStyle(color: AppColors.textMuted),
+                              ),
                             ],
                           ),
                         );
@@ -210,7 +276,9 @@ class _MediaScreenState extends State<MediaScreen> {
                           vertical: isMobile ? 16 : 0,
                         ),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: isMobile ? 2 : _calculateCrossAxisCount(screenWidth),
+                          crossAxisCount: isMobile
+                              ? 2
+                              : _calculateCrossAxisCount(screenWidth),
                           crossAxisSpacing: 24,
                           mainAxisSpacing: 24,
                           childAspectRatio: 1,
@@ -270,8 +338,20 @@ class _MediaCardState extends State<_MediaCard> {
         decoration: BoxDecoration(
           color: AppColors.cardDark,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _isHovered ? AppColors.accentRed.withOpacity(0.5) : AppColors.sidebarDark),
-          boxShadow: _isHovered ? [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))] : [],
+          border: Border.all(
+            color: _isHovered
+                ? AppColors.accentRed.withOpacity(0.5)
+                : AppColors.sidebarDark,
+          ),
+          boxShadow: _isHovered
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.3),
+                    blurRadius: 10,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
+              : [],
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -281,10 +361,12 @@ class _MediaCardState extends State<_MediaCard> {
                 widget.url,
                 fit: BoxFit.cover,
                 filterQuality: FilterQuality.high,
-                errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: AppColors.textMuted)),
+                errorBuilder: (_, __, ___) => const Center(
+                  child: Icon(Icons.broken_image, color: AppColors.textMuted),
+                ),
               ),
             ),
-            
+
             // Overlay on hover
             if (_isHovered)
               Positioned.fill(
@@ -301,14 +383,17 @@ class _MediaCardState extends State<_MediaCard> {
                       const SizedBox(height: 8),
                       IconButton(
                         onPressed: widget.onDelete,
-                        icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: AppColors.error,
+                        ),
                         tooltip: 'Delete',
                       ),
                     ],
                   ),
                 ),
               ),
-            
+
             // Small badge if not hovered to show it's interactive
             if (!_isHovered)
               Positioned(
@@ -320,7 +405,11 @@ class _MediaCardState extends State<_MediaCard> {
                     color: Colors.black54,
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Icon(Icons.more_horiz, color: Colors.white, size: 16),
+                  child: const Icon(
+                    Icons.more_horiz,
+                    color: Colors.white,
+                    size: 16,
+                  ),
                 ),
               ),
           ],
