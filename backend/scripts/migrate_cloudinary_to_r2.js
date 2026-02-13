@@ -8,6 +8,11 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const Product = require('../models/Product');
 const User = require('../models/User');
 const Media = require('../models/Media');
+const Category = require('../models/Category');
+const Service = require('../models/Service');
+const TeamMember = require('../models/TeamMember'); // Note: filename Check
+const NewProduct = require('../models/NewProduct');
+const Blog = require('../models/Blog');
 
 // Config check
 const REQUIRED_ENV = [
@@ -39,6 +44,12 @@ async function downloadImage(url) {
     return new Promise((resolve, reject) => {
         https.get(url, (res) => {
             if (res.statusCode !== 200) {
+                // If 404, maybe image is gone? resolve null
+                if (res.statusCode === 404) {
+                    console.warn(`⚠️ Warning: Image not found (404): ${url}`);
+                    resolve(null);
+                    return;
+                }
                 reject(new Error(`Failed to download: Status ${res.statusCode}`));
                 return;
             }
@@ -61,54 +72,88 @@ async function uploadToR2(buffer, filename, contentType) {
     return `${process.env.R2_PUBLIC_DOMAIN}/${key}`;
 }
 
-async function migrateCollection(Model, modelName, urlField) {
-    console.log(`\nStarting migration for ${modelName}...`);
+async function processSingleUrl(url) {
+    if (!url || !url.includes('cloudinary.com')) return null;
 
-    // Find docs with Cloudinary URLs
+    try {
+        console.log(`Migrating URL: ${url}`);
+        const filename = path.basename(url).split('?')[0];
+        const buffer = await downloadImage(url);
+
+        if (!buffer) return null; // Failed download
+
+        // Detect content type
+        const ext = path.extname(filename).toLowerCase();
+        const contentType = ext === '.png' ? 'image/png' :
+            ext === '.webp' ? 'image/webp' :
+                ext === '.gif' ? 'image/gif' : 'image/jpeg';
+
+        const newUrl = await uploadToR2(buffer, filename, contentType);
+        console.log(`✅ Uploaded: ${newUrl}`);
+        return newUrl;
+    } catch (err) {
+        console.error(`❌ Error migrating ${url}: ${err.message}`);
+        return null;
+    }
+}
+
+async function migrateCollection(Model, modelName, urlField) {
+    console.log(`\n--- Starting migration for ${modelName} (${urlField}) ---`);
+
+    // Find docs with Cloudinary URLs in the specified field
     const query = {};
     query[urlField] = { $regex: /cloudinary\.com/ };
 
     const docs = await Model.find(query);
-    console.log(`Found ${docs.length} documents to migrate in ${modelName}`);
+    console.log(`Found ${docs.length} documents to migrate.`);
 
     let successCount = 0;
     let errorCount = 0;
 
     for (const doc of docs) {
-        const oldUrl = doc[urlField];
-        if (!oldUrl) continue;
+        const value = doc[urlField];
+        let modified = false;
 
-        try {
-            console.log(`Migrating ${doc._id}: ${oldUrl}`);
+        if (Array.isArray(value)) {
+            // Handle Array of Strings (e.g., NewProduct.images)
+            for (let i = 0; i < value.length; i++) {
+                if (typeof value[i] === 'string' && value[i].includes('cloudinary.com')) {
+                    const newUrl = await processSingleUrl(value[i]);
+                    if (newUrl) {
+                        value[i] = newUrl;
+                        modified = true;
+                    } else {
+                        errorCount++;
+                    }
+                }
+            }
+            if (modified) {
+                // Must mark array as modified if mixed content or not detected auto
+                doc.markModified(urlField);
+            }
+        } else if (typeof value === 'string') {
+            // Handle Single String
+            const newUrl = await processSingleUrl(value);
+            if (newUrl) {
+                doc[urlField] = newUrl;
+                modified = true;
+            } else {
+                errorCount++;
+            }
+        }
 
-            // Extract filename from Cloudinary URL
-            const filename = path.basename(oldUrl).split('?')[0]; // simple extraction
-
-            // Download
-            const buffer = await downloadImage(oldUrl);
-
-            // Detect content type (simple)
-            const ext = path.extname(filename).toLowerCase();
-            const contentType = ext === '.png' ? 'image/png' :
-                ext === '.webp' ? 'image/webp' :
-                    ext === '.gif' ? 'image/gif' : 'image/jpeg';
-
-            // Upload to R2
-            const newUrl = await uploadToR2(buffer, filename, contentType);
-
-            // Update Doc
-            doc[urlField] = newUrl;
-            await doc.save();
-
-            console.log(`✅ Success: ${newUrl}`);
-            successCount++;
-        } catch (err) {
-            console.error(`❌ Failed: ${err.message}`);
-            errorCount++;
+        if (modified) {
+            try {
+                await doc.save();
+                successCount++;
+            } catch (saveErr) {
+                console.error(`Error saving doc ${doc._id}: ${saveErr.message}`);
+                errorCount++;
+            }
         }
     }
 
-    console.log(`${modelName} migration complete. Success: ${successCount}, Errors: ${errorCount}`);
+    console.log(`${modelName} migration complete. Updated docs: ${successCount}, Errors (individual images): ${errorCount}`);
 }
 
 async function run() {
@@ -116,16 +161,26 @@ async function run() {
         await mongoose.connect(process.env.MONGODB_URI);
         console.log('MongoDB Connected');
 
-        // Migrate Products
+        // 1. Initial Models
         await migrateCollection(Product, 'Product', 'image');
-
-        // Migrate Media
         await migrateCollection(Media, 'Media', 'url');
-
-        // Migrate Users
         await migrateCollection(User, 'User', 'profileImage');
 
-        console.log('\nAll migrations completed!');
+        // 2. Additional Models (Fix for "All Images")
+        await migrateCollection(Category, 'Category', 'image');
+        await migrateCollection(Category, 'Category', 'icon');
+
+        await migrateCollection(Service, 'Service', 'image');
+
+        await migrateCollection(TeamMember, 'TeamMember', 'image');
+
+        await migrateCollection(Blog, 'Blog', 'image');
+
+        // 3. New Products (Has both image AND images array)
+        await migrateCollection(NewProduct, 'NewProduct', 'image');
+        await migrateCollection(NewProduct, 'NewProduct', 'images'); // Handles Array!
+
+        console.log('\nAll migrations completed successfully!');
         process.exit(0);
     } catch (err) {
         console.error('Migration failed:', err);
