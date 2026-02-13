@@ -8761,7 +8761,7 @@ r=new A.PW($,r,$,new A.QF(51200),!1)
 r.Ls$=s
 r.Lt$=new A.OH(A.b_(t.m))
 return new A.eh(r)},
-f3(){return"https://api.fixxev.in/api"},
+f3(){return"https://api.fixxev.in"},
 eh:function eh(a){this.a=a},
 beh(){var s,r,q,p,o,n,m,l=null,k=v.G.document.baseURI
 if(k==null)A.a8(A.cU("Please add a <base> element to your index.html"))
