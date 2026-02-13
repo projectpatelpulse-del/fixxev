@@ -8605,7 +8605,8 @@ this.w=b},
 b4H(){var s=new A.a5Q()
 s.abO()
 return s},
-aUB(){return"https://api.fixxev.in"},
+aUB(){var s="https://api.fixxev.in/api"
+return s},
 a5V(){var s=0,r=A.r(t.H),q,p
 var $async$a5V=A.t(function(a,b){if(a===1)return A.o(b,r)
 for(;;)switch(s){case 0:p=$
