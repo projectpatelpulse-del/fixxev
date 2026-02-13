@@ -70,14 +70,14 @@ if (useR2) {
         storage: storage,
         limits: { fileSize: 50 * 1024 * 1024 }, // 50MB limit
         fileFilter: (req, file, cb) => {
-            const filetypes = /jpeg|jpg|png|webp|gif/;
+            const filetypes = /jpeg|jpg|png|webp|gif|avif/;
             const mimetype = filetypes.test(file.mimetype);
             const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
 
             if (mimetype || extname) {
                 return cb(null, true);
             }
-            cb(new Error("Only image files (jpeg, jpg, png, webp, gif) are allowed!"));
+            cb(new Error("Only image files (jpeg, jpg, png, webp, gif, avif) are allowed!"));
         }
     });
 }
