@@ -73,20 +73,29 @@ async function uploadToR2(buffer, filename, contentType) {
 }
 
 async function processSingleUrl(url) {
-    if (!url || !url.includes('cloudinary.com')) return null;
+    // Migrate if it's a valid URL and NOT already on R2
+    if (!url || !url.startsWith('http')) return null;
+    if (url.includes('.r2.dev') || (process.env.R2_PUBLIC_DOMAIN && url.includes(process.env.R2_PUBLIC_DOMAIN))) return null;
 
     try {
         console.log(`Migrating URL: ${url}`);
-        const filename = path.basename(url).split('?')[0];
+        // Handle filenames from URL
+        let filename = path.basename(url.split('?')[0]);
+        // Sanitize filename
+        filename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+        if (!filename) filename = 'image';
+
         const buffer = await downloadImage(url);
 
         if (!buffer) return null; // Failed download
 
         // Detect content type
         const ext = path.extname(filename).toLowerCase();
-        const contentType = ext === '.png' ? 'image/png' :
-            ext === '.webp' ? 'image/webp' :
-                ext === '.gif' ? 'image/gif' : 'image/jpeg';
+        let contentType = 'image/jpeg'; // default
+        if (ext === '.png') contentType = 'image/png';
+        if (ext === '.webp') contentType = 'image/webp';
+        if (ext === '.gif') contentType = 'image/gif';
+        if (ext === '.svg') contentType = 'image/svg+xml';
 
         const newUrl = await uploadToR2(buffer, filename, contentType);
         console.log(`✅ Uploaded: ${newUrl}`);
@@ -100,17 +109,20 @@ async function processSingleUrl(url) {
 async function migrateCollection(Model, modelName, urlField) {
     console.log(`\n--- Starting migration for ${modelName} (${urlField}) ---`);
 
-    // Find docs with Cloudinary URLs in the specified field
+    // Find docs that HAVE a value (any string)
+    // We filter in code to be safer/simpler than complex regex
     const query = {};
-    query[urlField] = { $regex: /cloudinary\.com/ };
+    query[urlField] = { $exists: true, $ne: null };
 
     const docs = await Model.find(query);
-    console.log(`Found ${docs.length} documents to migrate.`);
+    console.log(`Found ${docs.length} documents to check.`);
 
     let successCount = 0;
     let errorCount = 0;
 
     for (const doc of docs) {
+        // ... loop logic remains same, relies on processSingleUrl checks
+
         const value = doc[urlField];
         let modified = false;
 
