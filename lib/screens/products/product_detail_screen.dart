@@ -308,29 +308,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             style: AppTextStyles.bodyLarge.copyWith(color: AppColors.textMuted),
           ),
         ],
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Text(
-              '₹${p['price']}',
-              style: AppTextStyles.sectionTitle.copyWith(
-                fontSize: 32,
-                color: AppColors.electricBlue,
-              ),
-            ),
-            if (p['mrp'] != null && p['mrp'] > p['price']) ...[
-              const SizedBox(width: 16),
+        if ((p['price'] as num) > 0) ...[
+          const SizedBox(height: 24),
+          Row(
+            children: [
               Text(
-                '₹${p['mrp']}',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  decoration: TextDecoration.lineThrough,
-                  fontSize: 20,
-                  color: AppColors.textMuted,
+                '₹${p['price']}',
+                style: AppTextStyles.sectionTitle.copyWith(
+                  fontSize: 32,
+                  color: AppColors.electricBlue,
                 ),
               ),
+              if (p['mrp'] != null && p['mrp'] > p['price']) ...[
+                const SizedBox(width: 16),
+                Text(
+                  '₹${p['mrp']}',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    decoration: TextDecoration.lineThrough,
+                    fontSize: 20,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
+        ],
         const SizedBox(height: 32),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

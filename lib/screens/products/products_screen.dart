@@ -886,27 +886,28 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         ),
                       ),
                       SizedBox(height: isMobile ? 6 : 12),
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '₹${p['price']} ',
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.electricBlue,
-                                fontSize: isMobile ? 13 : null,
+                      if ((p['price'] as num) > 0)
+                        RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '₹${p['price']} ',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.electricBlue,
+                                  fontSize: isMobile ? 13 : null,
+                                ),
                               ),
-                            ),
-                            TextSpan(
-                              text: '/ PCS',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.textMuted,
-                                fontSize: isMobile ? 11 : null,
+                              TextSpan(
+                                text: '/ PCS',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.textMuted,
+                                  fontSize: isMobile ? 11 : null,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
