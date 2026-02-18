@@ -8,6 +8,9 @@ import 'package:fixxev/core/providers/cart_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:fixxev/core/providers/auth_provider.dart';
+import 'package:fixxev/core/services/api_service.dart';
+
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
 
@@ -23,6 +26,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // Helper: update both parent and sheet state
   void _syncState(VoidCallback fn) {
+    if (!mounted) return;
     setState(fn);
     _sheetSetState?.call(() {});
   }
@@ -86,17 +90,53 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _startOrderSubmission() async {
     _syncState(() => _chatState = 'submitting');
-    await Future.delayed(const Duration(seconds: 2));
 
-    if (mounted) {
-      Provider.of<CartProvider>(context, listen: false).clear();
-      _syncState(() {
-        _chatState = 'completed';
-        _messages.add({
-          'text': 'Your PI will be sent to your WhatsApp.',
-          'isUser': false,
+    final cart = Provider.of<CartProvider>(context, listen: false);
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final apiService = ApiService();
+
+    try {
+      final orderData = {
+        'customerName': auth.user?['name'] ?? 'FixxEV User',
+        'source': 'Online',
+        'items': cart.items.values
+            .map(
+              (item) => {
+                'productId': item.id,
+                'name': item.name,
+                'quantity': item.quantity,
+                'price': item.price,
+                'image': item.image,
+              },
+            )
+            .toList(),
+        'totalAmount': cart.totalAmount,
+        'paymentStatus': 'Pending',
+      };
+
+      await apiService.createOrder(orderData);
+
+      if (mounted) {
+        cart.clear();
+        _syncState(() {
+          _chatState = 'completed';
+          _messages.add({
+            'text':
+                'Your Order has been placed successfully! Your PI will be sent to your WhatsApp.',
+            'isUser': false,
+          });
         });
-      });
+      }
+    } catch (e) {
+      if (mounted) {
+        _syncState(() {
+          _chatState = 'confirm_check';
+          _messages.add({
+            'text': 'Failed to place order. Please try again.',
+            'isUser': false,
+          });
+        });
+      }
     }
   }
 

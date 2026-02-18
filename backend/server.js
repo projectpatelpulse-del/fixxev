@@ -51,6 +51,11 @@ app.use('/api/ckd-features', require('./routes/ckdFeatures'));
 app.use('/api/upload', require('./routes/upload'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/user-auth', require('./routes/userAuth'));
+app.use('/api/orders', require('./routes/orders')); // Order Management
+app.use('/api/stores', require('./routes/stores'));
+app.use('/api/suppliers', require('./routes/suppliers'));
+app.use('/api/billing', require('./routes/billing'));
+app.use('/api/delivery', require('./routes/delivery'));
 
 // Seed Default Admin
 const Admin = require('./models/Admin');

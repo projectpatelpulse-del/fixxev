@@ -5,10 +5,13 @@ const NewProduct = require('../models/NewProduct');
 // Get all new products
 router.get('/', async (req, res) => {
     try {
-        const { categoryId } = req.query;
+        const { categoryId, search } = req.query;
         let query = {};
         if (categoryId) {
             query.categoryId = categoryId;
+        }
+        if (search) {
+            query.name = { $regex: search, $options: 'i' };
         }
         const products = await NewProduct.find(query).sort({ createdAt: -1 });
         res.json(products);

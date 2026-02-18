@@ -264,4 +264,16 @@ class ApiService {
       return [];
     }
   }
+
+  // --- Orders ---
+  Future<Map<String, dynamic>> createOrder(
+    Map<String, dynamic> orderData,
+  ) async {
+    try {
+      final response = await _dio.post('/orders', data: orderData);
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to create order: $e');
+    }
+  }
 }
