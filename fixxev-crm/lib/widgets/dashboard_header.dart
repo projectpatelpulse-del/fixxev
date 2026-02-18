@@ -7,12 +7,14 @@ class DashboardHeader extends StatelessWidget {
   final Map<String, dynamic>? user;
   final List<dynamic>? notifications;
   final Function(String)? onSearch;
+  final Function(dynamic)? onNotificationTap;
 
   const DashboardHeader({
     super.key,
     this.user,
     this.notifications,
     this.onSearch,
+    this.onNotificationTap,
   });
 
   @override
@@ -161,20 +163,44 @@ class DashboardHeader extends StatelessWidget {
             if (notifications == null || notifications!.isEmpty) {
               return [const PopupMenuItem(child: Text('No notifications'))];
             }
-            return notifications!
-                .map((n) => PopupMenuItem(
-                    value: n['id'].toString(),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(n['title'],
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold)),
-                          Text(n['message'],
-                              style: const TextStyle(fontSize: 12)),
-                          const Divider(),
-                        ])))
-                .toList();
+            return notifications!.map((n) {
+              return PopupMenuItem(
+                value: n['id'].toString(),
+                onTap: () {
+                  // Small delay to allow popup to close before navigation
+                  Future.delayed(
+                    const Duration(milliseconds: 100),
+                    () => onNotificationTap?.call(n),
+                  );
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          n['title'] ?? 'Notification',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        if (n['time'] != null)
+                          Text(
+                            n['time'],
+                            style: const TextStyle(
+                                fontSize: 10, color: Colors.grey),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      n['message'] ?? '',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    const Divider(),
+                  ],
+                ),
+              );
+            }).toList();
           },
         ),
       ],

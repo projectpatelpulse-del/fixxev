@@ -4,7 +4,20 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 
+const http = require('http');
+const { Server } = require('socket.io');
+
 const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: {
+        origin: '*',
+        methods: ['GET', 'POST']
+    }
+});
+
+app.set('io', io);
+
 const PORT = process.env.PORT || 5001; // Port 5000 is often taken by AirPlay on Mac
 
 // Middleware
@@ -23,7 +36,6 @@ app.use((req, res, next) => {
     next();
 });
 
-// Database Connection
 // Database Connection
 mongoose.connect(process.env.MONGODB_URI)
     .then(() => console.log('MongoDB Connected'))
@@ -87,6 +99,14 @@ app.get('/', (req, res) => {
     res.send('Fixxev Backend API');
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+// Socket.io Connection
+io.on('connection', (socket) => {
+    console.log('A user connected:', socket.id);
+    socket.on('disconnect', () => {
+        console.log('User disconnected:', socket.id);
+    });
+});
+
+server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
 });

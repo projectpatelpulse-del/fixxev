@@ -178,13 +178,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                 ),
                 const Spacer(),
-                Text(
-                  '₹${cart.totalAmount.toStringAsFixed(0)}',
-                  style: AppTextStyles.bodyLarge.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
                 const Icon(
                   Icons.arrow_forward_ios,
                   size: 14,
@@ -308,31 +301,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             style: AppTextStyles.bodyLarge.copyWith(color: AppColors.textMuted),
           ),
         ],
-        if ((p['price'] as num) > 0) ...[
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Text(
-                '₹${p['price']}',
-                style: AppTextStyles.sectionTitle.copyWith(
-                  fontSize: 32,
-                  color: AppColors.electricBlue,
-                ),
-              ),
-              if (p['mrp'] != null && p['mrp'] > p['price']) ...[
-                const SizedBox(width: 16),
-                Text(
-                  '₹${p['mrp']}',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    decoration: TextDecoration.lineThrough,
-                    fontSize: 20,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
+        const SizedBox(height: 24),
         const SizedBox(height: 32),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

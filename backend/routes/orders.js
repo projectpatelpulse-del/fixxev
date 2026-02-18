@@ -35,22 +35,24 @@ router.post('/', async (req, res) => {
 
         const savedOrder = await newOrder.save();
 
-        // 2. Update Inventory (Deduct Stock)
-        // We use Promise.all for parallel updates
-        const updatePromises = items.map(async (item) => {
-            if (item.productId) {
-                // Determine source multiplier? 
-                // Stock always decreases on sale.
-                // If return/cancel, we might increase.
+        if (savedOrder.status === 'Completed') {
+            const updatePromises = items.map(async (item) => {
+                if (item.productId) {
+                    await NewProduct.findByIdAndUpdate(
+                        item.productId,
+                        { $inc: { stock: -item.quantity } }
+                    );
+                }
+            });
+            await Promise.all(updatePromises);
+        }
 
-                await NewProduct.findByIdAndUpdate(
-                    item.productId,
-                    { $inc: { stock: -item.quantity } }
-                );
-            }
-        });
+        // Emit Socket Event
+        const io = req.app.get('io');
+        if (io) {
+            io.emit('new_order', savedOrder);
+        }
 
-        await Promise.all(updatePromises);
 
         res.status(201).json(savedOrder);
     } catch (err) {
@@ -58,7 +60,7 @@ router.post('/', async (req, res) => {
     }
 });
 
-// Update Order Status (e.g. Cancelled -> Restock?)
+// Update Order Status
 router.put('/:id/status', async (req, res) => {
     const { status } = req.body;
     try {
@@ -69,8 +71,20 @@ router.put('/:id/status', async (req, res) => {
         order.status = status;
         await order.save();
 
-        // If cancelling, restore stock
-        if (status === 'Cancelled' && oldStatus !== 'Cancelled') {
+        // SCENARIO 1: Status changed TO 'Completed' -> DEDUCT Stock
+        if (oldStatus !== 'Completed' && status === 'Completed') {
+            const deductPromises = order.items.map(async (item) => {
+                if (item.productId) {
+                    await NewProduct.findByIdAndUpdate(
+                        item.productId,
+                        { $inc: { stock: -item.quantity } }
+                    );
+                }
+            });
+            await Promise.all(deductPromises);
+        }
+        // SCENARIO 2: Status changed FROM 'Completed' TO something else -> RESTORE Stock
+        else if (oldStatus === 'Completed' && status !== 'Completed') {
             const restorePromises = order.items.map(async (item) => {
                 if (item.productId) {
                     await NewProduct.findByIdAndUpdate(
@@ -81,6 +95,7 @@ router.put('/:id/status', async (req, res) => {
             });
             await Promise.all(restorePromises);
         }
+
 
         res.json(order);
     } catch (err) {

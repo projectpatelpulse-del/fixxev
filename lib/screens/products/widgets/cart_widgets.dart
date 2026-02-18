@@ -79,13 +79,7 @@ class CartListWidget extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    '₹${item.price.toStringAsFixed(0)} / PCS',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                    ),
-                  ),
+                  const SizedBox(height: 4),
                   const SizedBox(height: 12),
                   // Quantity Selector
                   Container(
@@ -139,16 +133,7 @@ class CartListWidget extends StatelessWidget {
                 ],
               ),
             ),
-            // Subtotal
             const SizedBox(width: 12),
-            Text(
-              '₹${(item.price * item.quantity).toStringAsFixed(0)}',
-              style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-                color: AppColors.electricBlue,
-              ),
-            ),
           ],
         );
       },
@@ -191,20 +176,13 @@ class CartSummaryWidget extends StatelessWidget {
       child: Column(
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                'Subtotal (${cart.itemCount} Items)',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-              Text(
-                '₹${cart.totalAmount.toStringAsFixed(0)}',
+                'Total Items: ${cart.itemCount}',
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.electricBlue,
-                  fontSize: 18,
+                  color: AppColors.textDark,
                 ),
               ),
             ],

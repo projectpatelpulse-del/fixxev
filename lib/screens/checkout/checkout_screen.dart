@@ -132,7 +132,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _syncState(() {
           _chatState = 'confirm_check';
           _messages.add({
-            'text': 'Failed to place order. Please try again.',
+            'text': 'Failed to place order: $e',
             'isUser': false,
           });
         });

@@ -10,6 +10,9 @@ import '../widgets/right_panel.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
 import 'products_screen.dart';
+import 'package:audioplayers/audioplayers.dart';
+import '../services/socket_service.dart';
+import 'orders_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -20,13 +23,78 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final ApiService _apiService = ApiService();
+  final SocketService _socketService = SocketService();
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  
   Map<String, dynamic> _stats = {};
+  List<dynamic> _notifications = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _fetchStats();
+    _initSocket();
+  }
+
+  void _initSocket() {
+    _socketService.initSocket((data) async {
+      if (mounted) {
+        // Play notification sound
+        try {
+          await _audioPlayer.play(UrlSource('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'));
+        } catch (e) {
+          debugPrint('Error playing sound: $e');
+        }
+
+        setState(() {
+          // Add to local notifications list for immediate UI update
+          _notifications.insert(0, {
+            'id': data['_id'] ?? DateTime.now().millisecondsSinceEpoch,
+            'title': 'New Order Received',
+            'message': 'Order #${data["orderId"] ?? "Unknown"} from ${data["customerName"] ?? "Customer"}',
+            'time': 'Just now',
+            'isRead': false,
+            'type': 'order',
+            'data': data
+          });
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('New Order Received! ID: ${data["orderId"] ?? "Unknown"}'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: 'View',
+              textColor: Colors.white,
+              onPressed: () {
+                _navigateToOrder(data);
+              },
+            ),
+          ),
+        );
+        
+        // Refresh full stats
+        _fetchStats();
+      }
+    });
+  }
+
+  void _navigateToOrder(dynamic orderData) {
+     Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const OrdersScreen(), 
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _socketService.dispose();
+    _audioPlayer.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchStats() async {
@@ -35,6 +103,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) {
         setState(() {
           _stats = data;
+          // Merge server notifications with local ones if needed, or just use server's
+          // For now, let's prioritize server's but keep local structure if server sends them
+          if (data['notifications'] != null) {
+            _notifications = List.from(data['notifications']);
+          }
           _isLoading = false;
         });
       }
@@ -85,7 +158,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               children: [
                                 DashboardHeader(
                                   user: _stats['adminProfile'],
-                                  notifications: _stats['notifications'],
+                                  notifications: _notifications,
+                                  onNotificationTap: (n) {
+                                     // Navigate based on notification type
+                                     if (n['type'] == 'order' || (n['message'] ?? '').toString().toLowerCase().contains('order')) {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(builder: (_) => const OrdersScreen()),
+                                        );
+                                     }
+                                  },
                                   onSearch: (query) {
                                     Navigator.push(
                                       context,

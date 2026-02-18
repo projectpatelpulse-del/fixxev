@@ -52,7 +52,8 @@ router.get('/stats', async (req, res) => {
             Order.aggregate([
                 { $group: { _id: '$source', count: { $sum: 1 } } }
             ]),
-            Admin.findOne().select('-password')
+            Admin.findOne().select('-password'),
+            NewProduct.find({ stock: { $lt: 10, $gt: 0 } }).limit(3)
         ]);
 
         const totalStock = totalStockValueResult.length > 0 ? totalStockValueResult[0].total : 0;
@@ -70,12 +71,44 @@ router.get('/stats', async (req, res) => {
             value: s.count
         })).sort((a, b) => b.value - a.value);
 
-        // Mock notifications (real implementation would require Notification model)
-        const notifications = [
-            { id: 1, title: 'New Order', message: 'Order #1234 received', time: '5 mins ago', isRead: false },
-            { id: 2, title: 'Low Stock', message: 'HyperDrive Motor is running low', time: '1 hour ago', isRead: false },
-            { id: 3, title: 'New User', message: 'John Doe registered', time: '2 hours ago', isRead: true }
-        ];
+        // Helper for time ago
+        const timeAgo = (date) => {
+            const seconds = Math.floor((new Date() - new Date(date)) / 1000);
+            let interval = seconds / 31536000;
+            if (interval > 1) return Math.floor(interval) + " years ago";
+            interval = seconds / 2592000;
+            if (interval > 1) return Math.floor(interval) + " months ago";
+            interval = seconds / 86400;
+            if (interval > 1) return Math.floor(interval) + " days ago";
+            interval = seconds / 3600;
+            if (interval > 1) return Math.floor(interval) + " hours ago";
+            interval = seconds / 60;
+            if (interval > 1) return Math.floor(interval) + " mins ago";
+            return "Just now";
+        };
+
+        // Real Notifications
+        const orderNotifications = recentOrders.map(order => ({
+            id: order._id,
+            title: 'New Order',
+            message: `Order #${order.orderId} received`,
+            time: timeAgo(order.createdAt),
+            isRead: false,
+            type: 'order',
+            data: order
+        }));
+
+        const stockNotifications = lowStockItems.map(item => ({
+            id: item._id,
+            title: 'Low Stock',
+            message: `${item.name} is running low`,
+            time: 'Alert',
+            isRead: false,
+            type: 'stock',
+            data: item
+        }));
+
+        const notifications = [...orderNotifications, ...stockNotifications];
 
         // ... existing chart logic ...
         const leadsChartData = [];

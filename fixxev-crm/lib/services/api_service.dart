@@ -78,6 +78,20 @@ class ApiService {
     }
   }
 
+  Future<dynamic> updateOrderStatus(String id, String status) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/orders/$id/status'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode({'status': status}),
+    );
+
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to update order status: ${response.body}');
+    }
+  }
+
   Future<dynamic> createOrder(Map<String, dynamic> orderData) async {
     final response = await http.post(
       Uri.parse('$baseUrl/orders'),
