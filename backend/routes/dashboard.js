@@ -27,7 +27,8 @@ router.get('/stats', async (req, res) => {
             categoryBreakdownResult,
             orderSourceResult,
             // Fetch default admin (first one) for profile display since we lack auth context
-            adminProfile
+            adminProfile,
+            lowStockItems
         ] = await Promise.all([
             Service.countDocuments(),
             Product.countDocuments(),
