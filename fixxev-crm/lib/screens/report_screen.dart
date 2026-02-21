@@ -38,7 +38,9 @@ class ReportScreen extends StatelessWidget {
                         children: [
                           Text(
                             'Analytics Report',
-                            style: Theme.of(context).textTheme.headlineSmall
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
                                 ?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.textBlack,
@@ -54,7 +56,9 @@ class ReportScreen extends StatelessWidget {
                         children: [
                           Text(
                             'Analytics Report',
-                            style: Theme.of(context).textTheme.headlineMedium
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.textBlack,
@@ -324,9 +328,9 @@ class _ReportSummaryRow extends StatelessWidget {
           childAspectRatio: (crossAxisCount == 1) ? 2.5 : 2,
           children: const [
             _SummaryCard(
-              title: 'Active Stores',
+              title: 'Active Franchises',
               value: '12',
-              icon: Icons.store,
+              icon: Icons.business_center_outlined,
               color: AppColors.primary,
             ),
             _SummaryCard(

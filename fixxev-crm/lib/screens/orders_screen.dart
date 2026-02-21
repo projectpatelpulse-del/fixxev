@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../constants/colors.dart';
@@ -5,6 +6,9 @@ import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
+import '../services/pdf_service.dart';
+import 'package:printing/printing.dart';
+import '../widgets/order_dialogs.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -15,6 +19,7 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> {
   final ApiService _apiService = ApiService();
+  final PdfService _pdfService = PdfService();
   List<dynamic> _orders = [];
   bool _isLoading = true;
   String _selectedFilter = 'All'; // All, Online, Franchise, Offline
@@ -47,7 +52,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
         .toList();
   }
 
-  Future<void> _updateStatus(Map<String, dynamic> order, String newStatus) async {
+  Future<void> _updateStatus(
+      Map<String, dynamic> order, String newStatus) async {
     final id = order['_id'];
     if (id == null) return;
     try {
@@ -59,7 +65,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
             content: Text('Order status updated to $newStatus'),
             backgroundColor: AppColors.secondary,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
@@ -70,38 +77,46 @@ class _OrdersScreenState extends State<OrdersScreen> {
             content: Text('Failed to update status: $e'),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
     }
   }
 
-  void _showOrderDetail(Map<String, dynamic> order) {
-    final id = order['orderId'] ?? 'N/A';
-    final source = order['source'] ?? 'Offline';
-    final customer = order['customerName'] ?? 'Guest';
-    final status = order['status'] ?? 'Pending';
-    final paymentStatus = order['paymentStatus'] ?? 'Pending';
-    final totalAmount = order['totalAmount'] ?? 0;
-    final items = (order['items'] as List<dynamic>?) ?? [];
-    final dateStr = order['createdAt'];
-    String date = 'Unknown';
-    if (dateStr != null) {
-      try {
-        date = DateFormat('MMM d, yyyy – hh:mm a').format(DateTime.parse(dateStr));
-      } catch (e) {}
-    }
+  Future<void> _showDownloadDialog(Map<String, dynamic> order) async {
+    final nameController =
+        TextEditingController(text: order['customerName'] ?? '');
+    final emailController = TextEditingController(text: 'customer@email.com');
+    final phoneController = TextEditingController(text: '+91 00000 00000');
+    final discountController = TextEditingController(text: '0');
+    final taxPercentController = TextEditingController(text: '10');
+    final designationController =
+        TextEditingController(text: 'Managing Director');
+    final accountNoController = TextEditingController(text: '1234 5678 910');
+    final accountNameController = TextEditingController(text: 'Jhone Doe.');
+    final branchNameController = TextEditingController(text: 'XYZ');
 
-    showDialog(
+    final items = (order['items'] as List<dynamic>?) ?? [];
+    final priceControllers = items.map((item) {
+      return TextEditingController(text: item['price']?.toString() ?? '0');
+    }).toList();
+
+    return showDialog(
       context: context,
       builder: (ctx) {
+        final bool isDesktop = Responsive.isDesktop(ctx);
+        final bool isMobile = Responsive.isMobile(ctx);
+
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(24),
+          insetPadding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 12 : 24, vertical: 24),
           child: Container(
-            width: 600,
-            constraints: const BoxConstraints(maxHeight: 700),
+            width: isDesktop ? 800 : (isMobile ? double.infinity : 600),
+            constraints:
+                BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(24),
@@ -118,7 +133,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
               children: [
                 // Header
                 Container(
-                  padding: const EdgeInsets.all(24),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
@@ -134,202 +150,332 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.receipt_long, color: Colors.white, size: 24),
+                        child: const Icon(Icons.receipt_long,
+                            color: Colors.white, size: 20),
                       ),
                       const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Order $id',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              date,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.8),
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
+                      const Text(
+                        'Invoice Details',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
+                      const Spacer(),
                       IconButton(
                         onPressed: () => Navigator.pop(ctx),
                         icon: const Icon(Icons.close, color: Colors.white),
+                        visualDensity: VisualDensity.compact,
                       ),
                     ],
                   ),
                 ),
 
-                // Body
+                // Content
                 Flexible(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Info Cards Row
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            _InfoChip(
-                              icon: Icons.person_outline,
-                              label: 'Customer',
-                              value: customer,
-                              color: AppColors.primary,
-                            ),
-                            _InfoChip(
-                              icon: _getSourceIcon(source),
-                              label: 'Source',
-                              value: source,
-                              color: _getSourceColor(source),
-                            ),
-                            _InfoChip(
-                              icon: Icons.circle,
-                              label: 'Status',
-                              value: status,
-                              color: _getStatusColor(status),
-                            ),
-                            _InfoChip(
-                              icon: Icons.payment,
-                              label: 'Payment',
-                              value: paymentStatus,
-                              color: paymentStatus == 'Paid'
-                                  ? AppColors.secondary
-                                  : Colors.orange,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Items Section
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: AppColors.cardBackground,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: Colors.grey[200]!),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.shopping_cart_outlined,
-                                      size: 18, color: AppColors.primary),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Order Items (${items.length})',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              if (items.isEmpty)
-                                const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.all(16),
-                                    child: Text('No items', style: TextStyle(color: AppColors.textGray)),
-                                  ),
-                                )
-                              else
-                                ...items.map((item) => _buildItemRow(item)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Total
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                AppColors.primary.withValues(alpha: 0.05),
-                                AppColors.secondary.withValues(alpha: 0.05),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Total Amount',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 16,
-                                  color: AppColors.textBlack,
-                                ),
-                              ),
-                              Text(
-                                '₹$totalAmount',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 22,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Action Buttons
                         const Text(
-                          'Update Status',
+                          'Customer Information',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontSize: 15,
                             color: AppColors.textBlack,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            'Pending',
-                            'Processing',
-                            'Shipped',
-                            'Completed',
-                            'Cancelled',
-                          ].map((s) {
-                            final isActive = status == s;
-                            return _StatusActionButton(
-                              label: s,
-                              isActive: isActive,
-                              color: _getStatusColor(s),
-                              onTap: isActive
-                                  ? null
-                                  : () {
-                                      Navigator.pop(ctx);
-                                      _updateStatus(order, s);
-                                    },
-                            );
-                          }).toList(),
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: nameController,
+                                  label: 'Customer Name',
+                                  icon: Icons.person_outline,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: designationController,
+                                  label: 'Designation',
+                                  icon: Icons.badge_outlined,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: nameController,
+                            label: 'Customer Name',
+                            icon: Icons.person_outline,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: designationController,
+                            label: 'Designation',
+                            icon: Icons.badge_outlined,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: emailController,
+                                  label: 'Customer Email',
+                                  icon: Icons.alternate_email,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: phoneController,
+                                  label: 'Customer Phone',
+                                  icon: Icons.phone_android,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: emailController,
+                            label: 'Customer Email',
+                            icon: Icons.alternate_email,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: phoneController,
+                            label: 'Customer Phone',
+                            icon: Icons.phone_android,
+                          ),
+                        ],
+                        const SizedBox(height: 32),
+                        const Text(
+                          'Payment Details',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textBlack,
+                          ),
                         ),
+                        const SizedBox(height: 16),
+                        _buildDialogField(
+                          controller: accountNoController,
+                          label: 'Account Number',
+                          icon: Icons.account_balance_wallet_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: accountNameController,
+                                  label: 'Account Name',
+                                  icon: Icons.person_pin_outlined,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: branchNameController,
+                                  label: 'Branch Name',
+                                  icon: Icons.account_balance_outlined,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: accountNameController,
+                            label: 'Account Name',
+                            icon: Icons.person_pin_outlined,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: branchNameController,
+                            label: 'Branch Name',
+                            icon: Icons.account_balance_outlined,
+                          ),
+                        ],
+                        const SizedBox(height: 32),
+                        const Text(
+                          'Invoice Settings',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textBlack,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: discountController,
+                                  label: 'Discount Amount',
+                                  icon: Icons.discount_outlined,
+                                  isNumber: true,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: taxPercentController,
+                                  label: 'Tax Percentage (%)',
+                                  icon: Icons.percent_outlined,
+                                  isNumber: true,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: discountController,
+                            label: 'Discount Amount',
+                            icon: Icons.discount_outlined,
+                            isNumber: true,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: taxPercentController,
+                            label: 'Tax Percentage (%)',
+                            icon: Icons.percent_outlined,
+                            isNumber: true,
+                          ),
+                        ],
+                        const SizedBox(height: 32),
+                        const Row(
+                          children: [
+                            Icon(Icons.shopping_bag_outlined,
+                                size: 18, color: AppColors.primary),
+                            SizedBox(width: 8),
+                            Text(
+                              'Item Prices',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: AppColors.textBlack,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        if (items.isEmpty)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 20),
+                              child: Text('No items in this order',
+                                  style: TextStyle(color: AppColors.textGray)),
+                            ),
+                          )
+                        else
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: isDesktop ? 2 : 1,
+                                  crossAxisSpacing: 16,
+                                  mainAxisSpacing: 14,
+                                  childAspectRatio: isDesktop ? 4 : 5,
+                                ),
+                                itemCount: items.length,
+                                itemBuilder: (context, index) {
+                                  final item = items[index];
+                                  return _buildDialogField(
+                                    controller: priceControllers[index],
+                                    label:
+                                        'Price: ${item['name'] ?? 'Item $index'}',
+                                    icon: Icons.currency_rupee,
+                                    isNumber: true,
+                                    isCompact: true,
+                                  );
+                                },
+                              );
+                            },
+                          ),
                       ],
                     ),
+                  ),
+                ),
+
+                // Actions
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[50],
+                    borderRadius: const BorderRadius.only(
+                      bottomLeft: Radius.circular(24),
+                      bottomRight: Radius.circular(24),
+                    ),
+                    border: Border(top: BorderSide(color: Colors.grey[200]!)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 16),
+                        ),
+                        child: const Text('Cancel',
+                            style: TextStyle(
+                                color: AppColors.textGray,
+                                fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _downloadPdf(
+                            order,
+                            name: nameController.text,
+                            designation: designationController.text,
+                            email: emailController.text,
+                            phone: phoneController.text,
+                            discount:
+                                double.tryParse(discountController.text) ?? 0.0,
+                            taxPercent:
+                                double.tryParse(taxPercentController.text) ??
+                                    10.0,
+                            customPrices: priceControllers
+                                .map((c) => double.tryParse(c.text) ?? 0.0)
+                                .toList(),
+                            accountNo: accountNoController.text,
+                            accountName: accountNameController.text,
+                            branchName: branchNameController.text,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 28, vertical: 16),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          elevation: 0,
+                        ),
+                        icon: const Icon(Icons.download_rounded, size: 20),
+                        label: const Text('Download Invoice',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -340,121 +486,93 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget _buildItemRow(dynamic item) {
-    final name = item['name'] ?? 'Unknown Product';
-    final qty = item['quantity'] ?? 0;
-    final price = item['price'] ?? 0;
-    final imageUrl = item['image'];
+  Future<void> _downloadPdf(Map<String, dynamic> order,
+      {String? name,
+      String? designation,
+      String? email,
+      String? phone,
+      double discount = 0.0,
+      double taxPercent = 10.0,
+      List<double>? customPrices,
+      String? accountNo,
+      String? accountName,
+      String? branchName}) async {
+    try {
+      final items = (order['items'] as List<dynamic>?) ?? [];
+      double subtotal = 0;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[100]!),
-      ),
-      child: Row(
-        children: [
-          // Product image
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              color: AppColors.primary.withValues(alpha: 0.08),
-              image: imageUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(imageUrl),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
-            ),
-            child: imageUrl == null
-                ? Icon(Icons.inventory_2_outlined,
-                    color: AppColors.primary, size: 20)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Qty: $qty × ₹$price',
-                  style: const TextStyle(
-                    color: AppColors.textGray,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '₹${qty * price}',
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-              color: AppColors.textBlack,
-            ),
-          ),
-        ],
-      ),
+      final pdfItems = List.generate(items.length, (index) {
+        final item = items[index];
+        final price = (customPrices != null && customPrices.length > index)
+            ? customPrices[index]
+            : (double.tryParse(item['price']?.toString() ?? '0') ?? 0.0);
+        final qty = (item['quantity'] as num?)?.toInt() ?? 0;
+        final itemTotal = price * qty;
+        subtotal += itemTotal;
+
+        return {
+          'name': item['name'] ?? 'Product',
+          'description': 'Product ID: ${item['productId'] ?? 'N/A'}',
+          'price': price.toStringAsFixed(2),
+          'qty': qty,
+          'total': itemTotal.toStringAsFixed(2),
+        };
+      });
+
+      final tax = (subtotal - discount) * (taxPercent / 100);
+      final total = (subtotal - discount) + tax;
+
+      final invoiceData = {
+        'currency': '₹',
+        'invoiceNumber':
+            order['orderId'] ?? 'ORD-${DateTime.now().millisecondsSinceEpoch}',
+        'date': DateFormat('MMM dd, yyyy').format(DateTime.parse(
+                order['createdAt'] ?? DateTime.now().toIso8601String())
+            .toLocal()),
+        'customerName': name ?? order['customerName'] ?? 'Guest',
+        'customerTitle': designation ?? 'Managing Director',
+        'customerEmail': email ?? 'customer@email.com',
+        'customerPhone': phone ?? '+91 00000 00000',
+        'supplierName': 'Fixxev Ltd.',
+        'supplierEmail': 'sales@fixxev.in',
+        'supplierPhone': '+91 9311081137',
+        'items': pdfItems,
+        'subtotal': subtotal.toStringAsFixed(2),
+        'discount': discount.toStringAsFixed(2),
+        'tax': tax.toStringAsFixed(2),
+        'taxLabel': 'Tax (${taxPercent.toStringAsFixed(0)}%):',
+        'totalAmount': total.toStringAsFixed(2),
+        'accountNo': accountNo,
+        'accountName': accountName,
+        'branchName': branchName,
+      };
+
+      final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData);
+      await Printing.layoutPdf(
+        onLayout: (format) async => pdfBytes,
+        name: 'Invoice-${invoiceData['invoiceNumber']}.pdf',
+      );
+    } catch (e) {
+      debugPrint('Error generating PDF: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to generate PDF: $e')),
+        );
+      }
+    }
+  }
+
+  void _showOrderDetail(Map<String, dynamic> order) {
+    OrderDialogs.showOrderDetail(
+      context: context,
+      order: order,
+      onUpdateStatus: (ord, status) => _updateStatus(ord, status),
     );
   }
 
-  IconData _getSourceIcon(String source) {
-    switch (source) {
-      case 'Online':
-        return Icons.language;
-      case 'Franchise':
-        return Icons.storefront;
-      case 'Offline':
-        return Icons.shopping_bag;
-      default:
-        return Icons.shop;
-    }
-  }
+  // Removed _InfoChip, _StatusActionButton, and other redundant helpers now in OrderDialogs
 
-  Color _getSourceColor(String source) {
-    switch (source) {
-      case 'Online':
-        return AppColors.primary;
-      case 'Franchise':
-        return Colors.purple;
-      case 'Offline':
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'Delivered':
-      case 'Completed':
-        return AppColors.secondary;
-      case 'Processing':
-      case 'Pending':
-        return Colors.orange;
-      case 'Shipped':
-        return AppColors.primary;
-      case 'Cancelled':
-        return Colors.red;
-      default:
-        return Colors.grey;
-    }
-  }
+  // Shared helpers are now in OrderDialogs
 
   @override
   Widget build(BuildContext context) {
@@ -562,7 +680,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Widget _buildSourceFilterTabs() {
     final filters = [
-      {'label': 'All', 'icon': Icons.dashboard_outlined, 'count': _orders.length},
+      {
+        'label': 'All',
+        'icon': Icons.dashboard_outlined,
+        'count': _orders.length
+      },
       {
         'label': 'Online',
         'icon': Icons.language,
@@ -609,14 +731,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isActive ? AppColors.primary : Colors.transparent,
+                        color:
+                            isActive ? AppColors.primary : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: isActive
                             ? [
                                 BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.3),
+                                  color:
+                                      AppColors.primary.withValues(alpha: 0.3),
                                   blurRadius: 8,
                                   offset: const Offset(0, 2),
                                 ),
@@ -635,15 +760,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           Text(
                             label,
                             style: TextStyle(
-                              color: isActive ? Colors.white : AppColors.textBlack,
-                              fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                              color:
+                                  isActive ? Colors.white : AppColors.textBlack,
+                              fontWeight:
+                                  isActive ? FontWeight.w600 : FontWeight.w500,
                               fontSize: 13,
                             ),
                           ),
                           const SizedBox(width: 6),
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
                               color: isActive
                                   ? Colors.white.withValues(alpha: 0.25)
@@ -653,7 +781,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             child: Text(
                               '$count',
                               style: TextStyle(
-                                color: isActive ? Colors.white : AppColors.textGray,
+                                color: isActive
+                                    ? Colors.white
+                                    : AppColors.textGray,
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -714,11 +844,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 _selectedFilter == 'All'
                     ? 'All Orders'
                     : '$_selectedFilter Orders',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
@@ -741,11 +873,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 padding: const EdgeInsets.all(40),
                 child: Column(
                   children: [
-                    Icon(Icons.inbox_outlined, size: 48, color: Colors.grey[300]),
+                    Icon(Icons.inbox_outlined,
+                        size: 48, color: Colors.grey[300]),
                     const SizedBox(height: 12),
                     Text(
                       'No ${_selectedFilter == 'All' ? '' : '$_selectedFilter '}orders found',
-                      style: const TextStyle(color: AppColors.textGray, fontSize: 14),
+                      style: const TextStyle(
+                          color: AppColors.textGray, fontSize: 14),
                     ),
                   ],
                 ),
@@ -760,7 +894,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   children: [
                     // Table Header
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 12, horizontal: 8),
                       decoration: BoxDecoration(
                         color: Colors.grey[50],
                         borderRadius: BorderRadius.circular(10),
@@ -797,7 +932,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     String date = 'Unknown';
     if (dateStr != null) {
       try {
-        date = DateFormat('MMM d, yyyy').format(DateTime.parse(dateStr));
+        date =
+            DateFormat('MMM d, yyyy').format(DateTime.parse(dateStr).toLocal());
       } catch (e) {}
     }
     final amount = '₹${order['totalAmount'] ?? 0}';
@@ -859,7 +995,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ),
               Expanded(
                 flex: 12,
-                child: Text(date, style: const TextStyle(fontSize: 13, color: AppColors.textGray)),
+                child: Text(date,
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.textGray)),
               ),
               Expanded(
                 flex: 10,
@@ -886,6 +1024,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       color: AppColors.primary,
                       onTap: () => _showOrderDetail(order),
                     ),
+                    // Download Invoice
+                    _ActionIconButton(
+                      icon: Icons.download_outlined,
+                      tooltip: 'Download Invoice',
+                      color: AppColors.secondary,
+                      onTap: () => _showDownloadDialog(order),
+                    ),
                     const SizedBox(width: 4),
                     // Quick Status Update dropdown
                     _buildStatusDropdown(order),
@@ -901,7 +1046,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Widget _buildStatusDropdown(Map<String, dynamic> order) {
     final currentStatus = order['status'] ?? 'Pending';
-    final statuses = ['Pending', 'Processing', 'Shipped', 'Completed', 'Cancelled'];
+    final statuses = [
+      'Pending',
+      'Processing',
+      'Shipped',
+      'Completed',
+      'Cancelled'
+    ];
 
     return PopupMenuButton<String>(
       tooltip: 'Change Status',
@@ -921,7 +1072,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   height: 8,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: _getStatusColor(s),
+                    color: OrderDialogs.getStatusColor(s),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -929,13 +1080,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   s,
                   style: TextStyle(
                     fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                    color: isActive ? _getStatusColor(s) : AppColors.textBlack,
+                    color: isActive
+                        ? OrderDialogs.getStatusColor(s)
+                        : AppColors.textBlack,
                     fontSize: 13,
                   ),
                 ),
                 if (isActive) ...[
                   const Spacer(),
-                  Icon(Icons.check, size: 16, color: _getStatusColor(s)),
+                  Icon(Icons.check,
+                      size: 16, color: OrderDialogs.getStatusColor(s)),
                 ],
               ],
             ),
@@ -948,6 +1102,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: Colors.grey[300]!),
         ),
+        child: const Icon(Icons.edit_note, size: 16, color: AppColors.textGray),
       ),
     );
   }
@@ -993,10 +1148,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   children: [
                     // Header
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 20),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [AppColors.primary, AppColors.primary.withValues(alpha: 0.9)],
+                          colors: [
+                            AppColors.primary,
+                            AppColors.primary.withValues(alpha: 0.9)
+                          ],
                         ),
                         borderRadius: const BorderRadius.only(
                           topLeft: Radius.circular(24),
@@ -1005,7 +1164,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.add_shopping_cart, color: Colors.white),
+                          const Icon(Icons.add_shopping_cart,
+                              color: Colors.white),
                           const SizedBox(width: 12),
                           const Text(
                             'Create Order',
@@ -1038,28 +1198,47 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 children: [
                                   const Text(
                                     'Order Information',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16),
                                   ),
                                   const SizedBox(height: 16),
                                   Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
-                                            const Text('Source', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: AppColors.textGray)),
+                                            const Text('Source',
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.w500,
+                                                    fontSize: 13,
+                                                    color: AppColors.textGray)),
                                             const SizedBox(height: 8),
                                             DropdownButtonFormField<String>(
                                               value: selectedSource,
                                               items: ['Offline', 'Franchise']
-                                                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                                                  .map((s) => DropdownMenuItem(
+                                                      value: s, child: Text(s)))
                                                   .toList(),
-                                              onChanged: (val) => setStateDialog(() => selectedSource = val!),
+                                              onChanged: (val) =>
+                                                  setStateDialog(() =>
+                                                      selectedSource = val!),
                                               decoration: InputDecoration(
-                                                prefixIcon: const Icon(Icons.source, size: 20),
-                                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                                prefixIcon: const Icon(
+                                                    Icons.source,
+                                                    size: 20),
+                                                border: OutlineInputBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12)),
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 16,
+                                                        vertical: 12),
                                               ),
                                             ),
                                           ],
@@ -1086,37 +1265,50 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   const SizedBox(height: 32),
                                   const Text(
                                     'Add Products',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16),
                                   ),
                                   const SizedBox(height: 16),
                                   TextField(
                                     controller: searchController,
                                     onChanged: (val) async {
                                       if (val.length < 2) {
-                                        setStateDialog(() => searchResults = []);
+                                        setStateDialog(
+                                            () => searchResults = []);
                                         return;
                                       }
                                       setStateDialog(() => isSearching = true);
                                       try {
-                                        final results = await _apiService.getProducts(search: val);
+                                        final results = await _apiService
+                                            .getProducts(search: val);
                                         setStateDialog(() {
                                           searchResults = results;
                                           isSearching = false;
                                         });
                                       } catch (e) {
-                                        setStateDialog(() => isSearching = false);
+                                        setStateDialog(
+                                            () => isSearching = false);
                                       }
                                     },
                                     decoration: InputDecoration(
-                                      hintText: 'Search product by name or SKU...',
+                                      hintText:
+                                          'Search product by name or SKU...',
                                       prefixIcon: const Icon(Icons.search),
                                       suffixIcon: isSearching
                                           ? const Padding(
                                               padding: EdgeInsets.all(12.0),
-                                              child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                                              child: SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                          strokeWidth: 2)),
                                             )
                                           : null,
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12)),
                                       filled: true,
                                       fillColor: Colors.grey[50],
                                     ),
@@ -1129,11 +1321,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                               searchController.text.isEmpty
                                                   ? 'Search for products to add'
                                                   : 'No products found',
-                                              style: const TextStyle(color: Colors.grey),
+                                              style: const TextStyle(
+                                                  color: Colors.grey),
                                             ),
                                           )
                                         : GridView.builder(
-                                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                            gridDelegate:
+                                                const SliverGridDelegateWithFixedCrossAxisCount(
                                               crossAxisCount: 2,
                                               crossAxisSpacing: 12,
                                               mainAxisSpacing: 12,
@@ -1142,11 +1336,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                             itemCount: searchResults.length,
                                             itemBuilder: (context, index) {
                                               final p = searchResults[index];
-                                              return _buildSearchResultCard(p, () {
+                                              return _buildSearchResultCard(p,
+                                                  () {
                                                 setStateDialog(() {
-                                                  final existingIndex = selectedItems.indexWhere((i) => i['productId'] == p['_id']);
+                                                  final existingIndex =
+                                                      selectedItems.indexWhere(
+                                                          (i) =>
+                                                              i['productId'] ==
+                                                              p['_id']);
                                                   if (existingIndex >= 0) {
-                                                    selectedItems[existingIndex]['quantity'] += 1;
+                                                    selectedItems[existingIndex]
+                                                        ['quantity'] += 1;
                                                   } else {
                                                     selectedItems.add({
                                                       'productId': p['_id'],
@@ -1179,11 +1379,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         const Text(
                                           'Selected Items',
-                                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16),
                                         ),
                                         Text('${selectedItems.length} styles'),
                                       ],
@@ -1191,51 +1394,99 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     const Divider(height: 32),
                                     Expanded(
                                       child: selectedItems.isEmpty
-                                          ? const Center(child: Text('Add items from the search results'))
+                                          ? const Center(
+                                              child: Text(
+                                                  'Add items from the search results'))
                                           : ListView.builder(
                                               itemCount: selectedItems.length,
                                               itemBuilder: (context, index) {
-                                                final item = selectedItems[index];
+                                                final item =
+                                                    selectedItems[index];
                                                 return Padding(
-                                                  padding: const EdgeInsets.only(bottom: 12),
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          bottom: 12),
                                                   child: Row(
                                                     children: [
                                                       ClipRRect(
-                                                        borderRadius: BorderRadius.circular(8),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(8),
                                                         child: Image.network(
-                                                          item['image'] ?? 'https://via.placeholder.com/50',
+                                                          item['image'] ??
+                                                              'https://via.placeholder.com/50',
                                                           width: 50,
                                                           height: 50,
                                                           fit: BoxFit.cover,
-                                                          errorBuilder: (c, e, s) => const Icon(Icons.inventory_2),
+                                                          errorBuilder: (c, e,
+                                                                  s) =>
+                                                              const Icon(Icons
+                                                                  .inventory_2),
                                                         ),
                                                       ),
                                                       const SizedBox(width: 12),
                                                       Expanded(
                                                         child: Column(
-                                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
                                                           children: [
-                                                            Text(item['name'], style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                                            Text('₹${item['price']}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                                                            Text(item['name'],
+                                                                style: const TextStyle(
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .bold),
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis),
+                                                            Text(
+                                                                '₹${item['price']}',
+                                                                style: const TextStyle(
+                                                                    color: Colors
+                                                                        .grey,
+                                                                    fontSize:
+                                                                        12)),
                                                           ],
                                                         ),
                                                       ),
                                                       Row(
                                                         children: [
                                                           IconButton(
-                                                            onPressed: () => setStateDialog(() {
-                                                              if (item['quantity'] > 1) {
-                                                                item['quantity'] -= 1;
+                                                            onPressed: () =>
+                                                                setStateDialog(
+                                                                    () {
+                                                              if (item[
+                                                                      'quantity'] >
+                                                                  1) {
+                                                                item['quantity'] -=
+                                                                    1;
                                                               } else {
-                                                                selectedItems.removeAt(index);
+                                                                selectedItems
+                                                                    .removeAt(
+                                                                        index);
                                                               }
                                                             }),
-                                                            icon: const Icon(Icons.remove_circle_outline, size: 20),
+                                                            icon: const Icon(
+                                                                Icons
+                                                                    .remove_circle_outline,
+                                                                size: 20),
                                                           ),
-                                                          Text('${item['quantity']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                                          Text(
+                                                              '${item['quantity']}',
+                                                              style: const TextStyle(
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold)),
                                                           IconButton(
-                                                            onPressed: () => setStateDialog(() => item['quantity'] += 1),
-                                                            icon: const Icon(Icons.add_circle_outline, size: 20),
+                                                            onPressed: () =>
+                                                                setStateDialog(
+                                                                    () => item[
+                                                                        'quantity'] += 1),
+                                                            icon: const Icon(
+                                                                Icons
+                                                                    .add_circle_outline,
+                                                                size: 20),
                                                           ),
                                                         ],
                                                       ),
@@ -1247,10 +1498,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     ),
                                     const Divider(height: 32),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Text('Total Amount', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                                        Text('₹$total', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24, color: AppColors.primary)),
+                                        const Text('Total Amount',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 16)),
+                                        Text('₹$total',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 24,
+                                                color: AppColors.primary)),
                                       ],
                                     ),
                                     const SizedBox(height: 24),
@@ -1258,13 +1517,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                       width: double.infinity,
                                       height: 54,
                                       child: ElevatedButton(
-                                        onPressed: selectedItems.isEmpty || customerNameController.text.isEmpty
+                                        onPressed: selectedItems.isEmpty ||
+                                                customerNameController
+                                                    .text.isEmpty
                                             ? null
                                             : () async {
                                                 try {
-                                                  await _apiService.createOrder({
-                                                    'customerName': customerNameController.text.trim(),
-                                                    'customerPhone': customerPhoneController.text.trim(),
+                                                  await _apiService
+                                                      .createOrder({
+                                                    'customerName':
+                                                        customerNameController
+                                                            .text
+                                                            .trim(),
+                                                    'customerPhone':
+                                                        customerPhoneController
+                                                            .text
+                                                            .trim(),
                                                     'items': selectedItems,
                                                     'totalAmount': total,
                                                     'source': selectedSource,
@@ -1273,21 +1541,99 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                   });
                                                   Navigator.pop(ctx);
                                                   _fetchOrders();
-                                                  ScaffoldMessenger.of(context).showSnackBar(
-                                                    SnackBar(content: Text('$selectedSource order created successfully!'), backgroundColor: AppColors.secondary),
+                                                  ScaffoldMessenger.of(context)
+                                                      .hideCurrentSnackBar();
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                    SnackBar(
+                                                      duration: const Duration(
+                                                          seconds: 5),
+                                                      behavior: SnackBarBehavior
+                                                          .floating,
+                                                      dismissDirection:
+                                                          DismissDirection
+                                                              .horizontal,
+                                                      backgroundColor:
+                                                          AppColors.secondary,
+                                                      content: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                          Text(
+                                                            '$selectedSource order created successfully!',
+                                                            style: const TextStyle(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold),
+                                                          ),
+                                                          const SizedBox(
+                                                              height: 8),
+                                                          TweenAnimationBuilder<
+                                                              double>(
+                                                            duration:
+                                                                const Duration(
+                                                                    seconds: 5),
+                                                            tween:
+                                                                Tween<double>(
+                                                                    begin: 1.0,
+                                                                    end: 0.0),
+                                                            builder: (context,
+                                                                value, child) {
+                                                              return ClipRRect(
+                                                                borderRadius:
+                                                                    BorderRadius
+                                                                        .circular(
+                                                                            1),
+                                                                child:
+                                                                    LinearProgressIndicator(
+                                                                  value: value,
+                                                                  backgroundColor: Colors
+                                                                      .white
+                                                                      .withValues(
+                                                                          alpha:
+                                                                              0.2),
+                                                                  valueColor: const AlwaysStoppedAnimation<
+                                                                          Color>(
+                                                                      Colors
+                                                                          .white),
+                                                                  minHeight: 2,
+                                                                ),
+                                                              );
+                                                            },
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
                                                   );
                                                 } catch (e) {
-                                                  ScaffoldMessenger.of(context).showSnackBar(
-                                                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                    SnackBar(
+                                                        content:
+                                                            Text('Error: $e'),
+                                                        duration:
+                                                            const Duration(
+                                                                seconds: 5),
+                                                        backgroundColor:
+                                                            Colors.red),
                                                   );
                                                 }
                                               },
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: AppColors.primary,
                                           foregroundColor: Colors.white,
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12)),
                                         ),
-                                        child: const Text('Confirm & Place Order', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                        child: const Text(
+                                            'Confirm & Place Order',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 16)),
                                       ),
                                     ),
                                   ],
@@ -1308,19 +1654,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget _buildDialogField({required TextEditingController controller, required String label, required IconData icon}) {
+  Widget _buildDialogField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    bool isNumber = false,
+    bool isCompact = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: AppColors.textGray)),
-        const SizedBox(height: 8),
+        if (!isCompact) ...[
+          Text(label,
+              style: const TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 13,
+                  color: AppColors.textGray)),
+          const SizedBox(height: 8),
+        ],
         TextField(
           controller: controller,
+          keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+          style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
-            prefixIcon: Icon(icon, size: 20),
-            hintText: 'Enter $label',
+            labelText: isCompact ? label : null,
+            labelStyle:
+                const TextStyle(fontSize: 12, color: AppColors.textGray),
+            prefixIcon: Icon(icon, size: 18),
+            hintText: isCompact ? null : 'Enter $label',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[300]!),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide:
+                  const BorderSide(color: AppColors.primary, width: 1.5),
+            ),
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: isCompact ? 10 : 12,
+            ),
           ),
         ),
       ],
@@ -1353,9 +1728,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(p['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(p['name'] ?? '',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
-                Text('₹${p['price'] ?? 0}', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                Text('₹${p['price'] ?? 0}',
+                    style: TextStyle(
+                        color: AppColors.primary, fontWeight: FontWeight.bold)),
               ],
             ),
           ),
@@ -1421,112 +1802,7 @@ class _ActionIconButton extends StatelessWidget {
   }
 }
 
-class _InfoChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-  const _InfoChip({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.15)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: color.withValues(alpha: 0.7),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusActionButton extends StatelessWidget {
-  final String label;
-  final bool isActive;
-  final Color color;
-  final VoidCallback? onTap;
-  const _StatusActionButton({
-    required this.label,
-    required this.isActive,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: isActive ? color : color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isActive ? color : color.withValues(alpha: 0.3),
-              width: isActive ? 2 : 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (isActive)
-                const Padding(
-                  padding: EdgeInsets.only(right: 6),
-                  child: Icon(Icons.check_circle, size: 14, color: Colors.white),
-                ),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isActive ? Colors.white : color,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+// Redundant widgets removed
 
 class _SourceIndicator extends StatelessWidget {
   final String source;
@@ -1534,19 +1810,8 @@ class _SourceIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    IconData icon = Icons.shop;
-    Color color = Colors.grey;
-
-    if (source == 'Online') {
-      icon = Icons.language;
-      color = AppColors.primary;
-    } else if (source == 'Franchise') {
-      icon = Icons.storefront;
-      color = Colors.purple;
-    } else if (source == 'Offline') {
-      icon = Icons.shopping_bag;
-      color = Colors.orange;
-    }
+    IconData icon = OrderDialogs.getSourceIcon(source);
+    Color color = OrderDialogs.getSourceColor(source);
 
     return Row(
       children: [
@@ -1699,16 +1964,7 @@ class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.status});
   @override
   Widget build(BuildContext context) {
-    Color color = Colors.grey;
-    if (status == 'Delivered' || status == 'Completed') {
-      color = AppColors.secondary;
-    } else if (status == 'Processing' || status == 'Pending') {
-      color = Colors.orange;
-    } else if (status == 'Shipped') {
-      color = AppColors.primary;
-    } else if (status == 'Cancelled') {
-      color = Colors.red;
-    }
+    Color color = OrderDialogs.getStatusColor(status);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

@@ -23,6 +23,7 @@ class _BlogEditScreenState extends State<BlogEditScreen> {
   late TextEditingController _imgController;
   late TextEditingController _excerptController;
   late TextEditingController _contentController;
+  late TextEditingController _externalUrlController;
 
   bool _isUploading = false;
   bool _isSaving = false;
@@ -46,6 +47,9 @@ class _BlogEditScreenState extends State<BlogEditScreen> {
     );
     _contentController = TextEditingController(
       text: _isEditing ? (widget.blog!['content'] ?? '') : '',
+    );
+    _externalUrlController = TextEditingController(
+      text: _isEditing ? (widget.blog!['externalUrl'] ?? '') : '',
     );
   }
 
@@ -108,6 +112,7 @@ class _BlogEditScreenState extends State<BlogEditScreen> {
       'image': _imgController.text.trim(),
       'excerpt': _excerptController.text.trim(),
       'content': _contentController.text.trim(),
+      'externalUrl': _externalUrlController.text.trim(),
       'date': _isEditing ? widget.blog!['date'] : _formatDate(DateTime.now()),
     };
 
@@ -320,6 +325,17 @@ class _BlogEditScreenState extends State<BlogEditScreen> {
             _contentController,
             'Write your full article here...',
             maxLines: 10,
+          ),
+          const SizedBox(height: 24),
+          _buildLabel('External Redirect URL (Optional)'),
+          _buildTextField(
+            _externalUrlController,
+            'https://example.com/blog-post',
+            maxLines: 1,
+          ),
+          Text(
+            'If provided, users will be redirected to this link when clicking the blog.',
+            style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted),
           ),
         ],
       ),

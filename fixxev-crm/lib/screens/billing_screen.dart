@@ -4,7 +4,9 @@ import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
+import '../services/pdf_service.dart';
 import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
 
 class BillingScreen extends StatefulWidget {
   const BillingScreen({super.key});
@@ -15,6 +17,7 @@ class BillingScreen extends StatefulWidget {
 
 class _BillingScreenState extends State<BillingScreen> {
   final ApiService _apiService = ApiService();
+  final PdfService _pdfService = PdfService();
   List<dynamic> _invoices = [];
   bool _isLoading = true;
 
@@ -46,6 +49,426 @@ class _BillingScreenState extends State<BillingScreen> {
       return DateFormat('MMM dd, yyyy').format(date);
     } catch (e) {
       return dateStr;
+    }
+  }
+
+  Future<void> _showDownloadDialog(dynamic data) async {
+    final nameController = TextEditingController(text: data['customer'] ?? '');
+    final emailController = TextEditingController(text: 'customer@email.com');
+    final phoneController = TextEditingController(text: '+91 00000 00000');
+    final discountController = TextEditingController(text: '0');
+    final designationController =
+        TextEditingController(text: 'Managing Director');
+    final taxPercentController = TextEditingController(text: '10');
+    final accountNoController = TextEditingController(text: '1234 5678 910');
+    final accountNameController = TextEditingController(text: 'Jhone Doe.');
+    final branchNameController = TextEditingController(text: 'XYZ');
+
+    final subtotalValue =
+        double.tryParse(data['amount']?.toString() ?? '0') ?? 0.0;
+    final priceController =
+        TextEditingController(text: subtotalValue.toStringAsFixed(2));
+
+    return showDialog(
+      context: context,
+      builder: (ctx) {
+        final bool isDesktop = Responsive.isDesktop(ctx);
+        final bool isMobile = Responsive.isMobile(ctx);
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 12 : 24, vertical: 24),
+          child: Container(
+            width: isDesktop ? 800 : (isMobile ? double.infinity : 600),
+            constraints:
+                BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.1),
+                  blurRadius: 30,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Header
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.primary,
+                        AppColors.primary.withValues(alpha: 0.85),
+                      ],
+                    ),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(24),
+                      topRight: Radius.circular(24),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.receipt_long,
+                            color: Colors.white, size: 20),
+                      ),
+                      const SizedBox(width: 16),
+                      const Text(
+                        'Invoice Details',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Content
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Customer Information',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textBlack,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: nameController,
+                                  label: 'Customer Name',
+                                  icon: Icons.person_outline,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: designationController,
+                                  label: 'Designation',
+                                  icon: Icons.badge_outlined,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: nameController,
+                            label: 'Customer Name',
+                            icon: Icons.person_outline,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: designationController,
+                            label: 'Designation',
+                            icon: Icons.badge_outlined,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: emailController,
+                                  label: 'Customer Email',
+                                  icon: Icons.alternate_email,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: phoneController,
+                                  label: 'Customer Phone',
+                                  icon: Icons.phone_android,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: emailController,
+                            label: 'Customer Email',
+                            icon: Icons.alternate_email,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: phoneController,
+                            label: 'Customer Phone',
+                            icon: Icons.phone_android,
+                          ),
+                        ],
+                        const SizedBox(height: 32),
+                        const Text(
+                          'Payment Details',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textBlack,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDialogField(
+                          controller: accountNoController,
+                          label: 'Account Number',
+                          icon: Icons.account_balance_wallet_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: accountNameController,
+                                  label: 'Account Name',
+                                  icon: Icons.person_pin_outlined,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: branchNameController,
+                                  label: 'Branch Name',
+                                  icon: Icons.account_balance_outlined,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: accountNameController,
+                            label: 'Account Name',
+                            icon: Icons.person_pin_outlined,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: branchNameController,
+                            label: 'Branch Name',
+                            icon: Icons.account_balance_outlined,
+                          ),
+                        ],
+                        const SizedBox(height: 32),
+                        const Text(
+                          'Invoice Settings',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textBlack,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: discountController,
+                                  label: 'Discount Amount',
+                                  icon: Icons.discount_outlined,
+                                  isNumber: true,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: taxPercentController,
+                                  label: 'Tax Percentage (%)',
+                                  icon: Icons.percent_outlined,
+                                  isNumber: true,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: discountController,
+                            label: 'Discount Amount',
+                            icon: Icons.discount_outlined,
+                            isNumber: true,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: taxPercentController,
+                            label: 'Tax Percentage (%)',
+                            icon: Icons.percent_outlined,
+                            isNumber: true,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        _buildDialogField(
+                          controller: priceController,
+                          label: 'Service Price',
+                          icon: Icons.currency_rupee,
+                          isNumber: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Actions
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[50],
+                    borderRadius: const BorderRadius.only(
+                      bottomLeft: Radius.circular(24),
+                      bottomRight: Radius.circular(24),
+                    ),
+                    border: Border(top: BorderSide(color: Colors.grey[200]!)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 16),
+                        ),
+                        child: const Text('Cancel',
+                            style: TextStyle(
+                                color: AppColors.textGray,
+                                fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _downloadPdf(
+                            data,
+                            name: nameController.text,
+                            designation: designationController.text,
+                            email: emailController.text,
+                            phone: phoneController.text,
+                            discount:
+                                double.tryParse(discountController.text) ?? 0.0,
+                            taxPercent:
+                                double.tryParse(taxPercentController.text) ??
+                                    10.0,
+                            customPrice:
+                                double.tryParse(priceController.text) ?? 0.0,
+                            accountNo: accountNoController.text,
+                            accountName: accountNameController.text,
+                            branchName: branchNameController.text,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 28, vertical: 16),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          elevation: 0,
+                        ),
+                        icon: const Icon(Icons.download_rounded, size: 20),
+                        label: const Text('Download Invoice',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _downloadPdf(dynamic data,
+      {String? name,
+      String? designation,
+      String? email,
+      String? phone,
+      double discount = 0.0,
+      double taxPercent = 10.0,
+      double? customPrice,
+      String? accountNo,
+      String? accountName,
+      String? branchName}) async {
+    try {
+      final subtotal = customPrice ??
+          (double.tryParse(data['amount']?.toString() ?? '0') ?? 0.0);
+      final tax = (subtotal - discount) * (taxPercent / 100);
+      final total = (subtotal - discount) + tax;
+
+      // Mock data matching the design template
+      final invoiceData = {
+        'currency': '₹',
+        'invoiceNumber':
+            data['invoiceNumber'] ?? '#${100000 + (data['id'] ?? 0)}',
+        'date': _formatDate(data['date']),
+        'customerName': name ?? data['customer'] ?? 'Unknown Customer',
+        'customerTitle': designation ?? 'Managing Director',
+        'customerEmail': email ?? 'customer@example.com',
+        'customerPhone': phone ?? '+91 00000 00000',
+        'supplierName': 'Fixxev Ltd.',
+        'supplierEmail': 'sales@fixxev.in',
+        'supplierPhone': '+91 9311081137',
+        'items': [
+          {
+            'name': 'Service Item 1',
+            'description': 'Description for the first item in the list.',
+            'price': subtotal.toStringAsFixed(2),
+            'qty': 1,
+            'total': subtotal.toStringAsFixed(2),
+          },
+        ],
+        'subtotal': subtotal.toStringAsFixed(2),
+        'discount': discount.toStringAsFixed(2),
+        'tax': tax.toStringAsFixed(2),
+        'taxLabel': 'Tax (${taxPercent.toStringAsFixed(0)}%):',
+        'totalAmount': total.toStringAsFixed(2),
+        'accountNo': accountNo,
+        'accountName': accountName,
+        'branchName': branchName,
+      };
+
+      final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData);
+      await Printing.layoutPdf(
+        onLayout: (format) async => pdfBytes,
+        name: 'Invoice-${invoiceData['invoiceNumber']}.pdf',
+      );
+    } catch (e) {
+      debugPrint('Error generating PDF: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to generate PDF: $e'),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
     }
   }
 
@@ -263,13 +686,66 @@ class _BillingScreenState extends State<BillingScreen> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: IconButton(
-            onPressed: () {},
-            icon: const Icon(
-              Icons.visibility_outlined,
-              size: 20,
-              color: AppColors.primary,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(
+                  Icons.visibility_outlined,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
+              ),
+              IconButton(
+                onPressed: () => _showDownloadDialog(data),
+                icon: const Icon(
+                  Icons.download_outlined,
+                  size: 20,
+                  color: AppColors.secondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDialogField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    bool isNumber = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: 13,
+                color: AppColors.textGray)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+          style: const TextStyle(fontSize: 14),
+          decoration: InputDecoration(
+            prefixIcon: Icon(icon, size: 18),
+            hintText: 'Enter $label',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[300]!),
             ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide:
+                  const BorderSide(color: AppColors.primary, width: 1.5),
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
         ),
       ],

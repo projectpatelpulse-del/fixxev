@@ -45,13 +45,15 @@ class _StoresScreenState extends State<StoresScreen> {
 
     return Scaffold(
       drawer: !isDesktop
-          ? const Drawer(child: Sidebar(activePage: 'Stores', isDrawer: true))
+          ? const Drawer(
+              child: Sidebar(activePage: 'Franchises', isDrawer: true))
           : null,
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (isDesktop)
-            const SizedBox(width: 250, child: Sidebar(activePage: 'Stores')),
+            const SizedBox(
+                width: 250, child: Sidebar(activePage: 'Franchises')),
           Expanded(
             child: Container(
               color: AppColors.mainBackground,
@@ -66,7 +68,7 @@ class _StoresScreenState extends State<StoresScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Our Stores',
+                          'Our Franchises',
                           style: isMobile
                               ? Theme.of(context)
                                   .textTheme
@@ -80,7 +82,7 @@ class _StoresScreenState extends State<StoresScreen> {
                         ElevatedButton.icon(
                           onPressed: () {}, // TODO: Add Store Dialog
                           icon: const Icon(Icons.add, color: Colors.white),
-                          label: const Text('Add New Store',
+                          label: const Text('Add New Franchise',
                               style: TextStyle(color: Colors.white)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
@@ -197,7 +199,8 @@ class StoreCard extends StatelessWidget {
                   color: imageColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.storefront, color: imageColor, size: 22),
+                child: Icon(Icons.business_center_outlined,
+                    color: imageColor, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(

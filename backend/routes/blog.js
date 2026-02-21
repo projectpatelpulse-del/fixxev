@@ -19,7 +19,8 @@ router.post('/', async (req, res) => {
         date: req.body.date,
         category: req.body.category,
         excerpt: req.body.excerpt,
-        content: req.body.content
+        content: req.body.content,
+        externalUrl: req.body.externalUrl
     };
     if (req.body.image && req.body.image.trim() !== '') {
         blogData.image = req.body.image;

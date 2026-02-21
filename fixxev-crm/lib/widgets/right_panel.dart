@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 import 'package:intl/intl.dart';
+import 'order_dialogs.dart';
 
 class RightPanel extends StatelessWidget {
   final bool isEmbedded;
@@ -17,7 +18,7 @@ class RightPanel extends StatelessWidget {
   String _formatTime(String? dateStr) {
     if (dateStr == null) return '';
     try {
-      final date = DateTime.parse(dateStr);
+      final date = DateTime.parse(dateStr).toLocal();
       return DateFormat('h:mm a').format(date);
     } catch (e) {
       return '';
@@ -73,10 +74,24 @@ class RightPanel extends StatelessWidget {
             const Text('No recent orders',
                 style: TextStyle(color: AppColors.textGray)),
           ...orders.map((order) {
-            return _buildActivityItem(
-              order['customerName'] ?? 'Unknown',
-              'placed an order for \$${order['totalAmount']}',
-              _formatTime(order['createdAt']),
+            final orderId = order['orderId'] ?? '...';
+            final customer = order['customerName'] ?? 'Guest';
+            final amount = order['totalAmount'] ?? 0;
+            final itemsCount = (order['items'] as List?)?.length ?? 0;
+
+            return InkWell(
+              onTap: () {
+                OrderDialogs.showOrderDetail(
+                  context: context,
+                  order: order,
+                );
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: _buildActivityItem(
+                customer,
+                'placed order #$orderId ($itemsCount items) for ₹$amount',
+                _formatTime(order['createdAt']),
+              ),
             );
           }),
         ],

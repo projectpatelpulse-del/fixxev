@@ -27,7 +27,8 @@ router.get('/stats', async (req, res) => {
             categoryBreakdownResult,
             orderSourceResult,
             // Fetch default admin (first one) for profile display since we lack auth context
-            adminProfile
+            adminProfile,
+            lowStockItems
         ] = await Promise.all([
             Service.countDocuments(),
             Product.countDocuments(),
@@ -45,7 +46,7 @@ router.get('/stats', async (req, res) => {
                 { $match: { status: { $ne: 'Cancelled' } } },
                 { $group: { _id: null, total: { $sum: '$totalAmount' } } }
             ]),
-            Order.find().sort({ createdAt: -1 }).limit(5),
+            Order.find().sort({ createdAt: -1, _id: -1 }).limit(10),
             NewProduct.aggregate([
                 { $group: { _id: '$categoryName', count: { $sum: 1 } } }
             ]),

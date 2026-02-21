@@ -369,7 +369,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
         if (recent.isEmpty) return const SizedBox.shrink();
 
-        return _buildProductCarousel('Recently Viewed Products', recent);
+        return _buildProductCarousel('Recently Viewed Spare Parts', recent);
       },
     );
   }
@@ -382,7 +382,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         .toList();
     if (topRated.isEmpty) return const SizedBox.shrink();
 
-    return _buildProductCarousel('Top Rated Products', topRated);
+    return _buildProductCarousel('Top Rated Spare Parts', topRated);
   }
 
   Widget _buildRelatedSection() {
@@ -390,7 +390,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return const Center(child: CircularProgressIndicator());
     if (_relatedProducts.isEmpty) return const SizedBox.shrink();
 
-    return _buildProductCarousel('Related Products', _relatedProducts);
+    return _buildProductCarousel('Related Spare Parts', _relatedProducts);
   }
 
   Widget _buildProductCarousel(String title, List<dynamic> products) {

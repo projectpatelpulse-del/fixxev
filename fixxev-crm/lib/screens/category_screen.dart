@@ -99,20 +99,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                   .headlineMedium
                                   ?.copyWith(fontWeight: FontWeight.bold),
                         ),
-                        ElevatedButton.icon(
-                          onPressed: () {}, // TODO: Add Category Dialog
-                          icon: const Icon(Icons.add_circle_outline,
-                              color: Colors.white),
-                          label: const Text('New Category',
-                              style: TextStyle(color: Colors.white)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.secondary,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 12),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                        ),
+                        const SizedBox.shrink(),
                       ],
                     ),
                     const SizedBox(height: 24),

@@ -5,7 +5,8 @@ const AdminSchema = new mongoose.Schema({
     name: { type: String, default: 'Admin' },
     email: { type: String, required: true, unique: true, default: 'admin@fixxev.com' },
     password: { type: String, required: true },
-    profileImage: { type: String, default: '' }
+    profileImage: { type: String, default: '' },
+    role: { type: String, default: 'Super Admin' }
 }, { timestamps: true });
 
 // Hash password before saving

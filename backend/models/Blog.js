@@ -7,6 +7,7 @@ const BlogSchema = new mongoose.Schema({
     image: { type: String, default: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?w=800' },
     excerpt: { type: String, required: true },
     content: { type: String }, // For full blog post later
+    externalUrl: { type: String }, // For redirecting to external link
 }, { timestamps: true });
 
 module.exports = mongoose.model('Blog', BlogSchema);

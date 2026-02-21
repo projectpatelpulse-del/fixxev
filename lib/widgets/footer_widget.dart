@@ -62,9 +62,7 @@ class _FooterWidgetState extends State<FooterWidget> {
 
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.primaryNavy,
-      ),
+      decoration: const BoxDecoration(color: AppColors.primaryNavy),
       child: Column(
         children: [
           Padding(
@@ -78,13 +76,14 @@ class _FooterWidgetState extends State<FooterWidget> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 40),
-            decoration: const BoxDecoration(
-              color: AppColors.backgroundDark,
-            ),
+            decoration: const BoxDecoration(color: AppColors.backgroundDark),
             child: Center(
               child: Text(
                 '© ${DateTime.now().year} FIXXEV. All Rights Reserved.',
-                style: AppTextStyles.footerText.copyWith(fontSize: 12, color: Colors.white70),
+                style: AppTextStyles.footerText.copyWith(
+                  fontSize: 12,
+                  color: Colors.white70,
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -106,7 +105,7 @@ class _FooterWidgetState extends State<FooterWidget> {
             title: 'EXPLORE',
             links: const [
               {'label': 'About FIXXEV', 'path': '/about'},
-              {'label': 'Products', 'path': '/products'},
+              {'label': 'Spare Parts', 'path': '/products'},
               {'label': 'Dealership', 'path': '/ckd-dealership'},
               {'label': 'Blog', 'path': '/blog'},
               {'label': 'Team Experts', 'path': '/team'},
@@ -131,7 +130,7 @@ class _FooterWidgetState extends State<FooterWidget> {
           links: const [
             {'label': 'Home', 'path': '/'},
             {'label': 'About Us', 'path': '/about'},
-            {'label': 'Products', 'path': '/products'},
+            {'label': 'Spare Parts', 'path': '/products'},
             {'label': 'Dealership', 'path': '/ckd-dealership'},
             {'label': 'Blog', 'path': '/blog'},
             {'label': 'Team', 'path': '/team'},
@@ -151,8 +150,13 @@ class _FooterWidgetState extends State<FooterWidget> {
         _AnimatedLogo(logoUrl: _footerData['logo']),
         const SizedBox(height: 16),
         Text(
-          _footerData['tagline'] ?? 'Fixx EV Technologies Pvt. Ltd. is building India’s largest, nationwide standardized EV after-sales service and spares network.',
-          style: AppTextStyles.footerText.copyWith(height: 1.5, color: Colors.white70, fontSize: 13),
+          _footerData['tagline'] ??
+              'Fixx EV Technologies Pvt. Ltd. is building India’s largest, nationwide standardized EV after-sales service and spares network.',
+          style: AppTextStyles.footerText.copyWith(
+            height: 1.5,
+            color: Colors.white70,
+            fontSize: 13,
+          ),
         ),
         const SizedBox(height: 16),
         _buildSocialLinks(),
@@ -164,26 +168,50 @@ class _FooterWidgetState extends State<FooterWidget> {
     return Row(
       children: [
         if (_footerData['facebook']?.isNotEmpty == true)
-          _AnimatedSocialButton(icon: FontAwesomeIcons.facebookF, onTap: () => _launchUrl(_footerData['facebook'])),
-        if (_footerData['instagram']?.isNotEmpty == true || _footerData['instagram'] == null)
-          Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: _AnimatedSocialButton(icon: FontAwesomeIcons.instagram, onTap: () => _launchUrl(_footerData['instagram'] ?? AppConstants.instagramUrl)),
+          _AnimatedSocialButton(
+            icon: FontAwesomeIcons.facebookF,
+            onTap: () => _launchUrl(_footerData['facebook']),
           ),
-        if (_footerData['linkedin']?.isNotEmpty == true || _footerData['linkedin'] == null)
+        if (_footerData['instagram']?.isNotEmpty == true ||
+            _footerData['instagram'] == null)
           Padding(
             padding: const EdgeInsets.only(left: 12),
-            child: _AnimatedSocialButton(icon: FontAwesomeIcons.linkedinIn, onTap: () => _launchUrl(_footerData['linkedin'] ?? AppConstants.linkedinUrl)),
+            child: _AnimatedSocialButton(
+              icon: FontAwesomeIcons.instagram,
+              onTap: () => _launchUrl(
+                _footerData['instagram'] ?? AppConstants.instagramUrl,
+              ),
+            ),
           ),
-        if (_footerData['whatsapp']?.isNotEmpty == true || _footerData['whatsapp'] == null)
+        if (_footerData['linkedin']?.isNotEmpty == true ||
+            _footerData['linkedin'] == null)
           Padding(
             padding: const EdgeInsets.only(left: 12),
-            child: _AnimatedSocialButton(icon: FontAwesomeIcons.whatsapp, onTap: () => _launchUrl(_footerData['whatsapp'] ?? AppConstants.whatsappUrl)),
+            child: _AnimatedSocialButton(
+              icon: FontAwesomeIcons.linkedinIn,
+              onTap: () => _launchUrl(
+                _footerData['linkedin'] ?? AppConstants.linkedinUrl,
+              ),
+            ),
+          ),
+        if (_footerData['whatsapp']?.isNotEmpty == true ||
+            _footerData['whatsapp'] == null)
+          Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: _AnimatedSocialButton(
+              icon: FontAwesomeIcons.whatsapp,
+              onTap: () => _launchUrl(
+                _footerData['whatsapp'] ?? AppConstants.whatsappUrl,
+              ),
+            ),
           ),
         if (_footerData['youtube']?.isNotEmpty == true)
           Padding(
             padding: const EdgeInsets.only(left: 12),
-            child: _AnimatedSocialButton(icon: FontAwesomeIcons.youtube, onTap: () => _launchUrl(_footerData['youtube'])),
+            child: _AnimatedSocialButton(
+              icon: FontAwesomeIcons.youtube,
+              onTap: () => _launchUrl(_footerData['youtube']),
+            ),
           ),
       ],
     );
@@ -194,19 +222,23 @@ class _FooterWidgetState extends State<FooterWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _GiantIconRow(
-          icon: Icons.phone_in_talk, 
+          icon: Icons.phone_in_talk,
           text: _footerData['phone'] ?? AppConstants.phoneNumber,
-          onTap: () => _launchUrl('tel:${_footerData['phone'] ?? AppConstants.phoneNumber}'),
+          onTap: () => _launchUrl(
+            'tel:${_footerData['phone'] ?? AppConstants.phoneNumber}',
+          ),
         ),
         const SizedBox(height: 12),
         _GiantIconRow(
-          icon: Icons.alternate_email, 
+          icon: Icons.alternate_email,
           text: _footerData['email'] ?? AppConstants.email,
-          onTap: () => _launchUrl('mailto:${_footerData['email'] ?? AppConstants.email}'),
+          onTap: () => _launchUrl(
+            'mailto:${_footerData['email'] ?? AppConstants.email}',
+          ),
         ),
         const SizedBox(height: 12),
         _GiantIconRow(
-          icon: Icons.location_on_outlined, 
+          icon: Icons.location_on_outlined,
           text: _footerData['address'] ?? AppConstants.address,
         ),
       ],
@@ -223,7 +255,9 @@ class _GiantIconRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      cursor: onTap != null ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      cursor: onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
       child: GestureDetector(
         onTap: onTap,
         child: Padding(
@@ -236,7 +270,10 @@ class _GiantIconRow extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.white.withAlpha(40),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.white.withAlpha(100), width: 1),
+                  border: Border.all(
+                    color: AppColors.white.withAlpha(100),
+                    width: 1,
+                  ),
                 ),
                 child: Icon(icon, color: AppColors.white, size: 24),
               ),
@@ -281,7 +318,8 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
               child: Image.network(
                 widget.logoUrl!,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => _buildDefaultLogo(),
+                errorBuilder: (context, error, stackTrace) =>
+                    _buildDefaultLogo(),
               ),
             )
           : _buildDefaultLogo(),
@@ -299,12 +337,24 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(10),
-            boxShadow: _isHovered ? [const BoxShadow(color: Colors.black26, blurRadius: 20, offset: Offset(0, 8))] : [],
+            boxShadow: _isHovered
+                ? [
+                    const BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 20,
+                      offset: Offset(0, 8),
+                    ),
+                  ]
+                : [],
           ),
           child: const Center(
             child: Text(
               'F',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.electricBlue),
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+                color: AppColors.electricBlue,
+              ),
             ),
           ),
         ),
@@ -317,7 +367,9 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
                 style: AppTextStyles.sectionTitleLight.copyWith(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  color: _isHovered ? AppColors.accentTeal : AppColors.textLight,
+                  color: _isHovered
+                      ? AppColors.accentTeal
+                      : AppColors.textLight,
                 ),
               ),
               TextSpan(
@@ -359,11 +411,22 @@ class _AnimatedSocialButtonState extends State<_AnimatedSocialButton> {
           curve: Curves.easeOut,
           width: 44,
           height: 44,
-          transform: Matrix4.identity()..translate(0.0, _isHovered ? -4.0 : 0.0),
+          transform: Matrix4.identity()
+            ..translate(0.0, _isHovered ? -4.0 : 0.0),
           decoration: BoxDecoration(
-            color: _isHovered ? AppColors.white : AppColors.textLight.withAlpha(15),
+            color: _isHovered
+                ? AppColors.white
+                : AppColors.textLight.withAlpha(15),
             borderRadius: BorderRadius.circular(8),
-            boxShadow: _isHovered ? [BoxShadow(color: Colors.black.withAlpha(50), blurRadius: 15, offset: const Offset(0, 6))] : [],
+            boxShadow: _isHovered
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withAlpha(50),
+                      blurRadius: 15,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : [],
           ),
           child: AnimatedScale(
             scale: _isHovered ? 1.1 : 1.0,
@@ -389,11 +452,19 @@ class _FooterLinksColumn extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppTextStyles.sectionTitleLight.copyWith(fontSize: 16)),
+        Text(
+          title,
+          style: AppTextStyles.sectionTitleLight.copyWith(fontSize: 16),
+        ),
         const SizedBox(height: 4),
         Container(width: 30, height: 3, color: AppColors.accentTeal),
         const SizedBox(height: 20),
-        ...links.map((link) => _AnimatedFooterLink(text: link['label']!, onTap: () => context.go(link['path']!))),
+        ...links.map(
+          (link) => _AnimatedFooterLink(
+            text: link['label']!,
+            onTap: () => context.go(link['path']!),
+          ),
+        ),
       ],
     );
   }
@@ -423,13 +494,20 @@ class _AnimatedFooterLinkState extends State<_AnimatedFooterLink> {
             children: [
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                transform: Matrix4.identity()..translate(_isHovered ? 4.0 : 0.0, 0.0),
-                child: Icon(Icons.chevron_right, color: _isHovered ? AppColors.white : AppColors.secondary, size: 16),
+                transform: Matrix4.identity()
+                  ..translate(_isHovered ? 4.0 : 0.0, 0.0),
+                child: Icon(
+                  Icons.chevron_right,
+                  color: _isHovered ? AppColors.white : AppColors.secondary,
+                  size: 16,
+                ),
               ),
               const SizedBox(width: 8),
               AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 200),
-                style: AppTextStyles.footerLink.copyWith(color: _isHovered ? AppColors.secondary : AppColors.textLight),
+                style: AppTextStyles.footerLink.copyWith(
+                  color: _isHovered ? AppColors.secondary : AppColors.textLight,
+                ),
                 child: Text(widget.text),
               ),
             ],

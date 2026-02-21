@@ -529,7 +529,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                _buildCategoryItem(null, 'ALL PRODUCTS'),
+                _buildCategoryItem(null, 'ALL SPARE PARTS'),
                 ..._categories.map(
                   (cat) => _buildCategoryItem(
                     cat['_id'],
@@ -610,7 +610,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
             ),
           ),
-          _buildCarouselItem(null, 'All Products'),
+          _buildCarouselItem(null, 'All Spare Parts'),
           ..._categories.map(
             (cat) => _buildCarouselItem(cat['_id'], cat['name']),
           ),
@@ -705,7 +705,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         children: [
           Text(
             _selectedCategoryId == null
-                ? 'All Products'
+                ? 'All Spare Parts'
                 : _categories.firstWhere(
                     (c) => c['_id'] == _selectedCategoryId,
                     orElse: () => {'name': 'Products'},
@@ -796,7 +796,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       itemsToRender.add({
         'type': 'header',
         'id': 'uncategorized',
-        'name': 'OTHER PRODUCTS',
+        'name': 'OTHER SPARE PARTS',
       });
       for (int i = 0; i < unassignedProds.length; i++) {
         itemsToRender.add({'type': 'product', 'data': unassignedProds[i]});

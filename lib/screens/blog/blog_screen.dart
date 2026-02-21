@@ -4,6 +4,7 @@ import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:fixxev/widgets/custom_app_bar.dart';
 import 'package:fixxev/widgets/footer_widget.dart';
 import 'package:fixxev/widgets/buttons/primary_button.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:fixxev/core/services/api_service.dart';
 
@@ -79,7 +80,11 @@ class _BlogScreenState extends State<BlogScreen> {
     );
   }
 
-  Widget _buildBlogHero(BuildContext context, bool isMobile, Map<String, dynamic> content) {
+  Widget _buildBlogHero(
+    BuildContext context,
+    bool isMobile,
+    Map<String, dynamic> content,
+  ) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
@@ -109,7 +114,8 @@ class _BlogScreenState extends State<BlogScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            content['subtitle'] ?? 'Stay updated with the latest in EV infrastructure, company milestones, and the future of Indian mobility.',
+            content['subtitle'] ??
+                'Stay updated with the latest in EV infrastructure, company milestones, and the future of Indian mobility.',
             style: AppTextStyles.bodyLarge.copyWith(color: AppColors.textMuted),
           ),
         ],
@@ -117,31 +123,37 @@ class _BlogScreenState extends State<BlogScreen> {
     );
   }
 
-  Widget _buildBlogGrid(BuildContext context, bool isMobile, List<dynamic> blogPosts) {
+  Widget _buildBlogGrid(
+    BuildContext context,
+    bool isMobile,
+    List<dynamic> blogPosts,
+  ) {
     if (blogPosts.isEmpty) {
       return const Center(child: Text('No blog posts found.'));
     }
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isMobile ? 24 : 80),
-      child: isMobile 
-        ? Column(
-            children: blogPosts.map((post) => _buildBlogCard(_mapToMap(post))).toList(),
-          )
-        : GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 40,
-              mainAxisSpacing: 60,
-              childAspectRatio: 0.8,
+      child: isMobile
+          ? Column(
+              children: blogPosts
+                  .map((post) => _buildBlogCard(_mapToMap(post)))
+                  .toList(),
+            )
+          : GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 40,
+                mainAxisSpacing: 60,
+                childAspectRatio: 0.8,
+              ),
+              itemCount: blogPosts.length,
+              itemBuilder: (context, index) {
+                return _buildBlogCard(_mapToMap(blogPosts[index]));
+              },
             ),
-            itemCount: blogPosts.length,
-            itemBuilder: (context, index) {
-              return _buildBlogCard(_mapToMap(blogPosts[index]));
-            },
-          ),
     );
   }
 
@@ -152,12 +164,13 @@ class _BlogScreenState extends State<BlogScreen> {
       'category': post['category']?.toString() ?? '',
       'image': post['image']?.toString() ?? '',
       'excerpt': post['excerpt']?.toString() ?? '',
+      'externalUrl': post['externalUrl']?.toString() ?? '',
     };
   }
 
   Widget _buildBlogCard(Map<String, String> post) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
+    return InkWell(
+      onTap: () => _handleBlogNavigation(post),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -176,12 +189,16 @@ class _BlogScreenState extends State<BlogScreen> {
             ),
             clipBehavior: Clip.antiAlias,
             child: Image.network(
-              post['image']!, 
+              post['image']!,
               fit: BoxFit.cover,
               filterQuality: FilterQuality.high,
               errorBuilder: (context, error, stackTrace) => Container(
                 color: AppColors.backgroundLight,
-                child: const Icon(Icons.article_outlined, size: 48, color: AppColors.textMuted),
+                child: const Icon(
+                  Icons.article_outlined,
+                  size: 48,
+                  color: AppColors.textMuted,
+                ),
               ),
             ),
           ),
@@ -196,31 +213,46 @@ class _BlogScreenState extends State<BlogScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              Container(width: 4, height: 4, decoration: const BoxDecoration(color: Colors.grey, shape: BoxShape.circle)),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: const BoxDecoration(
+                  color: Colors.grey,
+                  shape: BoxShape.circle,
+                ),
+              ),
               const SizedBox(width: 12),
               Text(
                 post['date']!,
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.textGrey),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textGrey,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 16),
           Text(
             post['title']!,
-            style: AppTextStyles.sectionTitle.copyWith(fontSize: 22, height: 1.3),
+            style: AppTextStyles.sectionTitle.copyWith(
+              fontSize: 22,
+              height: 1.3,
+            ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 12),
           Text(
-                post['excerpt']!,
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted, height: 1.5),
+            post['excerpt']!,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textMuted,
+              height: 1.5,
+            ),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 20),
           TextButton(
-            onPressed: () {},
+            onPressed: () => _handleBlogNavigation(post),
             style: TextButton.styleFrom(
               padding: EdgeInsets.zero,
               alignment: Alignment.centerLeft,
@@ -229,18 +261,47 @@ class _BlogScreenState extends State<BlogScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'READ MORE',
+                  post['externalUrl']!.isNotEmpty
+                      ? 'READ ARTICLE'
+                      : 'READ MORE',
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.primaryNavy,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const Icon(Icons.keyboard_arrow_right, color: AppColors.primaryNavy, size: 16),
+                const Icon(
+                  Icons.keyboard_arrow_right,
+                  color: AppColors.primaryNavy,
+                  size: 16,
+                ),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _handleBlogNavigation(Map<String, String> post) async {
+    final url = post['externalUrl']!;
+    if (url.isNotEmpty) {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not launch original article.')),
+          );
+        }
+      }
+    } else {
+      // Internal navigation would go here if implemented
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Detail page coming soon!')),
+        );
+      }
+    }
   }
 }

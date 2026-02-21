@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'api_service.dart';
+
+class ProfileManager extends ChangeNotifier {
+  static final ProfileManager _instance = ProfileManager._internal();
+  factory ProfileManager() => _instance;
+  ProfileManager._internal();
+
+  final ApiService _apiService = ApiService();
+  Map<String, dynamic>? _profile;
+  Map<String, dynamic>? get profile => _profile;
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userStr = prefs.getString('user');
+    if (userStr != null) {
+      _profile = json.decode(userStr);
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateProfile({
+    String? name,
+    String? role,
+    String? profileImage,
+  }) async {
+    if (_profile == null) _profile = {};
+
+    Map<String, dynamic> updates = {};
+    if (name != null) {
+      _profile!['name'] = name;
+      updates['name'] = name;
+    }
+    if (role != null) {
+      _profile!['role'] = role;
+      updates['role'] = role;
+    }
+    if (profileImage != null) {
+      _profile!['profileImage'] = profileImage;
+      updates['profileImage'] = profileImage;
+    }
+
+    // Persist locally
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user', json.encode(_profile));
+    notifyListeners();
+
+    // Persist to backend if there are updates
+    if (updates.isNotEmpty) {
+      try {
+        await _apiService.updateProfile(updates);
+      } catch (e) {
+        debugPrint('Error updating profile on backend: $e');
+      }
+    }
+  }
+
+  void setProfile(Map<String, dynamic> profile) {
+    _profile = profile;
+    notifyListeners();
+  }
+}

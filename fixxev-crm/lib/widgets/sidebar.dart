@@ -32,19 +32,14 @@ class Sidebar extends StatelessWidget {
               children: [
                 _buildSectionHeader('DISCOVER'),
                 _buildMenuItem(context, Icons.dashboard, 'Dashboard'),
-                _buildMenuItem(context, Icons.store, 'Stores'),
+                _buildMenuItem(
+                    context, Icons.business_center_outlined, 'Franchises'),
                 const SizedBox(height: 20),
                 _buildSectionHeader('INVENTORY'),
                 _buildMenuItem(context, Icons.inventory_2_outlined, 'Products'),
                 _buildMenuItem(context, Icons.category_outlined, 'Category'),
-                _buildMenuItem(context, Icons.people_outline, 'Suppliers'),
                 _buildMenuItem(context, Icons.receipt_long_outlined, 'Billing'),
                 _buildMenuItem(context, Icons.shopping_cart_outlined, 'Orders'),
-                _buildMenuItem(
-                  context,
-                  Icons.local_shipping_outlined,
-                  'Delivery',
-                ),
                 _buildMenuItem(context, Icons.assessment_outlined, 'Report'),
                 const SizedBox(height: 20),
                 _buildSectionHeader('SETTINGS'),
@@ -107,13 +102,11 @@ class Sidebar extends StatelessWidget {
 
           final Map<String, String> routeMap = {
             'Dashboard': '/dashboard',
-            'Stores': '/stores',
+            'Franchises': '/stores',
             'Products': '/products',
             'Category': '/category',
-            'Suppliers': '/suppliers',
             'Billing': '/billing',
             'Orders': '/orders',
-            'Delivery': '/delivery',
             'Report': '/report',
             'Settings': '/settings',
             'Help': '/help',

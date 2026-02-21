@@ -39,7 +39,7 @@ router.get('/profile', auth, async (req, res) => {
 // Update Profile (Name & Image)
 router.patch('/profile', auth, async (req, res) => {
     const updates = Object.keys(req.body);
-    const allowedUpdates = ['name', 'profileImage'];
+    const allowedUpdates = ['name', 'profileImage', 'role'];
     const isValidOperation = updates.every((update) => allowedUpdates.includes(update));
 
     if (!isValidOperation) {

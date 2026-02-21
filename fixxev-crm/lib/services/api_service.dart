@@ -46,6 +46,52 @@ class ApiService {
     return null;
   }
 
+  Future<Map<String, dynamic>?> updateProfile(Map<String, dynamic> data) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    if (token == null) return null;
+
+    final response = await http.patch(
+      Uri.parse('$baseUrl/auth/profile'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json'
+      },
+      body: json.encode(data),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    }
+    throw Exception('Failed to update profile: ${response.statusCode}');
+  }
+
+  Future<String?> uploadProfileImage(dynamic bytes, String fileName) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    if (token == null) return null;
+
+    var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/upload/'));
+    request.headers['Authorization'] = 'Bearer $token';
+
+    if (bytes is List<int>) {
+      request.files.add(
+          http.MultipartFile.fromBytes('image', bytes, filename: fileName));
+    } else {
+      // Fallback for non-bytes if needed
+      request.files
+          .add(await http.MultipartFile.fromPath('image', bytes.toString()));
+    }
+
+    var streamedResponse = await request.send();
+    var response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = json.decode(response.body);
+      return data['url'];
+    }
+    throw Exception('Failed to upload image: ${response.statusCode}');
+  }
+
   // --- Products ---
   Future<List<dynamic>> getProducts({String? search}) async {
     String url = '$baseUrl/new-products';
@@ -126,16 +172,6 @@ class ApiService {
     }
   }
 
-  // --- Suppliers ---
-  Future<List<dynamic>> getSuppliers() async {
-    final response = await http.get(Uri.parse('$baseUrl/suppliers'));
-    if (response.statusCode == 200) {
-      return List<dynamic>.from(json.decode(response.body));
-    } else {
-      throw Exception('Failed to load suppliers');
-    }
-  }
-
   // --- Billing ---
   Future<List<dynamic>> getBilling() async {
     final response = await http.get(Uri.parse('$baseUrl/billing'));
@@ -146,13 +182,27 @@ class ApiService {
     }
   }
 
-  // --- Delivery ---
-  Future<List<dynamic>> getDelivery() async {
-    final response = await http.get(Uri.parse('$baseUrl/delivery'));
-    if (response.statusCode == 200) {
-      return List<dynamic>.from(json.decode(response.body));
-    } else {
-      throw Exception('Failed to load delivery');
+  // --- Settings & Security ---
+  Future<void> changePassword(String oldPassword, String newPassword) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    if (token == null) throw Exception('No authentication token found');
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/auth/change-password'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json'
+      },
+      body: json.encode({
+        'oldPassword': oldPassword,
+        'newPassword': newPassword,
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      final data = json.decode(response.body);
+      throw Exception(data['error'] ?? 'Failed to update password');
     }
   }
 }

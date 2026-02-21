@@ -66,14 +66,20 @@ class _ProductTableState extends State<ProductTable> {
     try {
       await _apiService.deleteProduct(id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Product deleted successfully')));
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Product deleted successfully'),
+          duration: Duration(seconds: 5),
+        ));
         _fetchProducts();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error deleting product: $e')));
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Error deleting product: $e'),
+          duration: const Duration(seconds: 5),
+        ));
       }
     }
   }

@@ -10,9 +10,10 @@ import '../widgets/right_panel.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
 import 'products_screen.dart';
-import 'package:audioplayers/audioplayers.dart';
-import '../services/socket_service.dart';
 import 'orders_screen.dart';
+import '../widgets/order_dialogs.dart';
+import '../services/notification_manager.dart';
+import 'dart:async';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -23,77 +24,35 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final ApiService _apiService = ApiService();
-  final SocketService _socketService = SocketService();
-  final AudioPlayer _audioPlayer = AudioPlayer();
-  
+
   Map<String, dynamic> _stats = {};
   List<dynamic> _notifications = [];
   bool _isLoading = true;
+  StreamSubscription? _notifSubscription;
 
   @override
   void initState() {
     super.initState();
     _fetchStats();
-    _initSocket();
+    _setupNotificationListener();
   }
 
-  void _initSocket() {
-    _socketService.initSocket((data) async {
-      if (mounted) {
-        // Play notification sound
-        try {
-          await _audioPlayer.play(UrlSource('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'));
-        } catch (e) {
-          debugPrint('Error playing sound: $e');
+  void _setupNotificationListener() {
+    _notifSubscription =
+        NotificationManager().notificationsStream.listen((notifications) {
+      if (notifications.isNotEmpty) {
+        final lastNotif = notifications.first;
+        // If it's a new order notification "Just now", refresh the stats
+        if (lastNotif['type'] == 'order' && lastNotif['time'] == 'Just now') {
+          _fetchStats();
         }
-
-        setState(() {
-          // Add to local notifications list for immediate UI update
-          _notifications.insert(0, {
-            'id': data['_id'] ?? DateTime.now().millisecondsSinceEpoch,
-            'title': 'New Order Received',
-            'message': 'Order #${data["orderId"] ?? "Unknown"} from ${data["customerName"] ?? "Customer"}',
-            'time': 'Just now',
-            'isRead': false,
-            'type': 'order',
-            'data': data
-          });
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('New Order Received! ID: ${data["orderId"] ?? "Unknown"}'),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 4),
-            action: SnackBarAction(
-              label: 'View',
-              textColor: Colors.white,
-              onPressed: () {
-                _navigateToOrder(data);
-              },
-            ),
-          ),
-        );
-        
-        // Refresh full stats
-        _fetchStats();
       }
     });
   }
 
-  void _navigateToOrder(dynamic orderData) {
-     Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const OrdersScreen(), 
-      ),
-    );
-  }
-
   @override
   void dispose() {
-    _socketService.dispose();
-    _audioPlayer.dispose();
+    _notifSubscription?.cancel();
     super.dispose();
   }
 
@@ -159,14 +118,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 DashboardHeader(
                                   user: _stats['adminProfile'],
                                   notifications: _notifications,
+                                  onRefresh: () => _fetchStats(),
                                   onNotificationTap: (n) {
-                                     // Navigate based on notification type
-                                     if (n['type'] == 'order' || (n['message'] ?? '').toString().toLowerCase().contains('order')) {
+                                    if (n['type'] == 'order' ||
+                                        (n['message'] ?? '')
+                                            .toString()
+                                            .toLowerCase()
+                                            .contains('order')) {
+                                      if (n['data'] != null) {
+                                        OrderDialogs.showOrderDetail(
+                                          context: context,
+                                          order: n['data'],
+                                        );
+                                      } else {
                                         Navigator.push(
                                           context,
-                                          MaterialPageRoute(builder: (_) => const OrdersScreen()),
+                                          MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const OrdersScreen()),
                                         );
-                                     }
+                                      }
+                                    }
                                   },
                                   onSearch: (query) {
                                     Navigator.push(

@@ -59,6 +59,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final outOfStock = _stats['outOfStock']?.toString() ?? '...';
     final categories = _stats['categoryData']?.length.toString() ?? '...';
 
+    if (_isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     return Scaffold(
       drawer: !isDesktop
           ? const Drawer(child: Sidebar(activePage: 'Products', isDrawer: true))

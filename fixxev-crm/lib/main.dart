@@ -8,16 +8,22 @@ import 'screens/dashboard_screen.dart';
 import 'screens/stores_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/category_screen.dart';
-import 'screens/suppliers_screen.dart';
 import 'screens/billing_screen.dart';
 import 'screens/orders_screen.dart';
-import 'screens/delivery_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/report_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/help_screen.dart';
 
-void main() {
+import 'services/notification_manager.dart';
+import 'services/profile_manager.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   setPathUrlStrategy();
+  // Pre-initialize notifications to catch events early
+  NotificationManager().init();
+  ProfileManager().init();
   runApp(const MyApp());
 }
 
@@ -45,11 +51,10 @@ class MyApp extends StatelessWidget {
         '/stores': (context) => const StoresScreen(),
         '/products': (context) => const ProductsScreen(),
         '/category': (context) => const CategoryScreen(),
-        '/suppliers': (context) => const SuppliersScreen(),
         '/billing': (context) => const BillingScreen(),
         '/orders': (context) => const OrdersScreen(),
-        '/delivery': (context) => const DeliveryScreen(),
         '/report': (context) => const ReportScreen(),
+        '/profile': (context) => const ProfileScreen(),
         '/settings': (context) => const SettingsScreen(),
         '/help': (context) => const HelpScreen(),
       },
