@@ -499,7 +499,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 }
 
                                 return ReorderableListView.builder(
-                                  buildDefaultDragHandles: false,
                                   itemCount: categories.length,
                                   onReorder: (oldIndex, newIndex) {
                                     if (newIndex > oldIndex) {
@@ -521,13 +520,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                       ),
                                       child: Row(
                                         children: [
-                                          ReorderableDragStartListener(
-                                            index: index,
-                                            child: const Icon(
-                                              Icons.drag_indicator,
-                                              color: AppColors.textGrey,
-                                              size: 20,
-                                            ),
+                                          const Icon(
+                                            Icons.drag_indicator,
+                                            color: AppColors.textGrey,
+                                            size: 20,
                                           ),
                                           const SizedBox(width: 8),
                                           Expanded(
@@ -623,6 +619,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                           Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
+                                              ReorderableDragStartListener(
+                                                index: index,
+                                                child: const Icon(
+                                                  Icons.reorder,
+                                                  color: AppColors.textGrey,
+                                                  size: 20,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
                                               IconButton(
                                                 icon: const Icon(
                                                   Icons.edit,

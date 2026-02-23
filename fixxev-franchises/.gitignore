@@ -30,7 +30,7 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
-/build/
+# /build/
 !/**/.htaccess
 /coverage/
 
@@ -50,7 +50,7 @@ node_modules/
 backend/uploads/
 
 # Build artifacts
-**/build/
+# **/build/
 **/bin/
 **/obj/
 **/out/
