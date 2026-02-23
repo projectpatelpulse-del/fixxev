@@ -17,6 +17,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   final ApiService _apiService = ApiService();
   final UploadService _uploadService = UploadService();
   late Future<List<dynamic>> _categoriesFuture;
+  List<dynamic>? _categories;
 
   @override
   void initState() {
@@ -27,6 +28,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   void _refreshCategories() {
     setState(() {
       _categoriesFuture = _apiService.getCategories();
+      _categoriesFuture.then((value) {
+        if (mounted) {
+          setState(() {
+            _categories = value;
+          });
+        }
+      });
     });
   }
 
@@ -50,6 +58,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
     try {
       await _apiService.reorderCategories(reorderData);
+      // Update local state to avoid jumpy UI, though _refreshCategories is called
+      setState(() {
+        _categories = list;
+      });
       _refreshCategories();
     } catch (e) {
       if (mounted) {
@@ -462,7 +474,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                   );
                                 }
 
-                                final categories = snapshot.data ?? [];
+                                final categories =
+                                    _categories ?? snapshot.data ?? [];
 
                                 if (categories.isEmpty) {
                                   return Center(
@@ -485,21 +498,34 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                   );
                                 }
 
-                                return ListView.separated(
+                                return ReorderableListView.builder(
                                   itemCount: categories.length,
-                                  separatorBuilder: (c, i) => const Divider(
-                                    height: 1,
-                                    color: AppColors.sidebarDark,
-                                  ),
+                                  onReorder: (oldIndex, newIndex) {
+                                    if (newIndex > oldIndex) {
+                                      newIndex -= 1;
+                                    }
+                                    _moveCategory(
+                                      categories,
+                                      oldIndex,
+                                      newIndex - oldIndex,
+                                    );
+                                  },
                                   itemBuilder: (context, index) {
                                     final cat = categories[index];
                                     return Padding(
+                                      key: ValueKey(cat['_id']),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 16,
                                         vertical: 16,
                                       ),
                                       child: Row(
                                         children: [
+                                          const Icon(
+                                            Icons.drag_indicator,
+                                            color: AppColors.textGrey,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 8),
                                           Expanded(
                                             flex: 3,
                                             child: Row(
@@ -593,46 +619,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                           Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Column(
-                                                children: [
-                                                  IconButton(
-                                                    icon: const Icon(
-                                                      Icons.arrow_upward,
-                                                      color: AppColors.textGrey,
-                                                      size: 16,
-                                                    ),
-                                                    padding: EdgeInsets.zero,
-                                                    constraints:
-                                                        const BoxConstraints(),
-                                                    onPressed: index == 0
-                                                        ? null
-                                                        : () => _moveCategory(
-                                                            categories,
-                                                            index,
-                                                            -1,
-                                                          ),
-                                                  ),
-                                                  IconButton(
-                                                    icon: const Icon(
-                                                      Icons.arrow_downward,
-                                                      color: AppColors.textGrey,
-                                                      size: 16,
-                                                    ),
-                                                    padding: EdgeInsets.zero,
-                                                    constraints:
-                                                        const BoxConstraints(),
-                                                    onPressed:
-                                                        index ==
-                                                            categories.length -
-                                                                1
-                                                        ? null
-                                                        : () => _moveCategory(
-                                                            categories,
-                                                            index,
-                                                            1,
-                                                          ),
-                                                  ),
-                                                ],
+                                              ReorderableDragStartListener(
+                                                index: index,
+                                                child: const Icon(
+                                                  Icons.reorder,
+                                                  color: AppColors.textGrey,
+                                                  size: 20,
+                                                ),
                                               ),
                                               const SizedBox(width: 12),
                                               IconButton(
