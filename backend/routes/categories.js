@@ -5,7 +5,7 @@ const Category = require('../models/Category');
 // Get all categories
 router.get('/', async (req, res) => {
     try {
-        const categories = await Category.find().sort({ createdAt: -1 });
+        const categories = await Category.find().sort({ order: 1, createdAt: -1 });
         res.json(categories);
     } catch (err) {
         res.status(500).json({ message: err.message });
@@ -119,6 +119,28 @@ router.post('/seed', async (req, res) => {
             );
         }
         res.json({ message: 'Categories seeded with icons successfully!' });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+});
+
+// Reorder categories
+router.patch('/reorder', async (req, res) => {
+    try {
+        const { categories } = req.body; // Array of { id, order }
+        if (!categories || !Array.isArray(categories)) {
+            return res.status(400).json({ message: 'Invalid categories data' });
+        }
+
+        const bulkOps = categories.map(cat => ({
+            updateOne: {
+                filter: { _id: cat.id },
+                update: { $set: { order: cat.order } }
+            }
+        }));
+
+        await Category.bulkWrite(bulkOps);
+        res.json({ message: 'Categories reordered successfully' });
     } catch (err) {
         res.status(500).json({ message: err.message });
     }

@@ -277,9 +277,28 @@ class ApiService {
   }
 
   // --- Product & Ordering ---
-  Future<List<dynamic>> getMasterProducts() async {
+  Future<List<dynamic>> getCategories() async {
     try {
-      final response = await _dio.get('/new-products');
+      final response = await _dio.get('/categories');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load categories: $e');
+    }
+  }
+
+  Future<List<dynamic>> getMasterProducts({
+    String? categoryId,
+    String? search,
+  }) async {
+    try {
+      final queryParams = <String, dynamic>{};
+      if (categoryId != null) queryParams['categoryId'] = categoryId;
+      if (search != null) queryParams['search'] = search;
+
+      final response = await _dio.get(
+        '/new-products',
+        queryParameters: queryParams,
+      );
       return response.data;
     } catch (e) {
       throw Exception('Failed to load products: $e');

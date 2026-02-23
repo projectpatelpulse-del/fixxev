@@ -276,6 +276,14 @@ class ApiService {
     }
   }
 
+  Future<void> reorderCategories(List<Map<String, dynamic>> categories) async {
+    try {
+      await _dio.patch('/categories/reorder', data: {'categories': categories});
+    } catch (e) {
+      throw Exception('Failed to reorder categories: $e');
+    }
+  }
+
   // --- Blog ---
   Future<List<dynamic>> getBlogs() async {
     try {

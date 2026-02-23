@@ -3,6 +3,7 @@ import 'package:franchise_app/core/api_service.dart';
 import 'package:franchise_app/core/app_colors.dart';
 import 'package:franchise_app/core/app_text_styles.dart';
 import 'package:go_router/go_router.dart';
+import 'dart:async';
 
 class StoreScreen extends StatefulWidget {
   final bool showAppBar;
@@ -16,31 +17,84 @@ class _StoreScreenState extends State<StoreScreen> {
   final ApiService _apiService = ApiService();
   bool _isLoading = true;
   List<dynamic> _products = [];
+  List<dynamic> _categories = [];
+  String? _selectedCategoryId;
+  String _searchQuery = "";
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
   final Map<String, int> _cart = {}; // Map of productId to quantity
 
   @override
   void initState() {
     super.initState();
-    _fetchProducts();
+    _fetchInitialData();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _fetchInitialData() async {
+    setState(() => _isLoading = true);
+    await Future.wait([_fetchCategories(), _fetchProducts()]);
+    if (mounted) setState(() => _isLoading = false);
+  }
+
+  Future<void> _fetchCategories() async {
+    try {
+      final categories = await _apiService.getCategories();
+      if (mounted) {
+        setState(() {
+          _categories = categories;
+        });
+      }
+    } catch (e) {
+      print('Error loading categories: $e');
+    }
   }
 
   Future<void> _fetchProducts() async {
     try {
-      final products = await _apiService.getMasterProducts();
+      final products = await _apiService.getMasterProducts(
+        categoryId: _selectedCategoryId,
+        search: _searchQuery.isEmpty ? null : _searchQuery,
+      );
       if (mounted) {
         setState(() {
           _products = products;
-          _isLoading = false;
+          // Clean cart of products that might not be in the current view
+          // (Actually keep them, but price calculation needs care if product not in list)
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Error loading products: $e')));
       }
     }
+  }
+
+  void _onSearchChanged(String query) {
+    if (_debounce?.isActive ?? false) _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () {
+      if (mounted) {
+        setState(() {
+          _searchQuery = query;
+        });
+        _fetchProducts();
+      }
+    });
+  }
+
+  void _onCategorySelected(String? categoryId) {
+    setState(() {
+      _selectedCategoryId = categoryId;
+    });
+    _fetchProducts();
   }
 
   void _addToCart(String id) {
@@ -328,9 +382,20 @@ class _StoreScreenState extends State<StoreScreen> {
                       child: Column(
                         children: [
                           TextField(
+                            controller: _searchController,
+                            onChanged: _onSearchChanged,
                             decoration: InputDecoration(
                               hintText: 'Search parts, tools...',
                               prefixIcon: const Icon(Icons.search),
+                              suffixIcon: _searchController.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.clear),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        _onSearchChanged("");
+                                      },
+                                    )
+                                  : null,
                               filled: true,
                               fillColor: Colors.grey[100],
                               border: OutlineInputBorder(
@@ -344,13 +409,13 @@ class _StoreScreenState extends State<StoreScreen> {
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
-                                _buildCategoryChip('All', true),
-                                _buildCategoryChip('Battery', false),
-                                _buildCategoryChip('Controllers', false),
-                                _buildCategoryChip('Motor', false),
-                                _buildCategoryChip('Brake Pad', false),
-                                _buildCategoryChip('Converters', false),
-                                _buildCategoryChip('Lights', false),
+                                _buildCategoryButton('All', null),
+                                ..._categories.map(
+                                  (cat) => _buildCategoryButton(
+                                    cat['name'],
+                                    cat['_id'],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -677,19 +742,23 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
-  Widget _buildCategoryChip(String label, bool isSelected) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: isSelected ? AppColors.primaryBlack : Colors.grey[100],
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isSelected ? Colors.white : Colors.black,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+  Widget _buildCategoryButton(String label, String? categoryId) {
+    final bool isSelected = _selectedCategoryId == categoryId;
+    return GestureDetector(
+      onTap: () => _onCategorySelected(categoryId),
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primaryBlack : Colors.grey[100],
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.black,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
         ),
       ),
     );
