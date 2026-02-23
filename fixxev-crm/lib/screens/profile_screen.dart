@@ -37,6 +37,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isEditingName = false;
   bool _isEditingRole = false;
 
+  bool _obscureOldPassword = true;
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmPassword = true;
+
   String _activeSection = 'details'; // 'details' or 'security'
 
   Uint8List? _previewImageBytes;
@@ -711,12 +715,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: TextStyle(fontSize: 14, color: AppColors.textGray),
           ),
           const SizedBox(height: 24),
-          _buildPasswordField('Current Password', _oldPasswordController),
-          const SizedBox(height: 20),
-          _buildPasswordField('New Password', _newPasswordController),
+          _buildPasswordField(
+            'Current Password',
+            _oldPasswordController,
+            obscureText: _obscureOldPassword,
+            onToggleVisibility: () =>
+                setState(() => _obscureOldPassword = !_obscureOldPassword),
+          ),
           const SizedBox(height: 20),
           _buildPasswordField(
-              'Confirm New Password', _confirmPasswordController),
+            'New Password',
+            _newPasswordController,
+            obscureText: _obscureNewPassword,
+            onToggleVisibility: () =>
+                setState(() => _obscureNewPassword = !_obscureNewPassword),
+          ),
+          const SizedBox(height: 20),
+          _buildPasswordField(
+            'Confirm New Password',
+            _confirmPasswordController,
+            obscureText: _obscureConfirmPassword,
+          ),
           const SizedBox(height: 32),
           SizedBox(
             width: double.infinity,
@@ -745,7 +764,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildPasswordField(String label, TextEditingController controller) {
+  Widget _buildPasswordField(String label, TextEditingController controller,
+      {bool obscureText = true, VoidCallback? onToggleVisibility}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -759,11 +779,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 8),
         TextField(
           controller: controller,
-          obscureText: true,
+          obscureText: obscureText,
           decoration: InputDecoration(
             hintText: 'Enter $label',
             filled: true,
             fillColor: Colors.grey[50],
+            suffixIcon: onToggleVisibility != null
+                ? IconButton(
+                    icon: Icon(
+                      obscureText ? Icons.visibility_off : Icons.visibility,
+                      color: AppColors.textGray,
+                      size: 20,
+                    ),
+                    onPressed: onToggleVisibility,
+                  )
+                : null,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(

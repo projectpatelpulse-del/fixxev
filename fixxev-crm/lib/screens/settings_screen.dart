@@ -49,27 +49,7 @@ class SettingsScreen extends StatelessWidget {
                           'Update your name and profile picture', () {
                         Navigator.pushNamed(context, '/profile');
                       }),
-                      _buildSettingTile(Icons.lock_outline, 'Security',
-                          'Change password and 2FA', () {}),
                     ]),
-                    const SizedBox(height: 48),
-                    SizedBox(
-                      width: isMobile ? double.infinity : null,
-                      child: ElevatedButton(
-                        onPressed: () {},
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.redAccent,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 32, vertical: 16),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: const Text('Delete Account',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold)),
-                      ),
-                    ),
                   ],
                 ),
               ),

@@ -4,6 +4,7 @@ import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
+import 'franchise_detail_screen.dart';
 
 class StoresScreen extends StatefulWidget {
   const StoresScreen({super.key});
@@ -38,6 +39,111 @@ class _StoresScreenState extends State<StoresScreen> {
     }
   }
 
+  Widget _buildPageHeader(bool isMobile) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Our Franchises',
+                  style: TextStyle(
+                    fontSize: isMobile ? 24 : 32,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textBlack,
+                    letterSpacing: -1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Manage and monitor all ${_stores.length} active franchise locations',
+                  style: const TextStyle(
+                    color: AppColors.textGray,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+            if (!isMobile)
+              ElevatedButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.add_business_outlined,
+                    color: Colors.white, size: 20),
+                label: const Text('Add New Franchise',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _buildFilterBar(isMobile),
+      ],
+    );
+  }
+
+  Widget _buildFilterBar(bool isMobile) {
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.grey.withOpacity(0.1)),
+            ),
+            child: const TextField(
+              decoration: InputDecoration(
+                hintText: 'Search by name, owner or location...',
+                border: InputBorder.none,
+                icon: Icon(Icons.search, size: 20, color: AppColors.textGray),
+                hintStyle: TextStyle(fontSize: 14, color: AppColors.textGray),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        _buildFilterButton(Icons.filter_list, 'Filters'),
+        const SizedBox(width: 12),
+        _buildFilterButton(Icons.sort, 'Sort'),
+      ],
+    );
+  }
+
+  Widget _buildFilterButton(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.textBlack),
+          const SizedBox(width: 8),
+          Text(label,
+              style:
+                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDesktop = Responsive.isDesktop(context);
@@ -64,52 +170,24 @@ class _StoresScreenState extends State<StoresScreen> {
                   children: [
                     const DashboardHeader(),
                     const SizedBox(height: 32),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Our Franchises',
-                          style: isMobile
-                              ? Theme.of(context)
-                                  .textTheme
-                                  .headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold)
-                              : Theme.of(context)
-                                  .textTheme
-                                  .headlineMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: () {}, // TODO: Add Store Dialog
-                          icon: const Icon(Icons.add, color: Colors.white),
-                          label: const Text('Add New Franchise',
-                              style: TextStyle(color: Colors.white)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 12),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                        ),
-                      ],
-                    ),
+                    _buildPageHeader(isMobile),
                     const SizedBox(height: 24),
                     _isLoading
-                        ? const Center(child: CircularProgressIndicator())
+                        ? const Center(
+                            child: Padding(
+                            padding: EdgeInsets.all(100.0),
+                            child: CircularProgressIndicator(),
+                          ))
                         : _stores.isEmpty
                             ? const Center(child: Text('No stores found'))
                             : LayoutBuilder(
                                 builder: (context, constraints) {
                                   int crossAxisCount = 3;
-                                  double childAspectRatio = 1.9;
 
                                   if (constraints.maxWidth < 650) {
                                     crossAxisCount = 1;
-                                    childAspectRatio = 2.0;
                                   } else if (constraints.maxWidth < 1200) {
                                     crossAxisCount = 2;
-                                    childAspectRatio = 1.7;
                                   }
 
                                   return GridView.builder(
@@ -120,22 +198,37 @@ class _StoresScreenState extends State<StoresScreen> {
                                     gridDelegate:
                                         SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: crossAxisCount,
-                                      crossAxisSpacing: 20,
-                                      mainAxisSpacing: 20,
-                                      childAspectRatio: childAspectRatio,
+                                      crossAxisSpacing: 24,
+                                      mainAxisSpacing: 24,
+                                      childAspectRatio: isDesktop ? 1.5 : 1.3,
                                     ),
                                     itemBuilder: (context, index) {
                                       final store = _stores[index];
                                       return StoreCard(
                                         name: store['name'] ?? 'Unknown',
+                                        ownerName: store['ownerName'] ?? 'N/A',
+                                        email: store['email'] ?? 'N/A',
                                         location:
                                             store['location'] ?? 'Unknown',
                                         type: store['type'] ?? 'Franchise',
                                         inventory:
-                                            '${store['inventoryCount'] ?? 0} Items',
+                                            '${store['inventoryCount'] ?? 0} Units',
+                                        techs:
+                                            '${store['techCount'] ?? 0} Techs',
                                         value: '\$0', // Placeholder
                                         status: store['status'] ?? 'Active',
                                         imageColor: AppColors.primary,
+                                        onTap: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) =>
+                                                  FranchiseDetailScreen(
+                                                franchiseId: store['_id'],
+                                              ),
+                                            ),
+                                          );
+                                        },
                                       );
                                     },
                                   );
@@ -152,161 +245,253 @@ class _StoresScreenState extends State<StoresScreen> {
   }
 }
 
-class StoreCard extends StatelessWidget {
+class StoreCard extends StatefulWidget {
   final String name;
+  final String ownerName;
+  final String email;
   final String location;
   final String type;
   final String inventory;
+  final String techs;
   final String value;
   final String status;
   final Color imageColor;
+  final VoidCallback onTap;
 
   const StoreCard({
     super.key,
     required this.name,
+    required this.ownerName,
+    required this.email,
     required this.location,
     required this.type,
     required this.inventory,
+    required this.techs,
     required this.value,
     required this.status,
     required this.imageColor,
+    required this.onTap,
   });
 
   @override
+  State<StoreCard> createState() => _StoreCardState();
+}
+
+class _StoreCardState extends State<StoreCard> {
+  bool _isHovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeInOut,
+        transform: _isHovered
+            ? (Matrix4.identity()..translate(0, -4, 0))
+            : Matrix4.identity(),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: _isHovered
+                ? AppColors.primary.withOpacity(0.3)
+                : Colors.grey.withOpacity(0.1),
+            width: 1.5,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: imageColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.business_center_outlined,
-                    color: imageColor, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
+          boxShadow: [
+            BoxShadow(
+              color: _isHovered
+                  ? AppColors.primary.withOpacity(0.1)
+                  : Colors.black.withOpacity(0.04),
+              blurRadius: _isHovered ? 20 : 12,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: AppColors.textBlack,
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.business_center_outlined,
+                        color: AppColors.primary,
+                        size: 24,
                       ),
                     ),
-                    Text(
-                      type,
-                      style: const TextStyle(
-                        color: AppColors.textGray,
-                        fontSize: 12,
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.name,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textBlack,
+                              letterSpacing: -0.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              widget.type.toUpperCase(),
+                              style: TextStyle(
+                                color: AppColors.textGray.withOpacity(0.8),
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+                    _buildStatusBadge(widget.status),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _buildInfoRow(Icons.person_outline, widget.ownerName),
+                const SizedBox(height: 10),
+                _buildInfoRow(Icons.alternate_email, widget.email),
+                const SizedBox(height: 10),
+                _buildInfoRow(Icons.location_on_outlined, widget.location),
+                const Spacer(),
+                const Divider(height: 32, thickness: 1),
+                Row(
+                  children: [
+                    _buildCompactStat(widget.techs, 'Staff', Colors.orange),
+                    const SizedBox(width: 16),
+                    _buildCompactStat(
+                        widget.inventory, 'Stock', AppColors.secondary),
+                    const Spacer(),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text(
+                          'VALUATION',
+                          style: TextStyle(
+                              color: AppColors.textGray,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          widget.value,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: status == 'Active'
-                      ? AppColors.secondary.withValues(alpha: 0.1)
-                      : Colors.orange.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    color: status == 'Active'
-                        ? AppColors.secondary
-                        : Colors.orange,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(
-                Icons.location_on_outlined,
-                size: 14,
-                color: AppColors.textGray,
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  location,
-                  style: const TextStyle(
-                    color: AppColors.textGray,
-                    fontSize: 12,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AppColors.textGray.withOpacity(0.6)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: AppColors.textGray,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          const Spacer(),
-          const Divider(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Inventory',
-                    style: TextStyle(color: AppColors.textGray, fontSize: 10),
-                  ),
-                  Text(
-                    inventory,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const Text(
-                    'Valuation',
-                    style: TextStyle(color: AppColors.textGray, fontSize: 10),
-                  ),
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCompactStat(String value, String label, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+        Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            color: AppColors.textGray.withOpacity(0.6),
+            fontSize: 9,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatusBadge(String status) {
+    final bool isActive =
+        status.toLowerCase() == 'active' || status.toLowerCase() == 'approved';
+    final Color color = isActive ? AppColors.secondary : Colors.orange;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withOpacity(0.15)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            status,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.2,
+            ),
           ),
         ],
       ),

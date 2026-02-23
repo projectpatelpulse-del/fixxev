@@ -172,6 +172,15 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> getStoreDetail(String id) async {
+    final response = await http.get(Uri.parse('$baseUrl/stores/$id'));
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load store detail');
+    }
+  }
+
   // --- Billing ---
   Future<List<dynamic>> getBilling() async {
     final response = await http.get(Uri.parse('$baseUrl/billing'));

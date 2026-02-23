@@ -53,7 +53,7 @@ class HelpScreen extends StatelessWidget {
                     _buildFAQ('Can I export reports?',
                         'Yes, go to the Report page and click on the "Export" button to download data in CSV or PDF.'),
                     _buildFAQ('How to reset my password?',
-                        'In Settings, go to the Security section and select "Change Password".'),
+                        'In Settings, go to Personal Details, then select the Security section to "Change Password".'),
                   ],
                 ),
               ),

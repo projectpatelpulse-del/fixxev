@@ -8,6 +8,12 @@ const OrderSchema = new mongoose.Schema({
         enum: ['Online', 'Franchise', 'Offline'],
         required: true
     },
+    franchiseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' },
+    type: {
+        type: String,
+        enum: ['Customer', 'Purchase'],
+        default: 'Customer'
+    },
     items: [{
         productId: { type: mongoose.Schema.Types.ObjectId, ref: 'NewProduct' },
         name: { type: String },
