@@ -382,10 +382,14 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
                                                   ),
                                                 ),
                                                 const SizedBox(width: 12),
-                                                Text(
-                                                  p['name'] ?? '',
-                                                  style:
-                                                      AppTextStyles.bodyLarge,
+                                                Expanded(
+                                                  child: Text(
+                                                    p['name'] ?? '',
+                                                    style:
+                                                        AppTextStyles.bodyLarge,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
                                                 ),
                                               ],
                                             ),
