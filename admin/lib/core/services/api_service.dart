@@ -585,9 +585,19 @@ class ApiService {
   }
 
   // --- New Products ---
-  Future<List<dynamic>> getNewProducts() async {
+  Future<List<dynamic>> getNewProducts({
+    String? categoryId,
+    String? search,
+  }) async {
     try {
-      final response = await _dio.get('/new-products');
+      final queryParams = <String, dynamic>{};
+      if (categoryId != null) queryParams['categoryId'] = categoryId;
+      if (search != null) queryParams['search'] = search;
+
+      final response = await _dio.get(
+        '/new-products',
+        queryParameters: queryParams,
+      );
       return response.data;
     } catch (e) {
       throw Exception('Failed to load new products: $e');

@@ -3,6 +3,7 @@ import 'package:fixxev_admin/core/theme/app_colors.dart';
 import 'package:fixxev_admin/core/theme/app_text_styles.dart';
 import 'package:fixxev_admin/widgets/sidebar.dart';
 import 'package:fixxev_admin/core/services/api_service.dart';
+import 'dart:async';
 
 class NewProductsScreen extends StatefulWidget {
   const NewProductsScreen({super.key});
@@ -14,16 +15,51 @@ class NewProductsScreen extends StatefulWidget {
 class _NewProductsScreenState extends State<NewProductsScreen> {
   final ApiService _apiService = ApiService();
   late Future<List<dynamic>> _productsFuture;
+  late Future<List<dynamic>> _categoriesFuture;
+
+  String _searchQuery = "";
+  String? _selectedCategoryId;
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
+    _fetchCategories();
     _refreshProducts();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _fetchCategories() {
+    setState(() {
+      _categoriesFuture = _apiService.getCategories();
+    });
   }
 
   void _refreshProducts() {
     setState(() {
-      _productsFuture = _apiService.getNewProducts();
+      _productsFuture = _apiService.getNewProducts(
+        categoryId: _selectedCategoryId,
+        search: _searchQuery.isEmpty ? null : _searchQuery,
+      );
+    });
+  }
+
+  void _onSearchChanged(String query) {
+    if (_debounce?.isActive ?? false) _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () {
+      if (mounted) {
+        setState(() {
+          _searchQuery = query;
+        });
+        _refreshProducts();
+      }
     });
   }
 
@@ -95,10 +131,95 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
                         'New Products Management',
                         style: AppTextStyles.heading1,
                       ),
-                      ElevatedButton.icon(
-                        onPressed: () => _navigateToCreateOrEdit(),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add New Product'),
+                      Row(
+                        children: [
+                          // Search Bar
+                          Container(
+                            width: 300,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: AppColors.cardDark,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: AppColors.sidebarDark),
+                            ),
+                            child: TextField(
+                              controller: _searchController,
+                              onChanged: _onSearchChanged,
+                              style: AppTextStyles.bodyMedium,
+                              decoration: InputDecoration(
+                                hintText: 'Search products...',
+                                hintStyle: AppTextStyles.bodyMedium.copyWith(
+                                  color: AppColors.textGrey,
+                                ),
+                                prefixIcon: const Icon(
+                                  Icons.search,
+                                  size: 20,
+                                  color: AppColors.textGrey,
+                                ),
+                                border: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          // Category Filter
+                          FutureBuilder<List<dynamic>>(
+                            future: _categoriesFuture,
+                            builder: (context, snapshot) {
+                              final categories = snapshot.data ?? [];
+                              return Container(
+                                height: 40,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.cardDark,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: AppColors.sidebarDark,
+                                  ),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String?>(
+                                    value: _selectedCategoryId,
+                                    hint: Text(
+                                      'All Categories',
+                                      style: AppTextStyles.bodyMedium,
+                                    ),
+                                    dropdownColor: AppColors.cardDark,
+                                    items: [
+                                      const DropdownMenuItem(
+                                        value: null,
+                                        child: Text('All Categories'),
+                                      ),
+                                      ...categories.map(
+                                        (cat) => DropdownMenuItem(
+                                          value: cat['_id'],
+                                          child: Text(cat['name']),
+                                        ),
+                                      ),
+                                    ],
+                                    onChanged: (val) {
+                                      setState(() {
+                                        _selectedCategoryId = val;
+                                      });
+                                      _refreshProducts();
+                                    },
+                                    style: AppTextStyles.bodyMedium,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 16),
+                          ElevatedButton.icon(
+                            onPressed: () => _navigateToCreateOrEdit(),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add New Product'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
