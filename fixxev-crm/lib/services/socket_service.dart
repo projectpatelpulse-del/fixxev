@@ -3,7 +3,14 @@ import 'package:flutter/material.dart';
 
 class SocketService {
   late IO.Socket socket;
-  final String _baseUrl = 'http://localhost:5001'; // Update if deployed
+  String get _baseUrl {
+    const envUrl = String.fromEnvironment('API_URL');
+    if (envUrl.isNotEmpty) {
+      // API_URL usually includes /api, we need just the domain for socket
+      return envUrl.replaceAll('/api', '');
+    }
+    return 'https://api.fixxev.in';
+  }
 
   void initSocket(Function(dynamic) onNewOrder) {
     try {

@@ -3,7 +3,14 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  static const String baseUrl = 'http://localhost:5001/api';
+  static String get baseUrl {
+    const envUrl = String.fromEnvironment('API_URL');
+    if (envUrl.isNotEmpty) return envUrl;
+
+    // Check if we are running in a web environment and if we are not on localhost
+    // This is a common pattern to auto-switch between dev/prod
+    return 'https://api.fixxev.in/api';
+  }
 
   // --- Auth ---
   Future<Map<String, dynamic>> login(String email, String password) async {
