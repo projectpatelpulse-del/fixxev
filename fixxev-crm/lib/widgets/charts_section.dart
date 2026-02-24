@@ -2,34 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../constants/colors.dart';
 
-import '../widgets/responsive.dart';
-
 class ChartsSection extends StatelessWidget {
-  final List<dynamic>? categoryData;
   final List<dynamic>? ordersData;
 
-  const ChartsSection({super.key, this.categoryData, this.ordersData});
+  const ChartsSection({super.key, this.ordersData});
 
   @override
   Widget build(BuildContext context) {
-    if (Responsive.isMobile(context)) {
-      return Column(
-        children: [
-          ProfitByCategoryChart(categoryData: categoryData),
-          const SizedBox(height: 24),
-          OrderSummaryChart(ordersData: ordersData),
-        ],
-      );
-    }
-
-    return Row(
-      children: [
-        Expanded(
-            flex: 2, child: ProfitByCategoryChart(categoryData: categoryData)),
-        const SizedBox(width: 24),
-        Expanded(flex: 3, child: OrderSummaryChart(ordersData: ordersData)),
-      ],
-    );
+    return OrderSummaryChart(ordersData: ordersData);
   }
 }
 
@@ -39,164 +19,175 @@ class ProfitByCategoryChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final bool isNarrow = constraints.maxWidth < 500;
-      final bool isMobile = Responsive.isMobile(context);
-
-      // Prepare data
-      List<dynamic> data = categoryData ?? [];
-      if (data.isEmpty) {
-        // Show dummy if no data
-        data = [
-          {'name': 'No Data', 'value': 1}
-        ];
-      }
-
-      final double total =
-          data.fold(0, (sum, item) => sum + (item['value'] ?? 0));
-
-      return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    'Inventory by Category', // Changed Title
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.textBlack,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Top Categories',
+            style: TextStyle(
+              color: AppColors.textBlack,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(height: 20),
-            if (isNarrow || isMobile)
-              Column(
-                children: [
-                  _buildPieChart(data, total),
-                  const SizedBox(height: 32),
-                  _buildLegend(context, data, total),
-                ],
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildPieChart(data, total),
-                  const SizedBox(width: 24),
-                  Expanded(child: _buildLegend(context, data, total)),
-                ],
-              ),
-          ],
-        ),
-      );
-    });
-  }
-
-  Widget _buildPieChart(List<dynamic> data, double total) {
-    List<Color> colors = [
-      AppColors.secondary,
-      AppColors.primary,
-      Colors.orange,
-      Colors.red,
-      Colors.grey
-    ];
-
-    return Center(
-      child: SizedBox(
-        height: 180,
-        width: 180,
-        child: PieChart(
-          PieChartData(
-            sectionsSpace: 0,
-            centerSpaceRadius: 60,
-            sections: List.generate(data.length, (i) {
-              final item = data[i];
-              final double value = (item['value'] as num).toDouble();
-              return PieChartSectionData(
-                color: colors[i % colors.length],
-                value: value,
-                radius: 25,
-                showTitle: false,
-              );
-            }),
           ),
-        ),
+          const SizedBox(height: 24),
+          if (categoryData == null || categoryData!.isEmpty)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Text('No category data available',
+                    style: TextStyle(color: AppColors.textGray)),
+              ),
+            )
+          else
+            ...List.generate(
+              (categoryData!.length > 5 ? 5 : categoryData!.length),
+              (index) {
+                final category = categoryData![index];
+                final name = category['name'] ?? 'Unknown';
+                final value = (category['value'] as num).toDouble();
+
+                // Calculate percentage relative to the highest value for visual scaling
+                // or relative to total. Image seems to show absolute percentages.
+                final double total = categoryData!.fold(
+                    0, (sum, item) => sum + (item['value'] as num).toDouble());
+                final double percentage = total > 0 ? (value / total) * 100 : 0;
+
+                return _buildCategoryBar(name, percentage);
+              },
+            ),
+        ],
       ),
     );
   }
 
-  Widget _buildLegend(BuildContext context, List<dynamic> data, double total) {
-    List<Color> colors = [
-      AppColors.secondary,
-      AppColors.primary,
-      Colors.orange,
-      Colors.red,
-      Colors.grey
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Total Products',
-            style: TextStyle(color: AppColors.textGray, fontSize: 12)),
-        Text(total.toInt().toString(),
-            style: const TextStyle(
-                color: AppColors.textBlack,
-                fontSize: 22,
-                fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        ...List.generate(data.length, (i) {
-          if (i >= 4) return const SizedBox.shrink(); // Limit legend
-          final item = data[i];
-          final double val = (item['value'] as num).toDouble();
-          final percent =
-              total > 0 ? ((val / total) * 100).toStringAsFixed(0) + '%' : '0%';
-          return _CategoryLegend(
-              color: colors[i % colors.length],
-              title: item['name'],
-              percentage: percent,
-              value: val.toInt().toString());
-        }),
-      ],
+  Widget _buildCategoryBar(String label, double percentage) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  color: AppColors.textBlack,
+                ),
+              ),
+              Text(
+                '${percentage.toStringAsFixed(0)}%',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: AppColors.textBlack,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            height: 6,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: percentage / 100,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, AppColors.secondary],
+                  ),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class OrderSummaryChart extends StatelessWidget {
+class OrderSummaryChart extends StatefulWidget {
   final List<dynamic>? ordersData;
   const OrderSummaryChart({super.key, this.ordersData});
+
+  @override
+  State<OrderSummaryChart> createState() => _OrderSummaryChartState();
+}
+
+class _OrderSummaryChartState extends State<OrderSummaryChart> {
+  String _selectedPeriod = 'This Week';
 
   @override
   Widget build(BuildContext context) {
     // Process ordersData
     List<FlSpot> spots = [];
-    if (ordersData != null && ordersData!.isNotEmpty) {
-      for (int i = 0; i < ordersData!.length; i++) {
-        spots.add(FlSpot(i.toDouble(), (ordersData![i] as num).toDouble()));
+    double maxVal = 5;
+    int totalWeeklyOrders = 0;
+
+    // Handle 14 days of data from backend
+    List<dynamic> currentData = [];
+    if (widget.ordersData != null && widget.ordersData!.length >= 7) {
+      if (_selectedPeriod == 'This Week') {
+        currentData = widget.ordersData!.sublist(widget.ordersData!.length - 7);
+      } else {
+        // Last Week is the 7 days before This Week
+        int start = widget.ordersData!.length - 14;
+        if (start < 0) start = 0;
+        int end = widget.ordersData!.length - 7;
+        currentData = widget.ordersData!.sublist(start, end);
       }
     } else {
-      spots = const [
-        FlSpot(0, 0),
-        FlSpot(1, 0),
-        FlSpot(2, 0),
-        FlSpot(3, 0),
-        FlSpot(4, 0),
-        FlSpot(5, 0),
-        FlSpot(6, 0)
-      ];
+      currentData = widget.ordersData ?? [];
     }
+
+    if (currentData.isNotEmpty) {
+      for (int i = 0; i < currentData.length; i++) {
+        double val = (currentData[i] as num).toDouble();
+        spots.add(FlSpot(i.toDouble(), val));
+        if (val > maxVal) maxVal = val;
+        totalWeeklyOrders += val.toInt();
+      }
+    } else {
+      spots = List.generate(7, (i) => FlSpot(i.toDouble(), 0));
+    }
+
+    // Day names for the selected period
+    final now = DateTime.now();
+    final List<String> weekDays = [
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun'
+    ];
+
+    // If "Last Week", we offset the labels by 7 days
+    int offset = (_selectedPeriod == 'This Week') ? 0 : 7;
+
+    List<String> labels = List.generate(7, (i) {
+      // i=6 is "today" (if offset=0) or "7 days ago" (if offset=7)
+      int weekdayIndex = ((now.weekday - 1 - (6 - i) - offset) % 7 + 7) % 7;
+      return weekDays[weekdayIndex];
+    });
+
+    final double maxY = (maxVal * 1.25).ceilToDouble();
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -210,7 +201,7 @@ class OrderSummaryChart extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -224,10 +215,11 @@ class OrderSummaryChart extends StatelessWidget {
                   SizedBox(height: 4),
                   Row(
                     children: [
-                      Text('Weekly Orders',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      SizedBox(width: 4),
-                      Text('Trend',
+                      Text(
+                          '${_selectedPeriod == 'This Week' ? 'Weekly' : 'Last Week'} Orders: $totalWeeklyOrders',
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(width: 8),
+                      const Text('Trend',
                           style: TextStyle(
                               color: AppColors.textGray, fontSize: 12)),
                     ],
@@ -235,7 +227,7 @@ class OrderSummaryChart extends StatelessWidget {
                 ],
               ),
               DropdownButton<String>(
-                value: 'This Week',
+                value: _selectedPeriod,
                 underline: const SizedBox(),
                 style: const TextStyle(color: AppColors.textGray, fontSize: 12),
                 icon: const Icon(Icons.keyboard_arrow_down, size: 16),
@@ -245,7 +237,9 @@ class OrderSummaryChart extends StatelessWidget {
                     child: Text(value),
                   );
                 }).toList(),
-                onChanged: (_) {},
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedPeriod = val);
+                },
               ),
             ],
           ),
@@ -254,16 +248,44 @@ class OrderSummaryChart extends StatelessWidget {
             height: 180,
             child: LineChart(
               LineChartData(
-                gridData: const FlGridData(show: false),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: Colors.grey.withOpacity(0.1),
+                    strokeWidth: 1,
+                  ),
+                ),
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (spot) => AppColors.primary,
+                    getTooltipItems: (List<LineBarSpot> touchedSpots) {
+                      return touchedSpots.map((spot) {
+                        return LineTooltipItem(
+                          '${spot.y.toInt()} Orders',
+                          const TextStyle(
+                              color: Colors.white, fontWeight: FontWeight.bold),
+                        );
+                      }).toList();
+                    },
+                  ),
+                ),
                 titlesData: FlTitlesData(
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
+                      interval: 1,
                       getTitlesWidget: (value, meta) {
-                        if (value >= 0 && value < 7) {
-                          return Text((value + 1).toInt().toString(),
-                              style: const TextStyle(
-                                  color: Colors.grey, fontSize: 10));
+                        int index = value.toInt();
+                        if (index >= 0 && index < 7) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8.0),
+                            child: Text(labels[index],
+                                style: const TextStyle(
+                                    color: AppColors.textGray,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500)),
+                          );
                         }
                         return const Text('');
                       },
@@ -277,76 +299,43 @@ class OrderSummaryChart extends StatelessWidget {
                       sideTitles: SideTitles(showTitles: false)),
                 ),
                 borderData: FlBorderData(show: false),
+                minX: 0,
+                maxX: 6,
+                minY: 0,
+                maxY: maxY,
                 lineBarsData: [
                   LineChartBarData(
                     spots: spots,
                     isCurved: true,
+                    preventCurveOverShooting: true,
                     color: AppColors.secondary,
-                    barWidth: 3,
-                    dotData: const FlDotData(show: true),
+                    barWidth: 4,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(
+                      show: true,
+                      getDotPainter: (spot, percent, barData, index) =>
+                          FlDotCirclePainter(
+                        radius: 4,
+                        color: Colors.white,
+                        strokeWidth: 2,
+                        strokeColor: AppColors.secondary,
+                      ),
+                    ),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: AppColors.secondary.withValues(alpha: 0.1),
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.secondary.withOpacity(0.3),
+                          AppColors.secondary.withOpacity(0.0),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CategoryLegend extends StatelessWidget {
-  final Color color;
-  final String title;
-  final String percentage;
-  final String value;
-
-  const _CategoryLegend({
-    required this.color,
-    required this.title,
-    required this.percentage,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: AppColors.textGray),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            percentage,
-            style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textGray,
-                fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            value,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textBlack),
           ),
         ],
       ),

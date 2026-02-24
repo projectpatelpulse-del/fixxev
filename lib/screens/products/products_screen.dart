@@ -32,7 +32,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   bool _isLoading = true;
   int _currentPage = 1;
-  final int _limit = 12;
+  final int _limit = 24; // Increased from 12
   bool _hasMore = true;
   bool _isFetchingMore = false;
   bool _showBackToTop = false;
@@ -115,8 +115,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     });
     try {
       final cats = await _apiService.getCategories();
-      // Load a reasonable batch for the grouped view
-      const initialLimit = 100;
+      // Load a larger batch initially to support jump-to-section across categories
+      const initialLimit = 200;
       final prods = await _apiService.getNewProducts(
         categoryId: null,
         page: _currentPage,
@@ -165,52 +165,106 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   void _filterByCategory(String? categoryId) {
-    if (categoryId == _currentFilterId) return;
-
     if (categoryId == null) {
-      // Reload All
-      _loadInitialData();
+      if (_currentFilterId != null) {
+        _loadInitialData();
+      } else {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeOut,
+        );
+      }
+      setState(() {
+        _selectedCategoryId = null;
+        _searchQuery = '';
+        _searchController.clear();
+      });
       return;
     }
 
-    // Load Specific Category
+    // Attempt to scroll if we are in "All Products" mode and header is rendered
+    final key = _categoryKeys[categoryId];
+    if (_currentFilterId == null && key != null && key.currentContext != null) {
+      setState(() {
+        _selectedCategoryId = categoryId;
+        _isAutoScrolling = true;
+        _searchQuery = '';
+        _searchController.clear();
+      });
+
+      _scrollCarouselToSelected(categoryId);
+
+      Scrollable.ensureVisible(
+        key.currentContext!,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOut,
+        alignment: 0.08, // Align header slightly below the sticky header
+      ).then((_) {
+        // Delay re-enabling spy to prevent scroll jump interference
+        Future.delayed(const Duration(milliseconds: 150), () {
+          if (mounted) setState(() => _isAutoScrolling = false);
+        });
+      });
+      return;
+    }
+
+    // Fallback: If not in "All" mode or category not loaded yet,
+    // we reload everything and scroll. This ensures continuous scroll experience.
     setState(() {
       _isLoading = true;
-      _currentFilterId = categoryId;
+      _currentFilterId = null;
       _selectedCategoryId = categoryId;
+      _searchQuery = '';
+      _searchController.clear();
       _currentPage = 1;
       _hasMore = true;
       _products = [];
     });
 
-    // Scroll to top
-    _scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
-
-    _loadFilteredData(categoryId);
+    _loadInitialDataWithScroll(categoryId);
   }
 
-  Future<void> _loadFilteredData(String categoryId) async {
+  Future<void> _loadInitialDataWithScroll(String targetCategoryId) async {
     try {
+      final cats = await _apiService.getCategories();
+      const initialLimit = 200;
       final prods = await _apiService.getNewProducts(
-        categoryId: categoryId,
+        categoryId: null,
         page: 1,
-        limit: 20, // Smaller batch for specific category is fine
+        limit: initialLimit,
       );
 
       if (mounted) {
         setState(() {
+          _categories = cats;
           _products = prods;
-          _isLoading = false;
-          // If response is full page, assume more exists
-          if (prods.length < 20) _hasMore = false;
+          if (prods.length < initialLimit) _hasMore = false;
+        });
+
+        // Initialize keys
+        for (var cat in cats) {
+          final id = (cat['_id'] ?? cat['id'])?.toString();
+          if (id != null) _categoryKeys[id] = GlobalKey();
+        }
+
+        // Wait for frame to render then scroll
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final key = _categoryKeys[targetCategoryId];
+          if (key != null && key.currentContext != null) {
+            Scrollable.ensureVisible(
+              key.currentContext!,
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.easeOut,
+              alignment: 0.08,
+            );
+          }
         });
       }
     } catch (e) {
-      debugPrint('Error loading category data: $e');
+      debugPrint('Error loading initial data with scroll: $e');
+    } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }

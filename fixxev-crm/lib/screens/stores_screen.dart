@@ -17,11 +17,19 @@ class _StoresScreenState extends State<StoresScreen> {
   final ApiService _apiService = ApiService();
   List<dynamic> _stores = [];
   bool _isLoading = true;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _fetchStores();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchStores() async {
@@ -37,6 +45,19 @@ class _StoresScreenState extends State<StoresScreen> {
       debugPrint('Error fetching stores: $e');
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  List<dynamic> get _filteredStores {
+    if (_searchQuery.isEmpty) return _stores;
+    return _stores.where((store) {
+      final name = (store['name'] ?? '').toString().toLowerCase();
+      final owner = (store['ownerName'] ?? '').toString().toLowerCase();
+      final location = (store['location'] ?? '').toString().toLowerCase();
+      final query = _searchQuery.toLowerCase();
+      return name.contains(query) ||
+          owner.contains(query) ||
+          location.contains(query);
+    }).toList();
   }
 
   Widget _buildPageHeader(bool isMobile) {
@@ -106,8 +127,14 @@ class _StoresScreenState extends State<StoresScreen> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Colors.grey.withOpacity(0.1)),
             ),
-            child: const TextField(
-              decoration: InputDecoration(
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value;
+                });
+              },
+              decoration: const InputDecoration(
                 hintText: 'Search by name, owner or location...',
                 border: InputBorder.none,
                 icon: Icon(Icons.search, size: 20, color: AppColors.textGray),
@@ -168,7 +195,14 @@ class _StoresScreenState extends State<StoresScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const DashboardHeader(),
+                    DashboardHeader(
+                      onSearch: (query) {
+                        setState(() {
+                          _searchQuery = query;
+                          _searchController.text = query;
+                        });
+                      },
+                    ),
                     const SizedBox(height: 32),
                     _buildPageHeader(isMobile),
                     const SizedBox(height: 24),
@@ -178,7 +212,7 @@ class _StoresScreenState extends State<StoresScreen> {
                             padding: EdgeInsets.all(100.0),
                             child: CircularProgressIndicator(),
                           ))
-                        : _stores.isEmpty
+                        : _filteredStores.isEmpty
                             ? const Center(child: Text('No stores found'))
                             : LayoutBuilder(
                                 builder: (context, constraints) {
@@ -191,7 +225,7 @@ class _StoresScreenState extends State<StoresScreen> {
                                   }
 
                                   return GridView.builder(
-                                    itemCount: _stores.length,
+                                    itemCount: _filteredStores.length,
                                     shrinkWrap: true,
                                     physics:
                                         const NeverScrollableScrollPhysics(),
@@ -203,7 +237,7 @@ class _StoresScreenState extends State<StoresScreen> {
                                       childAspectRatio: isDesktop ? 1.5 : 1.3,
                                     ),
                                     itemBuilder: (context, index) {
-                                      final store = _stores[index];
+                                      final store = _filteredStores[index];
                                       return StoreCard(
                                         name: store['name'] ?? 'Unknown',
                                         ownerName: store['ownerName'] ?? 'N/A',

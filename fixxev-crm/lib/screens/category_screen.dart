@@ -16,11 +16,29 @@ class _CategoryScreenState extends State<CategoryScreen> {
   final ApiService _apiService = ApiService();
   List<Map<String, dynamic>> _categories = [];
   bool _isLoading = true;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _fetchCategories();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get _filteredCategories {
+    if (_searchQuery.isEmpty) return _categories;
+    return _categories
+        .where((cat) => (cat['name'] ?? '')
+            .toString()
+            .toLowerCase()
+            .contains(_searchQuery.toLowerCase()))
+        .toList();
   }
 
   Future<void> _fetchCategories() async {
@@ -82,7 +100,14 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const DashboardHeader(),
+                    DashboardHeader(
+                      onSearch: (query) {
+                        setState(() {
+                          _searchQuery = query;
+                          _searchController.text = query;
+                        });
+                      },
+                    ),
                     const SizedBox(height: 32),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -103,9 +128,34 @@ class _CategoryScreenState extends State<CategoryScreen> {
                       ],
                     ),
                     const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+                      ),
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (value) {
+                          setState(() {
+                            _searchQuery = value;
+                          });
+                        },
+                        decoration: const InputDecoration(
+                          hintText: 'Search categories by name...',
+                          border: InputBorder.none,
+                          icon: Icon(Icons.search,
+                              size: 20, color: AppColors.textGray),
+                          hintStyle: TextStyle(
+                              fontSize: 14, color: AppColors.textGray),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
                     _isLoading
                         ? const Center(child: CircularProgressIndicator())
-                        : _categories.isEmpty
+                        : _filteredCategories.isEmpty
                             ? const Center(child: Text('No categories found'))
                             : LayoutBuilder(builder: (context, constraints) {
                                 int crossAxisCount = 4;
@@ -125,10 +175,10 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                     mainAxisSpacing: 16,
                                     childAspectRatio: 1.2,
                                   ),
-                                  itemCount: _categories.length,
+                                  itemCount: _filteredCategories.length,
                                   itemBuilder: (context, index) {
                                     return CategoryCard(
-                                        data: _categories[index]);
+                                        data: _filteredCategories[index]);
                                   },
                                 );
                               }),

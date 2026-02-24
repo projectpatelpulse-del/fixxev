@@ -8,7 +8,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/stores_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/category_screen.dart';
-import 'screens/billing_screen.dart';
+
 import 'screens/orders_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/report_screen.dart';
@@ -33,7 +33,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Ventorie Dashboard',
+      title: 'FIXXEV',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.light,
@@ -45,18 +45,61 @@ class MyApp extends StatelessWidget {
       ),
       initialRoute: '/',
       routes: {
-        '/': (context) => const AuthWrapper(),
-        '/login': (context) => const LoginScreen(),
-        '/dashboard': (context) => const DashboardScreen(),
-        '/stores': (context) => const StoresScreen(),
-        '/products': (context) => const ProductsScreen(),
-        '/category': (context) => const CategoryScreen(),
-        '/billing': (context) => const BillingScreen(),
-        '/orders': (context) => const OrdersScreen(),
-        '/report': (context) => const ReportScreen(),
-        '/profile': (context) => const ProfileScreen(),
-        '/settings': (context) => const SettingsScreen(),
-        '/help': (context) => const HelpScreen(),
+        '/': (context) => Title(
+              title: 'FIXXEV',
+              color: Colors.black,
+              child: const AuthWrapper(),
+            ),
+        '/login': (context) => Title(
+              title: 'FIXXEV - Login',
+              color: Colors.black,
+              child: const LoginScreen(),
+            ),
+        '/dashboard': (context) => Title(
+              title: 'FIXXEV - Dashboard',
+              color: Colors.black,
+              child: const DashboardScreen(),
+            ),
+        '/stores': (context) => Title(
+              title: 'FIXXEV - Franchises',
+              color: Colors.black,
+              child: const StoresScreen(),
+            ),
+        '/products': (context) => Title(
+              title: 'FIXXEV - Products',
+              color: Colors.black,
+              child: const ProductsScreen(),
+            ),
+        '/category': (context) => Title(
+              title: 'FIXXEV - Category',
+              color: Colors.black,
+              child: const CategoryScreen(),
+            ),
+        '/orders': (context) => Title(
+              title: 'FIXXEV - Orders',
+              color: Colors.black,
+              child: const OrdersScreen(),
+            ),
+        '/report': (context) => Title(
+              title: 'FIXXEV - Report',
+              color: Colors.black,
+              child: const ReportScreen(),
+            ),
+        '/profile': (context) => Title(
+              title: 'FIXXEV - Profile',
+              color: Colors.black,
+              child: const ProfileScreen(),
+            ),
+        '/settings': (context) => Title(
+              title: 'FIXXEV - Settings',
+              color: Colors.black,
+              child: const SettingsScreen(),
+            ),
+        '/help': (context) => Title(
+              title: 'FIXXEV - Help',
+              color: Colors.black,
+              child: const HelpScreen(),
+            ),
       },
     );
   }

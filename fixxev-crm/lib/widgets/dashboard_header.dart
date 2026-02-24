@@ -15,6 +15,7 @@ class DashboardHeader extends StatefulWidget {
   final Function(String)? onSearch;
   final Function(dynamic)? onNotificationTap;
   final VoidCallback? onRefresh;
+  final bool showSearch;
 
   const DashboardHeader({
     super.key,
@@ -23,6 +24,7 @@ class DashboardHeader extends StatefulWidget {
     this.onSearch,
     this.onNotificationTap,
     this.onRefresh,
+    this.showSearch = true,
   });
 
   @override
@@ -319,27 +321,30 @@ class _DashboardHeaderState extends State<DashboardHeader> {
                 ),
               ),
             if (isMobile) const Spacer(),
-            Expanded(
-              flex: isMobile ? 3 : 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: TextField(
-                  onChanged: widget.onSearch,
-                  decoration: InputDecoration(
-                    hintText: 'Search anything...',
-                    prefixIcon: const Icon(Icons.search,
-                        color: AppColors.textGray, size: 20),
-                    filled: true,
-                    fillColor: AppColors.cardBackground,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+            if (widget.showSearch)
+              Expanded(
+                flex: isMobile ? 3 : 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: TextField(
+                    onChanged: widget.onSearch,
+                    decoration: InputDecoration(
+                      hintText: 'Search anything...',
+                      prefixIcon: const Icon(Icons.search,
+                          color: AppColors.textGray, size: 20),
+                      filled: true,
+                      fillColor: AppColors.cardBackground,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
                   ),
                 ),
-              ),
-            ),
+              )
+            else if (!isMobile)
+              const Spacer(),
             const SizedBox(width: 16),
 
             // Notification Icon

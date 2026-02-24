@@ -29,7 +29,7 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const DashboardHeader(),
+                    const DashboardHeader(showSearch: false),
                     const SizedBox(height: 32),
                     Text(
                       'Account Settings',

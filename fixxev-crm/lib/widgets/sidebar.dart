@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
+import '../services/api_service.dart';
 
 class Sidebar extends StatelessWidget {
   final String activePage;
@@ -31,24 +32,83 @@ class Sidebar extends StatelessWidget {
             child: ListView(
               children: [
                 _buildSectionHeader('DISCOVER'),
-                _buildMenuItem(context, Icons.dashboard, 'Dashboard'),
-                _buildMenuItem(
-                    context, Icons.business_center_outlined, 'Franchises'),
+                _SidebarMenuItem(
+                  icon: Icons.dashboard,
+                  title: 'Dashboard',
+                  isActive: activePage == 'Dashboard',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/dashboard'),
+                ),
+                _SidebarMenuItem(
+                  icon: Icons.business_center_outlined,
+                  title: 'Franchises',
+                  isActive: activePage == 'Franchises',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/stores'),
+                ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('INVENTORY'),
-                _buildMenuItem(context, Icons.inventory_2_outlined, 'Products'),
-                _buildMenuItem(context, Icons.category_outlined, 'Category'),
-                _buildMenuItem(context, Icons.receipt_long_outlined, 'Billing'),
-                _buildMenuItem(context, Icons.shopping_cart_outlined, 'Orders'),
-                _buildMenuItem(context, Icons.assessment_outlined, 'Report'),
+                _SidebarMenuItem(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'Products',
+                  isActive: activePage == 'Products',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/products'),
+                ),
+                _SidebarMenuItem(
+                  icon: Icons.category_outlined,
+                  title: 'Category',
+                  isActive: activePage == 'Category',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/category'),
+                ),
+                _SidebarMenuItem(
+                  icon: Icons.shopping_cart_outlined,
+                  title: 'Orders',
+                  isActive: activePage == 'Orders',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/orders'),
+                ),
+                _SidebarMenuItem(
+                  icon: Icons.assessment_outlined,
+                  title: 'Report',
+                  isActive: activePage == 'Report',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/report'),
+                ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('SETTINGS'),
-                _buildMenuItem(context, Icons.settings_outlined, 'Settings'),
-                _buildMenuItem(context, Icons.help_outline, 'Help'),
+                _SidebarMenuItem(
+                  icon: Icons.settings_outlined,
+                  title: 'Settings',
+                  isActive: activePage == 'Settings',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/settings'),
+                ),
+                _SidebarMenuItem(
+                  icon: Icons.help_outline,
+                  title: 'Help',
+                  isActive: activePage == 'Help',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/help'),
+                ),
               ],
             ),
           ),
-          _buildMenuItem(context, Icons.logout, 'Logout', isLogout: true),
+          _SidebarMenuItem(
+            icon: Icons.logout,
+            title: 'Logout',
+            isLogout: true,
+            onTap: () async {
+              await ApiService().logout();
+              if (context.mounted) {
+                Navigator.of(context).pushNamedAndRemoveUntil(
+                  '/login',
+                  (route) => false,
+                );
+              }
+            },
+          ),
           const SizedBox(height: 20),
         ],
       ),
@@ -69,54 +129,72 @@ class Sidebar extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildMenuItem(
-    BuildContext context,
-    IconData icon,
-    String title, {
-    bool isLogout = false,
-  }) {
-    final bool isActive = activePage == title;
+class _SidebarMenuItem extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final bool isActive;
+  final bool isLogout;
+  final VoidCallback onTap;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: isActive ? Colors.white : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: ListTile(
-        leading: Icon(
-          icon,
-          color: isActive ? AppColors.primary : AppColors.inactiveIcon,
+  const _SidebarMenuItem({
+    required this.icon,
+    required this.title,
+    this.isActive = false,
+    this.isLogout = false,
+    required this.onTap,
+  });
+
+  @override
+  State<_SidebarMenuItem> createState() => _SidebarMenuItemState();
+}
+
+class _SidebarMenuItemState extends State<_SidebarMenuItem> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool useRedHover = widget.isLogout;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        decoration: BoxDecoration(
+          color: widget.isActive
+              ? Colors.white
+              : (_isHovered
+                  ? (useRedHover
+                      ? Colors.red.withOpacity(0.1)
+                      : Colors.white.withOpacity(0.05))
+                  : Colors.transparent),
+          borderRadius: BorderRadius.circular(8),
         ),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: isActive ? AppColors.primary : AppColors.inactiveIcon,
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+        child: ListTile(
+          onTap: widget.onTap,
+          leading: Icon(
+            widget.icon,
+            color: widget.isActive
+                ? AppColors.primary
+                : (useRedHover && _isHovered
+                    ? Colors.red
+                    : AppColors.inactiveIcon),
           ),
+          title: Text(
+            widget.title,
+            style: TextStyle(
+              color: widget.isActive
+                  ? AppColors.primary
+                  : (useRedHover && _isHovered
+                      ? Colors.red
+                      : AppColors.inactiveIcon),
+              fontWeight: widget.isActive ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+          dense: true,
         ),
-        dense: true,
-        onTap: () {
-          if (isActive || isLogout) return;
-
-          final Map<String, String> routeMap = {
-            'Dashboard': '/dashboard',
-            'Franchises': '/stores',
-            'Products': '/products',
-            'Category': '/category',
-            'Billing': '/billing',
-            'Orders': '/orders',
-            'Report': '/report',
-            'Settings': '/settings',
-            'Help': '/help',
-          };
-
-          final routeName = routeMap[title];
-          if (routeName != null) {
-            Navigator.of(context).pushReplacementNamed(routeName);
-          }
-        },
       ),
     );
   }

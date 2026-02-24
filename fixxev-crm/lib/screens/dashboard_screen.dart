@@ -9,7 +9,6 @@ import '../widgets/product_table.dart';
 import '../widgets/right_panel.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
-import 'products_screen.dart';
 import 'orders_screen.dart';
 import '../widgets/order_dialogs.dart';
 import '../services/notification_manager.dart';
@@ -29,6 +28,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<dynamic> _notifications = [];
   bool _isLoading = true;
   StreamSubscription? _notifSubscription;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -58,14 +58,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _fetchStats() async {
     try {
-      final data = await _apiService.getDashboardStats();
+      final statsData = await _apiService.getDashboardStats();
+
       if (mounted) {
         setState(() {
-          _stats = data;
-          // Merge server notifications with local ones if needed, or just use server's
-          // For now, let's prioritize server's but keep local structure if server sends them
-          if (data['notifications'] != null) {
-            _notifications = List.from(data['notifications']);
+          _stats = statsData;
+          if (statsData['notifications'] != null) {
+            _notifications = List.from(statsData['notifications']);
           }
           _isLoading = false;
         });
@@ -141,17 +140,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     }
                                   },
                                   onSearch: (query) {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => ProductsScreen(
-                                          searchQuery: query,
-                                          user: _stats['adminProfile'],
-                                          notifications:
-                                              _stats['notifications'],
-                                        ),
-                                      ),
-                                    );
+                                    setState(() {
+                                      _searchQuery = query;
+                                    });
                                   },
                                 ),
                                 const SizedBox(height: 24),
@@ -163,27 +154,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                                 const SizedBox(height: 24),
                                 ChartsSection(
-                                  categoryData: _stats['categoryData'],
                                   ordersData: _stats['ordersChartData'],
                                 ),
                                 const SizedBox(height: 24),
                                 if (isMobile || isTablet)
-                                  const Column(
+                                  Column(
                                     children: [
-                                      RestockSection(),
-                                      SizedBox(height: 24),
-                                      ProductTable(),
+                                      const RestockSection(),
+                                      const SizedBox(height: 24),
+                                      ProductTable(searchQuery: _searchQuery),
                                     ],
                                   )
                                 else
-                                  const Row(
+                                  Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
+                                      const Expanded(
                                           flex: 2, child: RestockSection()),
-                                      SizedBox(width: 24),
-                                      Expanded(flex: 3, child: ProductTable()),
+                                      const SizedBox(width: 24),
+                                      Expanded(
+                                          flex: 3,
+                                          child: ProductTable(
+                                              searchQuery: _searchQuery)),
                                     ],
                                   ),
                                 if (!isDesktop) ...[

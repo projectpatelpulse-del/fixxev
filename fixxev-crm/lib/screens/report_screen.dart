@@ -4,9 +4,148 @@ import '../constants/colors.dart';
 import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/responsive.dart';
+import '../widgets/charts_section.dart';
+import '../services/api_service.dart';
 
-class ReportScreen extends StatelessWidget {
+class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key});
+
+  @override
+  State<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends State<ReportScreen> {
+  final ApiService _apiService = ApiService();
+  List<dynamic> _categoryData = [];
+  List<dynamic> _allOrders = [];
+  int _franchiseCount = 0;
+  List<double> _monthlyRevenueData = [];
+  List<String> _monthNames = [];
+  bool _isLoading = true;
+  String _selectedPeriod = 'Monthly';
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchReportData();
+  }
+
+  Future<void> _fetchReportData() async {
+    try {
+      final products = await _apiService.getProducts();
+      final orders = await _apiService.getOrders();
+      final stores = await _apiService.getStores();
+
+      // Calculate Category Distribution
+      final Map<String, int> counts = {};
+      for (var product in products) {
+        final category = product['categoryName'] ?? 'Uncategorized';
+        counts[category] = (counts[category] ?? 0) + 1;
+      }
+
+      final categoryData = counts.entries
+          .map((e) => {
+                'name': e.key,
+                'value': e.value,
+              })
+          .toList();
+
+      // Sort by count descending
+      categoryData
+          .sort((a, b) => (b['value'] as int).compareTo(a['value'] as int));
+
+      if (mounted) {
+        setState(() {
+          _categoryData = categoryData;
+          _allOrders = orders;
+          _franchiseCount = stores.length;
+          _calculateMonthlyRevenue();
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching report data: $e');
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Map<String, int> _calculateGrowthStats() {
+    final now = DateTime.now();
+    DateTime startDate;
+
+    if (_selectedPeriod == 'Weekly') {
+      startDate = now.subtract(const Duration(days: 7));
+    } else if (_selectedPeriod == 'Monthly') {
+      startDate = DateTime(now.year, now.month - 1, now.day);
+    } else {
+      // Yearly
+      startDate = DateTime(now.year - 1, now.month, now.day);
+    }
+
+    final periodOrders = _allOrders.where((order) {
+      final date = DateTime.parse(order['createdAt']);
+      return date.isAfter(startDate);
+    }).toList();
+
+    int online = 0;
+    int franchise = 0;
+    int offline = 0;
+
+    for (var order in periodOrders) {
+      final source = (order['source'] ?? '').toString().toLowerCase();
+      if (source == 'online')
+        online++;
+      else if (source == 'franchise')
+        franchise++;
+      else if (source == 'offline') offline++;
+    }
+
+    return {
+      'total': periodOrders.length,
+      'online': online,
+      'franchise': franchise,
+      'offline': offline,
+    };
+  }
+
+  void _calculateMonthlyRevenue() {
+    final now = DateTime.now();
+    List<double> revenue = [];
+    List<String> monthNames = [];
+    final List<String> months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+
+    for (int i = 5; i >= 0; i--) {
+      final targetMonth = DateTime(now.year, now.month - i, 1);
+      final monthName = months[targetMonth.month - 1];
+      monthNames.add(monthName);
+
+      double monthTotal = 0;
+      for (var order in _allOrders) {
+        final orderDate = DateTime.parse(order['createdAt']);
+        if (orderDate.year == targetMonth.year &&
+            orderDate.month == targetMonth.month) {
+          monthTotal += (order['totalAmount'] as num).toDouble();
+        }
+      }
+      revenue.add(monthTotal);
+    }
+
+    _monthlyRevenueData = revenue;
+    _monthNames = monthNames;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,70 +164,84 @@ class ReportScreen extends StatelessWidget {
           Expanded(
             child: Container(
               color: AppColors.mainBackground,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(isMobile ? 16 : 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const DashboardHeader(),
-                    const SizedBox(height: 32),
-                    if (isMobile)
-                      Column(
+              child: Column(
+                children: [
+                  if (_isLoading) const LinearProgressIndicator(),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.all(isMobile ? 16 : 24),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Analytics Report',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textBlack,
+                          const DashboardHeader(showSearch: false),
+                          const SizedBox(height: 32),
+                          if (isMobile)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Analytics Report',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.textBlack,
+                                      ),
                                 ),
-                          ),
-                          const SizedBox(height: 16),
-                          _buildTypeSelector(),
-                        ],
-                      )
-                    else
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Analytics Report',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textBlack,
+                                const SizedBox(height: 16),
+                                _buildTypeSelector(),
+                              ],
+                            )
+                          else
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Analytics Report',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.textBlack,
+                                      ),
                                 ),
-                          ),
-                          _buildTypeSelector(),
-                        ],
-                      ),
-                    const SizedBox(height: 24),
-                    const _ReportSummaryRow(),
-                    const SizedBox(height: 32),
-                    if (isMobile)
-                      Column(
-                        children: [
-                          _buildRevenueChart(),
+                                _buildTypeSelector(),
+                              ],
+                            ),
                           const SizedBox(height: 24),
-                          _buildTopPerformers(),
-                        ],
-                      )
-                    else
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 2, child: _buildRevenueChart()),
-                          const SizedBox(width: 24),
-                          Expanded(flex: 1, child: _buildTopPerformers()),
+                          _ReportSummaryRow(
+                            franchiseCount: _franchiseCount,
+                            growthStats: _calculateGrowthStats(),
+                          ),
+                          const SizedBox(height: 32),
+                          if (isMobile)
+                            Column(
+                              children: [
+                                _buildRevenueChart(),
+                                const SizedBox(height: 24),
+                                ProfitByCategoryChart(
+                                    categoryData: _categoryData),
+                              ],
+                            )
+                          else
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 2, child: _buildRevenueChart()),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                    flex: 1,
+                                    child: ProfitByCategoryChart(
+                                        categoryData: _categoryData)),
+                              ],
+                            ),
                         ],
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -106,15 +259,35 @@ class ReportScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _TypeButton(label: 'Weekly', isActive: false),
-          _TypeButton(label: 'Monthly', isActive: true),
-          _TypeButton(label: 'Yearly', isActive: false),
+          _TypeButton(
+            label: 'Weekly',
+            isActive: _selectedPeriod == 'Weekly',
+            onTap: () => setState(() => _selectedPeriod = 'Weekly'),
+          ),
+          _TypeButton(
+            label: 'Monthly',
+            isActive: _selectedPeriod == 'Monthly',
+            onTap: () => setState(() => _selectedPeriod = 'Monthly'),
+          ),
+          _TypeButton(
+            label: 'Yearly',
+            isActive: _selectedPeriod == 'Yearly',
+            onTap: () => setState(() => _selectedPeriod = 'Yearly'),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildRevenueChart() {
+    if (_monthlyRevenueData.isEmpty) return const SizedBox.shrink();
+
+    double maxRevenue =
+        _monthlyRevenueData.reduce((curr, next) => curr > next ? curr : next);
+    if (maxRevenue == 0)
+      maxRevenue = 100; // Fallback to avoid division by zero or empty view
+    final double maxY = (maxRevenue * 1.2).ceilToDouble(); // Add 20% headroom
+
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -134,71 +307,59 @@ class ReportScreen extends StatelessWidget {
             child: BarChart(
               BarChartData(
                 alignment: BarChartAlignment.spaceAround,
-                maxY: 100,
-                barTouchData: BarTouchData(enabled: false),
-                titlesData: const FlTitlesData(
+                maxY: maxY,
+                barTouchData: BarTouchData(
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipColor: (_) => Colors.blueGrey,
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      return BarTooltipItem(
+                        '₹${rod.toY.toInt()}',
+                        const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.bold),
+                      );
+                    },
+                  ),
+                ),
+                titlesData: FlTitlesData(
                   show: true,
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      getTitlesWidget: _getBottomTitles,
+                      getTitlesWidget: (value, meta) {
+                        int index = value.toInt();
+                        if (index >= 0 && index < _monthNames.length) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8.0),
+                            child: Text(_monthNames[index],
+                                style: const TextStyle(
+                                    color: AppColors.textGray, fontSize: 12)),
+                          );
+                        }
+                        return const Text('');
+                      },
                     ),
                   ),
-                  leftTitles: AxisTitles(
+                  leftTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
                   ),
-                  topTitles: AxisTitles(
+                  topTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
                   ),
-                  rightTitles: AxisTitles(
+                  rightTitles: const AxisTitles(
                     sideTitles: SideTitles(showTitles: false),
                   ),
                 ),
                 gridData: const FlGridData(show: false),
                 borderData: FlBorderData(show: false),
-                barGroups: [
-                  _makeGroupData(0, 45),
-                  _makeGroupData(1, 70),
-                  _makeGroupData(2, 60),
-                  _makeGroupData(3, 90),
-                  _makeGroupData(4, 55),
-                  _makeGroupData(5, 80),
-                ],
+                barGroups: List.generate(_monthlyRevenueData.length, (index) {
+                  return _makeGroupData(index, _monthlyRevenueData[index]);
+                }),
               ),
             ),
           ),
         ],
       ),
     );
-  }
-
-  static Widget _getBottomTitles(double value, TitleMeta meta) {
-    const style = TextStyle(color: AppColors.textGray, fontSize: 12);
-    String text;
-    switch (value.toInt()) {
-      case 0:
-        text = 'Jan';
-        break;
-      case 1:
-        text = 'Feb';
-        break;
-      case 2:
-        text = 'Mar';
-        break;
-      case 3:
-        text = 'Apr';
-        break;
-      case 4:
-        text = 'May';
-        break;
-      case 5:
-        text = 'Jun';
-        break;
-      default:
-        text = '';
-        break;
-    }
-    return Text(text, style: style);
   }
 
   BarChartGroupData _makeGroupData(int x, double y) {
@@ -217,91 +378,40 @@ class ReportScreen extends StatelessWidget {
       ],
     );
   }
-
-  Widget _buildTopPerformers() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Top Categories',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          const SizedBox(height: 24),
-          _performerItem('Women\'s Fashion', 0.85, AppColors.primary),
-          _performerItem('Men\'s Fashion', 0.65, AppColors.secondary),
-          _performerItem('Accessories', 0.45, Colors.orange),
-          _performerItem('Footwear', 0.30, Colors.purple),
-          _performerItem('Electronics', 0.15, Colors.red),
-        ],
-      ),
-    );
-  }
-
-  Widget _performerItem(String name, double percent, Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                name,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-              Text(
-                '${(percent * 100).toInt()}%',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: percent,
-              minHeight: 8,
-              backgroundColor: Colors.grey[200],
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _TypeButton extends StatelessWidget {
   final String label;
   final bool isActive;
-  const _TypeButton({required this.label, required this.isActive});
+  final VoidCallback onTap;
+  const _TypeButton(
+      {required this.label, required this.isActive, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: isActive ? Colors.white : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isActive ? AppColors.primary : AppColors.textGray,
-          fontSize: 13,
-          fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: isActive
+              ? [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2))
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isActive ? AppColors.primary : AppColors.textGray,
+            fontSize: 13,
+            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+          ),
         ),
       ),
     );
@@ -309,7 +419,11 @@ class _TypeButton extends StatelessWidget {
 }
 
 class _ReportSummaryRow extends StatelessWidget {
-  const _ReportSummaryRow();
+  final int franchiseCount;
+  final Map<String, int> growthStats;
+  const _ReportSummaryRow(
+      {required this.franchiseCount, required this.growthStats});
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -325,21 +439,25 @@ class _ReportSummaryRow extends StatelessWidget {
           crossAxisCount: crossAxisCount,
           crossAxisSpacing: 16,
           mainAxisSpacing: 16,
-          childAspectRatio: (crossAxisCount == 1) ? 2.5 : 2,
-          children: const [
+          childAspectRatio: (crossAxisCount == 1) ? 2.0 : 2.0,
+          children: [
             _SummaryCard(
               title: 'Active Franchises',
-              value: '12',
+              value: franchiseCount.toString(),
               icon: Icons.business_center_outlined,
               color: AppColors.primary,
             ),
             _SummaryCard(
               title: 'Customer Growth',
-              value: '+2,400',
+              value: growthStats['total'].toString(),
               icon: Icons.trending_up,
               color: AppColors.secondary,
+              isBreakdown: true,
+              online: growthStats['online']!,
+              franchise: growthStats['franchise']!,
+              offline: growthStats['offline']!,
             ),
-            _SummaryCard(
+            const _SummaryCard(
               title: 'Conversion Rate',
               value: '3.5%',
               icon: Icons.pie_chart,
@@ -357,11 +475,20 @@ class _SummaryCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color color;
+  final bool isBreakdown;
+  final int online;
+  final int franchise;
+  final int offline;
+
   const _SummaryCard({
     required this.title,
     required this.value,
     required this.icon,
     required this.color,
+    this.isBreakdown = false,
+    this.online = 0,
+    this.franchise = 0,
+    this.offline = 0,
   });
 
   @override
@@ -372,34 +499,78 @@ class _SummaryCard extends StatelessWidget {
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: color, size: 28),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: 24),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: AppColors.textGray,
+                        fontSize: 11,
+                      ),
+                    ),
+                    Text(
+                      value,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (isBreakdown) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppColors.textGray,
-                    fontSize: 11,
-                  ),
-                ),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                  ),
-                ),
+                _miniStat('Online', online),
+                _miniStat('Franchise', franchise),
+                _miniStat('Offline', offline),
               ],
             ),
-          ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _miniStat(String label, int count) {
+    return Column(
+      children: [
+        Text(
+          count.toString(),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+            color: AppColors.textBlack,
+          ),
+        ),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 9,
+            color: AppColors.textGray,
+          ),
+        ),
+      ],
     );
   }
 }

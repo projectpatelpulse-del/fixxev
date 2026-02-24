@@ -26,9 +26,9 @@ router.get('/stats', async (req, res) => {
             recentOrders,
             categoryBreakdownResult,
             orderSourceResult,
-            // Fetch default admin (first one) for profile display since we lack auth context
             adminProfile,
-            lowStockItems
+            lowStockItems,
+            stockLevelItems
         ] = await Promise.all([
             Service.countDocuments(),
             Product.countDocuments(),
@@ -54,11 +54,13 @@ router.get('/stats', async (req, res) => {
                 { $group: { _id: '$source', count: { $sum: 1 } } }
             ]),
             Admin.findOne().select('-password'),
-            NewProduct.find({ stock: { $lt: 10, $gt: 0 } }).limit(3)
+            NewProduct.find({ stock: { $lt: 10, $gt: 0 } }).limit(3),
+            NewProduct.find().sort({ stock: 1 }).limit(4)
         ]);
 
         const totalStock = totalStockValueResult.length > 0 ? totalStockValueResult[0].total : 0;
         const totalRevenue = totalRevenueResult.length > 0 ? totalRevenueResult[0].total : 0;
+        const totalTargetStock = totalNewProducts * 100;
 
         // Format category data
         const categoryData = categoryBreakdownResult.map(c => ({
@@ -111,13 +113,12 @@ router.get('/stats', async (req, res) => {
 
         const notifications = [...orderNotifications, ...stockNotifications];
 
-        // ... existing chart logic ...
         const leadsChartData = [];
         const revenueChartData = [];
         const ordersChartData = [];
 
         const today = new Date();
-        for (let i = 6; i >= 0; i--) {
+        for (let i = 13; i >= 0; i--) {
             const date = new Date(today);
             date.setDate(date.getDate() - i);
             date.setHours(0, 0, 0, 0);
@@ -145,15 +146,12 @@ router.get('/stats', async (req, res) => {
         }
 
         res.json({
-            // Old stats (User App)
             servicesCount,
             productsCount,
             teamCount,
             blogsCount,
             recentLeads,
             leadsChartData,
-
-            // New Inventory Stats
             totalProducts: totalNewProducts,
             availableStock: totalStock,
             lowStock: lowStockCount,
@@ -166,7 +164,16 @@ router.get('/stats', async (req, res) => {
             categoryData,
             orderSourceData,
             adminProfile: adminProfile || { name: 'Admin', role: 'Administrator' },
-            notifications
+            notifications,
+            stockLevelData: {
+                current: totalStock,
+                total: totalTargetStock,
+                items: stockLevelItems.map(item => ({
+                    name: item.name,
+                    current: item.stock,
+                    total: 100 // Target stock
+                }))
+            }
         });
     } catch (err) {
         res.status(500).json({ message: err.message });

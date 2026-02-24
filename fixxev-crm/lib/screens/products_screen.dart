@@ -22,10 +22,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Map<String, dynamic> _stats = {};
   bool _isLoading = true;
   final ApiService _api = ApiService();
+  late String _localSearchQuery;
 
   @override
   void initState() {
     super.initState();
+    _localSearchQuery = widget.searchQuery ?? '';
     _fetchStats();
   }
 
@@ -88,16 +90,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       user: currentUser,
                       notifications: currentNotif,
                       onSearch: (query) {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ProductsScreen(
-                              searchQuery: query,
-                              user: currentUser,
-                              notifications: currentNotif,
-                            ),
-                          ),
-                        );
+                        setState(() {
+                          _localSearchQuery = query;
+                        });
                       },
                     ),
                     const SizedBox(height: 32),
@@ -168,7 +163,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       );
                     }),
                     const SizedBox(height: 24),
-                    ProductTable(searchQuery: widget.searchQuery),
+                    ProductTable(searchQuery: _localSearchQuery),
                   ],
                 ),
               ),

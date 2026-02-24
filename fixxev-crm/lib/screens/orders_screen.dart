@@ -23,6 +23,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   List<dynamic> _orders = [];
   bool _isLoading = true;
   String _selectedFilter = 'All'; // All, Online, Franchise, Offline
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -46,10 +47,25 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   List<dynamic> get _filteredOrders {
-    if (_selectedFilter == 'All') return _orders;
-    return _orders
-        .where((o) => (o['source'] ?? 'Offline') == _selectedFilter)
-        .toList();
+    List<dynamic> filtered = _orders;
+
+    // 1. Filter by Source
+    if (_selectedFilter != 'All') {
+      filtered = filtered
+          .where((o) => (o['source'] ?? 'Offline') == _selectedFilter)
+          .toList();
+    }
+
+    // 2. Filter by Order ID
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      filtered = filtered
+          .where((o) =>
+              (o['orderId'] ?? '').toString().toLowerCase().contains(query))
+          .toList();
+    }
+
+    return filtered;
   }
 
   Future<void> _updateStatus(
@@ -389,21 +405,133 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 physics: const NeverScrollableScrollPhysics(),
                                 gridDelegate:
                                     SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: isDesktop ? 2 : 1,
+                                  crossAxisCount: 1,
                                   crossAxisSpacing: 16,
-                                  mainAxisSpacing: 14,
-                                  childAspectRatio: isDesktop ? 4 : 5,
+                                  mainAxisSpacing: 12,
+                                  childAspectRatio: isDesktop ? 6.5 : 4.2,
                                 ),
                                 itemCount: items.length,
                                 itemBuilder: (context, index) {
                                   final item = items[index];
-                                  return _buildDialogField(
-                                    controller: priceControllers[index],
-                                    label:
-                                        'Price: ${item['name'] ?? 'Item $index'}',
-                                    icon: Icons.currency_rupee,
-                                    isNumber: true,
-                                    isCompact: true,
+                                  final controller = priceControllers[index];
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 14),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                          color: Colors.grey[200]!
+                                              .withOpacity(0.5)),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.03),
+                                          blurRadius: 15,
+                                          offset: const Offset(0, 5),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary
+                                                .withOpacity(0.08),
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                          child: Icon(
+                                            Icons.receipt_outlined,
+                                            size: 22,
+                                            color: AppColors.primary
+                                                .withOpacity(0.8),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 20),
+                                        Expanded(
+                                          flex: 4,
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item['name'] ?? 'Item $index',
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 14,
+                                                  color: AppColors.textBlack,
+                                                  letterSpacing: -0.2,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    'Qty: ${item['quantity'] ?? 1}',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: AppColors.primary
+                                                          .withOpacity(0.7),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Container(
+                                                      width: 1,
+                                                      height: 10,
+                                                      color: Colors.grey[300]),
+                                                  const SizedBox(width: 12),
+                                                  Text(
+                                                    'SKU: ${item['productId']?.toString().toUpperCase() ?? "N/A"}',
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color: AppColors.textGray,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 24),
+                                        Container(
+                                          width: 160,
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                'Unit Price',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textGray,
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              _buildDialogField(
+                                                controller: controller,
+                                                label: '',
+                                                icon: Icons.currency_rupee,
+                                                isNumber: true,
+                                                isCompact: true,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   );
                                 },
                               );
@@ -597,7 +725,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const DashboardHeader(),
+                    DashboardHeader(
+                      onSearch: (query) {
+                        setState(() {
+                          _searchQuery = query;
+                        });
+                      },
+                    ),
                     const SizedBox(height: 32),
                     if (isMobile)
                       Column(
