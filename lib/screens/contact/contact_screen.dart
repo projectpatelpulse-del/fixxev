@@ -309,14 +309,13 @@ class _ContactScreenState extends State<ContactScreen> {
           style: AppTextStyles.cardTitle.copyWith(fontSize: 18),
         ),
         const SizedBox(height: 20),
-        Row(
+        Wrap(
+          spacing: 16,
+          runSpacing: 16,
           children: [
             _SocialIcon(Icons.facebook, content['facebook']),
-            const SizedBox(width: 16),
             _SocialIcon(Icons.camera_alt, content['instagram']),
-            const SizedBox(width: 16),
             _SocialIcon(Icons.alternate_email, content['twitter']),
-            const SizedBox(width: 16),
             _SocialIcon(Icons.business, content['linkedin']),
           ],
         ),
@@ -377,6 +376,8 @@ class _ContactScreenState extends State<ContactScreen> {
           child: Text(
             text,
             textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.bold,
               color: isSelected ? Colors.white : AppColors.textGrey,
