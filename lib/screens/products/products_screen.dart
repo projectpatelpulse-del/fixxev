@@ -273,140 +273,97 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 1024; // Use 1024 for 3-column break
-
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppColors.backgroundLight,
-      body: Stack(
-        children: [
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : Row(
-                  children: [
-                    // 1. Left Sidebar (Categories)
-                    if (!isMobile) _buildCategorySidebar(),
-
-                    // 2. Center Content (Products)
-                    Expanded(
-                      child: Container(
-                        color: AppColors.backgroundLight,
-                        child: Column(
-                          children: [
-                            SizedBox(
-                              height: isMobile ? 64 : 80,
-                            ), // Space for App Bar
-                            Expanded(
-                              child: CustomScrollView(
-                                controller: _scrollController,
-                                physics: const BouncingScrollPhysics(
-                                  parent: AlwaysScrollableScrollPhysics(),
-                                ),
-                                slivers: [
-                                  if (!isMobile)
-                                    SliverPersistentHeader(
-                                      pinned: true,
-                                      delegate: _SliverHeaderDelegate(
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: AppColors.backgroundLight,
-                                            border: Border(
-                                              bottom: BorderSide(
-                                                color: Colors.grey.withOpacity(
-                                                  0.1,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 40,
-                                            vertical: 16,
-                                          ),
-                                          child: Column(
-                                            children: [
-                                              _buildHeaderSection(),
-                                              const SizedBox(height: 16),
-                                              _buildCategoryCarousel(),
-                                            ],
-                                          ),
-                                        ),
-                                        minHeight: 160,
-                                        maxHeight: 160,
-                                      ),
-                                    ),
-                                  if (isMobile)
-                                    SliverPersistentHeader(
-                                      pinned: true,
-                                      delegate: _SliverHeaderDelegate(
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            border: Border(
-                                              bottom: BorderSide(
-                                                color: Colors.grey.withOpacity(
-                                                  0.1,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          child: Column(
-                                            children: [
-                                              _buildMobileHeader(),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      16,
-                                                      0,
-                                                      16,
-                                                      12,
-                                                    ),
-                                                child: _buildCategoryCarousel(),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        minHeight:
-                                            180, // Mobile height (Search/Cart + Categories)
-                                        maxHeight: 180,
-                                      ),
-                                    ),
-                                  _buildSliverProductList(context, isMobile),
-                                  const SliverToBoxAdapter(
-                                    child: SizedBox(height: 80),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // 3. Right Sidebar (Cart)
-                    if (!isMobile) _buildCartSidebar(),
-                  ],
-                ),
-
-          // Floating App Bar
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: CustomAppBar(
-              onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            ),
-          ),
-
-          // Mobile Floating Buttons
-          if (isMobile) _buildMobileFloatingButtons(),
-        ],
+      appBar: CustomAppBar(
+        onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
       ),
-      // Mobile Drawer for Categories
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : isMobile
+          ? Stack(
+              children: [
+                _buildMainContent(isMobile),
+                _buildMobileFloatingButtons(),
+              ],
+            )
+          : Row(
+              children: [
+                _buildCategorySidebar(),
+                Expanded(child: _buildMainContent(isMobile)),
+                _buildCartSidebar(),
+              ],
+            ),
       drawer: isMobile
           ? Drawer(child: _buildCategorySidebar(isDrawer: true))
           : null,
-      // Mobile FAB for Categories
-      floatingActionButton: null,
       bottomNavigationBar: isMobile ? _buildMobileBottomCart() : null,
+    );
+  }
+
+  Widget _buildMainContent(bool isMobile) {
+    return CustomScrollView(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      slivers: [
+        if (!isMobile)
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SliverHeaderDelegate(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.backgroundLight,
+                  border: Border(
+                    bottom: BorderSide(color: Colors.grey.withOpacity(0.1)),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 40,
+                  vertical: 16,
+                ),
+                child: Column(
+                  children: [
+                    _buildHeaderSection(),
+                    const SizedBox(height: 16),
+                    _buildCategoryCarousel(),
+                  ],
+                ),
+              ),
+              minHeight: 160,
+              maxHeight: 160,
+            ),
+          ),
+        if (isMobile)
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SliverHeaderDelegate(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    bottom: BorderSide(color: Colors.grey.withOpacity(0.1)),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    _buildMobileHeader(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: _buildCategoryCarousel(),
+                    ),
+                  ],
+                ),
+              ),
+              minHeight: 125, // Search Bar + Carousel + Padding
+              maxHeight: 125,
+            ),
+          ),
+        _buildSliverProductList(context, isMobile),
+        const SliverToBoxAdapter(child: SizedBox(height: 80)),
+      ],
     );
   }
 
@@ -437,7 +394,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildMobileHeader() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 64, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       color: Colors.white,
       child: Row(
         children: [

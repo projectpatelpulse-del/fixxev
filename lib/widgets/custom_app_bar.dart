@@ -28,8 +28,7 @@ class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   });
 
   @override
-  @override
-  Size get preferredSize => const Size.fromHeight(80);
+  Size get preferredSize => const Size.fromHeight(80); // Maintain 80 for consistent desktop space
 
   @override
   State<CustomAppBar> createState() => _CustomAppBarState();
@@ -161,7 +160,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
 
                     final hasImage =
                         user?['profileImage'] != null &&
-                        user!['profileImage'].toString().isNotEmpty;
+                        user?['profileImage'].toString().isNotEmpty == true;
 
                     return Padding(
                       padding: const EdgeInsets.only(left: 16),
@@ -192,35 +191,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
     );
   }
 
-  Widget _buildTopBar(bool lightText) {
-    final email = _settingsData['contactEmail'] ?? AppConstants.email;
-    final phone = _settingsData['contactPhone'] ?? AppConstants.phoneNumber;
-
-    return Container(
-      width: double.infinity,
-      height: 35,
-      padding: const EdgeInsets.symmetric(horizontal: 60),
-      decoration: BoxDecoration(
-        color: lightText ? Colors.white.withAlpha(20) : AppColors.primaryNavy,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          _buildTopBarItem(
-            icon: Icons.alternate_email,
-            label: email,
-            onTap: () => _launchUrl('mailto:$email'),
-          ),
-          const SizedBox(width: 24),
-          _buildTopBarItem(
-            icon: Icons.phone_in_talk,
-            label: phone,
-            onTap: () => _launchUrl('tel:$phone'),
-          ),
-        ],
-      ),
-    );
-  }
+  // _buildTopBar removed per user request
 
   Widget _buildTopBarItem({
     required IconData icon,
@@ -527,8 +498,6 @@ class _MobileDrawerState extends State<MobileDrawer> {
     }
 
     final logoUrl = _navbarData['logoUrl'] as String?;
-    final email = _settingsData['contactEmail'] ?? AppConstants.email;
-    final phone = _settingsData['contactPhone'] ?? AppConstants.phoneNumber;
 
     final bgColor = AppColors.fromHex(_navbarData['bgColor'], AppColors.white);
     Color textColor = AppColors.fromHex(
@@ -642,22 +611,5 @@ class _MobileDrawerState extends State<MobileDrawer> {
     );
   }
 
-  Widget _buildDrawerContactItem(IconData icon, String label, String url) {
-    return InkWell(
-      onTap: () async {
-        final uri = Uri.parse(url);
-        if (await canLaunchUrl(uri)) await launchUrl(uri);
-      },
-      child: Row(
-        children: [
-          Icon(icon, color: Colors.white70, size: 14),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
-        ],
-      ),
-    );
-  }
+  // _buildDrawerContactItem removed as it was unused
 }
