@@ -327,40 +327,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return itemsToRender;
   }
 
-  Future<void> _loadInitialDataWithScroll(String targetCategoryId) async {
-    try {
-      final cats = await _apiService.getCategories();
-      const initialLimit = 200;
-      final prods = await _apiService.getNewProducts(
-        categoryId: null,
-        page: 1,
-        limit: initialLimit,
-      );
-
-      if (mounted) {
-        setState(() {
-          _categories = cats;
-          _products = prods;
-          if (prods.length < initialLimit) _hasMore = false;
-        });
-
-        for (var cat in cats) {
-          final id = (cat['_id'] ?? cat['id'])?.toString();
-          if (id != null) _categoryKeys[id] = GlobalKey();
-        }
-
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _jumpToCategoryOffset(targetCategoryId);
-        });
-      }
-    } catch (e) {
-      debugPrint('Error loading initial data with scroll: $e');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;

@@ -171,7 +171,7 @@ class _SubPageHeroState extends State<SubPageHero>
         // Image background with overlay
         Positioned.fill(
           child: Opacity(
-            opacity: 0.6,
+            opacity: 0.4,
             child: Image.network(
               widget.imageUrl,
               fit: BoxFit.cover,
@@ -191,7 +191,7 @@ class _SubPageHeroState extends State<SubPageHero>
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                AppColors.primaryNavy.withOpacity(0.4),
+                AppColors.primaryNavy.withAlpha(200),
                 AppColors.primaryNavy,
               ],
             ),
@@ -203,47 +203,27 @@ class _SubPageHeroState extends State<SubPageHero>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const SizedBox(height: 40),
-                // Tagline with micro-accent
+                const SizedBox(height: 60),
                 Text(
                   widget.tagline.toUpperCase(),
                   style: AppTextStyles.sectionLabel.copyWith(
-                    letterSpacing: 6,
+                    letterSpacing: 4,
                     color: AppColors.accentRed,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
                   ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 12),
-                // Title with improved typography
+                const SizedBox(height: 16),
                 Text(
                   widget.title,
                   style: AppTextStyles.heroTitle.copyWith(
-                    fontSize: 48,
-                    height: 1.0,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -1,
+                    fontSize: 42,
+                    height: 1.1,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
-                // Premium accent line
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.accentRed,
-                    borderRadius: BorderRadius.circular(2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.accentRed.withOpacity(0.5),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                ),
+                Container(width: 60, height: 3, color: AppColors.accentRed),
               ],
             ),
           ),

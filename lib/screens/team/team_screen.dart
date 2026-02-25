@@ -67,28 +67,44 @@ class _TeamScreenState extends State<TeamScreen> {
                       children: [
                         SubPageHero(
                           title: content['heroTitle'] ?? 'Meet Our Experts',
-                          tagline: content['heroTagline'] ?? 'Technical Leadership',
-                          imageUrl: content['heroImage'] ?? 'https://images.unsplash.com/photo-1560958089-b8a1929cea89?ixlib=rb-4.0.3&auto=format&fit=crop&w=2560&h=1440&q=80',
+                          tagline:
+                              content['heroTagline'] ?? 'Technical Leadership',
+                          imageUrl:
+                              content['heroImage'] ??
+                              'https://images.unsplash.com/photo-1560958089-b8a1929cea89?ixlib=rb-4.0.3&auto=format&fit=crop&w=2560&h=1440&q=80',
                         ),
-                        
+
                         FutureBuilder<List<dynamic>>(
                           future: _teamFuture,
                           builder: (context, snapshot) {
-                            if (snapshot.connectionState == ConnectionState.waiting) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
                               return const SizedBox(
                                 height: 400,
-                                child: Center(child: CircularProgressIndicator())
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
                               );
                             }
                             if (snapshot.hasError) {
-                              return Center(child: Text('Error: ${snapshot.error}'));
+                              return Center(
+                                child: Text('Error: ${snapshot.error}'),
+                              );
                             }
 
                             final members = snapshot.data ?? [];
-                            
+
                             // Group members
-                            final coreTeam = members.where((m) => (m['category'] ?? 'Our Core Team') == 'Our Core Team').toList();
-                            final technicalTeam = members.where((m) => m['category'] == 'Technical Team').toList();
+                            final coreTeam = members
+                                .where(
+                                  (m) =>
+                                      (m['category'] ?? 'Our Core Team') ==
+                                      'Our Core Team',
+                                )
+                                .toList();
+                            final technicalTeam = members
+                                .where((m) => m['category'] == 'Technical Team')
+                                .toList();
 
                             return Column(
                               children: [
@@ -96,7 +112,8 @@ class _TeamScreenState extends State<TeamScreen> {
                                 if (coreTeam.isNotEmpty)
                                   _buildTeamGrid(
                                     title: 'Our Core Team',
-                                    subtitle: 'The visionary leadership driving FIXXEV forward',
+                                    subtitle:
+                                        'The visionary leadership driving FIXXEV forward',
                                     members: coreTeam,
                                   ),
 
@@ -104,15 +121,20 @@ class _TeamScreenState extends State<TeamScreen> {
                                 if (technicalTeam.isNotEmpty)
                                   _buildTeamGrid(
                                     title: 'Technical Team',
-                                    subtitle: 'Certified engineers and diagnostics experts',
+                                    subtitle:
+                                        'Certified engineers and diagnostics experts',
                                     members: technicalTeam,
                                     bgColor: const Color(0xFFF8F9FA),
                                   ),
-                                
+
                                 if (members.isEmpty)
                                   const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 100),
-                                    child: Center(child: Text('No team members found.')),
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: 100,
+                                    ),
+                                    child: Center(
+                                      child: Text('No team members found.'),
+                                    ),
                                   ),
                               ],
                             );
@@ -120,14 +142,14 @@ class _TeamScreenState extends State<TeamScreen> {
                         ),
                       ],
                     );
-                  }
+                  },
                 ),
-                
+
                 const FooterWidget(),
               ],
             ),
           ),
-          
+
           Positioned(
             top: 0,
             left: 0,
@@ -139,7 +161,7 @@ class _TeamScreenState extends State<TeamScreen> {
               onContactPressed: () {},
             ),
           ),
-          
+
           FloatingConnectButtons(scrollController: _scrollController),
         ],
       ),
@@ -158,21 +180,21 @@ class _TeamScreenState extends State<TeamScreen> {
       color: bgColor,
       child: Column(
         children: [
-          SectionHeader(
-            title: title,
-            subtitle: subtitle,
-            centered: true,
-          ),
+          SectionHeader(title: title, subtitle: subtitle, centered: true),
           const SizedBox(height: 60),
           Wrap(
             spacing: 40,
             runSpacing: 40,
             alignment: WrapAlignment.center,
-            children: members.map((m) => _TeamMemberCard(
-              name: m['name'] ?? '',
-              role: m['role'] ?? '',
-              image: m['image'],
-            )).toList(),
+            children: members
+                .map(
+                  (m) => _TeamMemberCard(
+                    name: m['name'] ?? '',
+                    role: m['role'] ?? '',
+                    image: m['image'],
+                  ),
+                )
+                .toList(),
           ),
         ],
       ),
@@ -203,8 +225,7 @@ class _TeamMemberCardState extends State<_TeamMemberCard> {
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
         width: 300,
-        transform: Matrix4.identity()
-          ..translate(0.0, _isHovered ? -10.0 : 0.0),
+        transform: Matrix4.identity()..translate(0.0, _isHovered ? -10.0 : 0.0),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
@@ -225,36 +246,40 @@ class _TeamMemberCardState extends State<_TeamMemberCard> {
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: AppColors.primaryNavy.withAlpha(10),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: widget.image != null && widget.image!.isNotEmpty
-                    ? Image.network(
-                        widget.image!,
-                        fit: BoxFit.cover,
-                        filterQuality: FilterQuality.high,
-                        errorBuilder: (context, error, stackTrace) => Center(
+                      ? Image.network(
+                          widget.image!,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (context, error, stackTrace) => Center(
+                            child: Icon(
+                              Icons.person,
+                              size: 100,
+                              color: AppColors.primaryNavy.withAlpha(50),
+                            ),
+                          ),
+                        )
+                      : Center(
                           child: Icon(
                             Icons.person,
                             size: 100,
                             color: AppColors.primaryNavy.withAlpha(50),
                           ),
                         ),
-                      )
-                    : Center(
-                        child: Icon(
-                          Icons.person,
-                          size: 100,
-                          color: AppColors.primaryNavy.withAlpha(50),
-                        ),
-                      ),
                 ),
                 if (_isHovered)
                   Positioned.fill(
                     child: Container(
                       decoration: BoxDecoration(
                         color: AppColors.primaryNavy.withAlpha(150),
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -272,7 +297,10 @@ class _TeamMemberCardState extends State<_TeamMemberCard> {
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  Text(widget.name, style: AppTextStyles.cardTitle.copyWith(fontSize: 20)),
+                  Text(
+                    widget.name,
+                    style: AppTextStyles.cardTitle.copyWith(fontSize: 20),
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     widget.role.toUpperCase(),

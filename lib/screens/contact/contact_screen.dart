@@ -112,11 +112,9 @@ class _ContactScreenState extends State<ContactScreen> {
 
                     Container(
                       padding: EdgeInsets.symmetric(
-                        vertical: MediaQuery.of(context).size.width < 768
-                            ? 40
-                            : 100,
+                        vertical: 100,
                         horizontal: MediaQuery.of(context).size.width < 768
-                            ? 16
+                            ? 20
                             : 80,
                       ),
                       color: Colors.white,
@@ -134,11 +132,7 @@ class _ContactScreenState extends State<ContactScreen> {
                                     'Visit our center or send us a message',
                                 centered: true,
                               ),
-                              SizedBox(
-                                height: MediaQuery.of(context).size.width < 768
-                                    ? 30
-                                    : 60,
-                              ),
+                              const SizedBox(height: 60),
 
                               // Form Toggle - Moved above the forms
                               Container(
@@ -156,16 +150,15 @@ class _ContactScreenState extends State<ContactScreen> {
                                 child: Row(
                                   children: [
                                     _buildToggleButton(0, 'General Inquiry'),
-                                    _buildToggleButton(1, 'Franchise App'),
+                                    _buildToggleButton(
+                                      1,
+                                      'Franchise Application',
+                                    ),
                                   ],
                                 ),
                               ),
 
-                              SizedBox(
-                                height: MediaQuery.of(context).size.width < 768
-                                    ? 30
-                                    : 60,
-                              ),
+                              const SizedBox(height: 60),
 
                               LayoutBuilder(
                                 builder: (context, constraints) {
@@ -367,7 +360,7 @@ class _ContactScreenState extends State<ContactScreen> {
       child: GestureDetector(
         onTap: () => setState(() => _selectedFormIndex = index),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primaryNavy : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
@@ -384,12 +377,10 @@ class _ContactScreenState extends State<ContactScreen> {
           child: Text(
             text,
             textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.bold,
-              fontSize: MediaQuery.of(context).size.width < 768 ? 11 : 13,
               color: isSelected ? Colors.white : AppColors.textGrey,
+              fontSize: MediaQuery.of(context).size.width < 600 ? 11 : 13,
             ),
           ),
         ),
@@ -398,12 +389,11 @@ class _ContactScreenState extends State<ContactScreen> {
   }
 
   Widget _buildContactForm() {
-    final isMobile = MediaQuery.of(context).size.width < 768;
     return Container(
-      padding: EdgeInsets.all(isMobile ? 24 : 50),
+      padding: const EdgeInsets.all(50),
       decoration: BoxDecoration(
         color: AppColors.primaryNavy,
-        borderRadius: BorderRadius.circular(isMobile ? 20 : 30),
+        borderRadius: BorderRadius.circular(30),
         boxShadow: [
           BoxShadow(
             color: AppColors.primaryNavy.withAlpha(50),
@@ -484,16 +474,17 @@ class _ContactScreenState extends State<ContactScreen> {
   }
 
   Widget _buildFranchiseForm() {
-    final isMobile = MediaQuery.of(context).size.width < 768;
     return Center(
       child: Container(
         constraints: const BoxConstraints(
           maxWidth: 800,
         ), // Limit width for better readability on desktop
-        padding: EdgeInsets.all(isMobile ? 20 : 50),
+        padding: EdgeInsets.all(
+          MediaQuery.of(context).size.width < 600 ? 20 : 50,
+        ),
         decoration: BoxDecoration(
           color: const Color(0xFFF8F9FC), // Light Premium Grey Background
-          borderRadius: BorderRadius.circular(isMobile ? 20 : 30),
+          borderRadius: BorderRadius.circular(30),
           border: Border.all(color: Colors.grey.shade200),
           boxShadow: [
             BoxShadow(
@@ -521,13 +512,22 @@ class _ContactScreenState extends State<ContactScreen> {
                   const SizedBox(height: 16),
                   Text(
                     'Franchise Application',
-                    style: AppTextStyles.sectionTitle.copyWith(fontSize: 32),
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.sectionTitle.copyWith(
+                      fontSize: MediaQuery.of(context).size.width < 600
+                          ? 24
+                          : 32,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Join the Fixx EV revolution. Fill in the details below.',
+                    textAlign: TextAlign.center,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textGrey,
+                      fontSize: MediaQuery.of(context).size.width < 600
+                          ? 14
+                          : 16,
                     ),
                   ),
                 ],
@@ -938,18 +938,25 @@ class _ContactScreenState extends State<ContactScreen> {
               children: [
                 Icon(icon, color: AppColors.accentRed, size: 20), // Red Icon
                 const SizedBox(width: 12),
-                Text(
-                  title,
-                  style: AppTextStyles.cardTitle.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white, // White Text
+                Expanded(
+                  child: Text(
+                    title,
+                    style: AppTextStyles.cardTitle.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white, // White Text
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          Padding(padding: const EdgeInsets.all(24), child: child),
+          Padding(
+            padding: EdgeInsets.all(
+              MediaQuery.of(context).size.width < 600 ? 16 : 24,
+            ),
+            child: child,
+          ),
         ],
       ),
     );
@@ -1113,12 +1120,14 @@ class _RadioGroupState extends State<_RadioGroup> {
                   : null,
             ),
             const SizedBox(width: 12),
-            Text(
-              option,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                color: isSelected ? AppColors.primaryNavy : Colors.black87,
+            Expanded(
+              child: Text(
+                option,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                  color: isSelected ? AppColors.primaryNavy : Colors.black87,
+                ),
               ),
             ),
           ],
