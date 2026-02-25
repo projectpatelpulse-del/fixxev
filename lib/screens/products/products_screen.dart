@@ -183,9 +183,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       return;
     }
 
-    // Attempt to scroll if we are in "All Products" mode and header is rendered
-    final key = _categoryKeys[categoryId];
-    if (_currentFilterId == null && key != null && key.currentContext != null) {
+    // Scroll Jump Logic for "All Products" mode
+    if (_currentFilterId == null) {
       setState(() {
         _selectedCategoryId = categoryId;
         _isAutoScrolling = true;
@@ -195,25 +194,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
       _scrollCarouselToSelected(categoryId);
 
-      final isMobile = MediaQuery.of(context).size.width < 1024;
-      Scrollable.ensureVisible(
-        key.currentContext!,
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeInOut,
-        alignment: isMobile ? 0.15 : 0.08,
-      ).then((_) {
-        Future.delayed(const Duration(milliseconds: 150), () {
-          if (mounted) setState(() => _isAutoScrolling = false);
+      final key = _categoryKeys[categoryId];
+      if (key != null && key.currentContext != null) {
+        // Item is rendered, use standard focus
+        final isMobile = MediaQuery.of(context).size.width < 1024;
+        Scrollable.ensureVisible(
+          key.currentContext!,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+          alignment: isMobile ? 0.15 : 0.08,
+        ).then((_) {
+          Future.delayed(const Duration(milliseconds: 150), () {
+            if (mounted) setState(() => _isAutoScrolling = false);
+          });
         });
-      });
+      } else {
+        // Item is off-screen, estimate offset and jump
+        // This prevents the "not working" feeling for lazy lists
+        _jumpToCategoryOffset(categoryId);
+      }
       return;
     }
 
-    // Fallback: If not in "All" mode or category not loaded yet,
-    // we reload everything and scroll. This ensures continuous scroll experience.
+    // Filter mode
     setState(() {
       _isLoading = true;
-      _currentFilterId = null;
+      _currentFilterId = categoryId;
       _selectedCategoryId = categoryId;
       _searchQuery = '';
       _searchController.clear();
@@ -222,7 +228,103 @@ class _ProductsScreenState extends State<ProductsScreen> {
       _products = [];
     });
 
-    _loadInitialDataWithScroll(categoryId);
+    _loadInitialData(); // Load with new filter
+  }
+
+  // Helper to jump to an off-screen category by estimating offset
+  void _jumpToCategoryOffset(String categoryId) {
+    final isMobile = MediaQuery.of(context).size.width < 1024;
+
+    // Initial space for the pinned header
+    // In CustomScrollView, the pinned header takes up space,
+    // but the scroll position is relative to its start.
+    // However, we want the item to appear BELOW the header.
+    final stickyHeaderHeight = isMobile ? 125.0 : 160.0;
+
+    // Find index of targeted category
+    int foundIndex = -1;
+    final List<dynamic> items = _getFlatItemList();
+    for (int i = 0; i < items.length; i++) {
+      if (items[i]['type'] == 'header' && items[i]['id'] == categoryId) {
+        foundIndex = i;
+        break;
+      }
+    }
+
+    if (foundIndex != -1) {
+      // Approximate heights (matches _buildSliverProductList logic)
+      final headerH = isMobile ? 48 : 72;
+      final productH = isMobile ? 80 : 100;
+      final dividerH = isMobile ? 24 : 48;
+      final spacerH = isMobile ? 16 : 30;
+
+      double calculatedScrollOffset = 0;
+      for (int i = 0; i < foundIndex; i++) {
+        final itm = items[i];
+        if (itm['type'] == 'header')
+          calculatedScrollOffset += headerH;
+        else if (itm['type'] == 'product')
+          calculatedScrollOffset += productH;
+        else if (itm['type'] == 'divider')
+          calculatedScrollOffset += dividerH;
+        else if (itm['type'] == 'group_spacer')
+          calculatedScrollOffset += spacerH;
+      }
+
+      // Adjust the target scroll position so the category header appears below the sticky header
+      final targetScrollPosition = calculatedScrollOffset - stickyHeaderHeight;
+
+      _scrollController
+          .animateTo(
+            targetScrollPosition.clamp(
+              0.0,
+              _scrollController.position.maxScrollExtent,
+            ),
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeOut,
+          )
+          .then((_) {
+            if (mounted) setState(() => _isAutoScrolling = false);
+          });
+    } else {
+      if (mounted) setState(() => _isAutoScrolling = false);
+    }
+  }
+
+  // Extracts the same item list used in SliverList to calculate offsets
+  List<dynamic> _getFlatItemList() {
+    final filteredProds = _products.where((p) {
+      if (_searchQuery.isEmpty) return true;
+      return p['name'].toString().toLowerCase().contains(
+        _searchQuery.toLowerCase(),
+      );
+    }).toList();
+
+    final List<dynamic> itemsToRender = [];
+
+    for (var cat in _categories) {
+      final catId = (cat['_id'] ?? cat['id'])?.toString();
+      if (catId == null) continue;
+      final catProds = filteredProds.where((p) {
+        final prodCatId =
+            (p['categoryId'] ??
+                    (p['category'] is Map
+                        ? (p['category']['_id'] ?? p['category']['id'])
+                        : p['category']))
+                ?.toString();
+        return prodCatId?.trim() == catId.trim();
+      }).toList();
+
+      if (catProds.isNotEmpty) {
+        itemsToRender.add({'type': 'header', 'id': catId});
+        for (int i = 0; i < catProds.length; i++) {
+          itemsToRender.add({'type': 'product'});
+          if (i < catProds.length - 1) itemsToRender.add({'type': 'divider'});
+        }
+        itemsToRender.add({'type': 'group_spacer'});
+      }
+    }
+    return itemsToRender;
   }
 
   Future<void> _loadInitialDataWithScroll(String targetCategoryId) async {
@@ -249,16 +351,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          final key = _categoryKeys[targetCategoryId];
-          if (key != null && key.currentContext != null) {
-            final isMobile = MediaQuery.of(context).size.width < 1024;
-            Scrollable.ensureVisible(
-              key.currentContext!,
-              duration: const Duration(milliseconds: 400),
-              curve: Curves.easeOut,
-              alignment: isMobile ? 0.15 : 0.08,
-            );
-          }
+          _jumpToCategoryOffset(targetCategoryId);
         });
       }
     } catch (e) {
@@ -562,8 +655,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final isSelected = _selectedCategoryId == id;
     return InkWell(
       onTap: () {
-        if (Scaffold.of(context).isDrawerOpen) {
-          Navigator.pop(context);
+        if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+          _scaffoldKey.currentState?.closeDrawer();
         }
         _filterByCategory(id);
       },
