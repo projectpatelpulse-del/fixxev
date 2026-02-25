@@ -27,14 +27,15 @@ class _WhatWeDoSectionState extends State<WhatWeDoSection>
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.2),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
-    
+
     _controller.forward();
   }
 
@@ -52,31 +53,47 @@ class _WhatWeDoSectionState extends State<WhatWeDoSection>
     Widget content = Column(
       children: [
         SectionHeader(
-          label: (widget.content['wwdTagline'] ?? 'FRANCHISE-LED GROWTH').toString().replaceAll('//', '').trim(),
-          title: widget.content['wwdTitle'] ?? 'BUILDING INDIA\'S LARGEST\nEV SERVICE NETWORK',
+          label: (widget.content['wwdTagline'] ?? 'FRANCHISE-LED GROWTH')
+              .toString()
+              .replaceAll('//', '')
+              .trim(),
+          title:
+              widget.content['wwdTitle'] ??
+              'BUILDING INDIA\'S LARGEST\nEV SERVICE NETWORK',
         ),
         const SizedBox(height: 60),
-        
+
         isMobile
             ? Column(
                 children: [
                   _ExperienceCard(
-                    title: widget.content['wwdCard1Title'] ?? '500+ SERVICE CENTRES',
-                    description: widget.content['wwdCard1Desc'] ?? 'A pan-India network of 500+ EV service centres across key cities and towns.',
+                    title:
+                        widget.content['wwdCard1Title'] ??
+                        '500+ SERVICE CENTRES',
+                    description:
+                        widget.content['wwdCard1Desc'] ??
+                        'A pan-India network of 500+ EV service centres across key cities and towns.',
                     icon: Icons.hub,
                     onTap: () => context.go('/ckd-dealership'),
                   ),
                   const SizedBox(height: 24),
                   _ExperienceCard(
-                    title: widget.content['wwdCard2Title'] ?? 'CERTIFIED SPARES',
-                    description: widget.content['wwdCard2Desc'] ?? 'Access to OEM-certified spares and standardized service processes nationwide.',
+                    title:
+                        widget.content['wwdCard2Title'] ?? 'CERTIFIED SPARES',
+                    description:
+                        widget.content['wwdCard2Desc'] ??
+                        'Access to OEM-certified spares and standardized service processes nationwide.',
                     icon: Icons.verified,
-                    onTap: () => context.go('/ckd-dealership'),
+                    onTap: () => context.go('/products'),
                   ),
                   const SizedBox(height: 24),
                   _ExperienceCard(
-                    title: widget.content['wwdCard3Title'] ?? 'SKILLED TECHNICIANS',
-                    description: widget.content['wwdCard3Desc'] ?? 'Expertly trained technicians supported by Fixx EV for centralized quality control.',
+                    title:
+                        widget.content['wwdCard3Title'] ??
+                        'SKILLED TECHNICIANS',
+                    description:
+                        widget.content['wwdCard3Desc'] ??
+                        'Expertly trained technicians supported by Fixx EV for centralized quality control.',
                     icon: Icons.engineering,
                     onTap: () => context.go('/ckd-dealership'),
                   ),
@@ -86,30 +103,40 @@ class _WhatWeDoSectionState extends State<WhatWeDoSection>
                 children: [
                   Expanded(
                     child: _ExperienceCard(
-                        title: widget.content['wwdCard1Title'] ?? '500+ SERVICE CENTRES',
-                        description: widget.content['wwdCard1Desc'] ?? 'Building a pan-India network of 500+ EV service centres across key cities and towns.',
-                        icon: Icons.hub,
-                        onTap: () => context.go('/ckd-dealership'),
-                      ),
+                      title:
+                          widget.content['wwdCard1Title'] ??
+                          '500+ SERVICE CENTRES',
+                      description:
+                          widget.content['wwdCard1Desc'] ??
+                          'Building a pan-India network of 500+ EV service centres across key cities and towns.',
+                      icon: Icons.hub,
+                      onTap: () => context.go('/ckd-dealership'),
                     ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: _ExperienceCard(
-                        title: widget.content['wwdCard2Title'] ?? 'CERTIFIED & STANDARDIZED',
-                        description: widget.content['wwdCard2Desc'] ?? 'OEM-certified spares and standardized service processes backed by a centralized supply chain.',
-                        icon: Icons.verified,
-                        onTap: () => context.go('/ckd-dealership'),
-                      ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: _ExperienceCard(
+                      title:
+                          widget.content['wwdCard2Title'] ??
+                          'CERTIFIED & STANDARDIZED',
+                      description:
+                          widget.content['wwdCard2Desc'] ??
+                          'OEM-certified spares and standardized service processes backed by a centralized supply chain.',
+                      icon: Icons.verified,
+                      onTap: () => context.go('/products'),
                     ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: _ExperienceCard(
-                        title: widget.content['wwdCard3Title'] ?? 'EXPERT CARE',
-                        description: widget.content['wwdCard3Desc'] ?? 'Skilled, trained technicians supported by Fixx EV for consistent quality and diagnostics.',
-                        icon: Icons.engineering,
-                        onTap: () => context.go('/ckd-dealership'),
-                      ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: _ExperienceCard(
+                      title: widget.content['wwdCard3Title'] ?? 'EXPERT CARE',
+                      description:
+                          widget.content['wwdCard3Desc'] ??
+                          'Skilled, trained technicians supported by Fixx EV for consistent quality and diagnostics.',
+                      icon: Icons.engineering,
+                      onTap: () => context.go('/ckd-dealership'),
                     ),
+                  ),
                 ],
               ),
       ],
@@ -122,15 +149,12 @@ class _WhatWeDoSectionState extends State<WhatWeDoSection>
         vertical: isMobile ? 60 : 80,
       ),
       color: AppColors.white,
-      child: isMobile 
-        ? content
-        : FadeTransition(
-            opacity: _fadeAnimation,
-            child: SlideTransition(
-              position: _slideAnimation,
-              child: content,
+      child: isMobile
+          ? content
+          : FadeTransition(
+              opacity: _fadeAnimation,
+              child: SlideTransition(position: _slideAnimation, child: content),
             ),
-          ),
     );
   }
 }
@@ -166,13 +190,16 @@ class _ExperienceCardState extends State<_ExperienceCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
-          transform: Matrix4.identity()..translate(0.0, _isHovered ? -12.0 : 0.0),
+          transform: Matrix4.identity()
+            ..translate(0.0, _isHovered ? -12.0 : 0.0),
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: _isHovered ? AppColors.accentBlue.withAlpha(40) : Colors.black.withAlpha(15),
+                color: _isHovered
+                    ? AppColors.accentBlue.withAlpha(40)
+                    : Colors.black.withAlpha(15),
                 blurRadius: _isHovered ? 40 : 25,
                 offset: Offset(0, _isHovered ? 20 : 10),
               ),
@@ -185,8 +212,12 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                 height: 200,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: _isHovered ? AppColors.accentBlue : AppColors.primaryNavy,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                  color: _isHovered
+                      ? AppColors.accentBlue
+                      : AppColors.primaryNavy,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
                 ),
                 child: Center(
                   child: Icon(
@@ -220,7 +251,9 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                         Text(
                           'READ MORE',
                           style: TextStyle(
-                            color: _isHovered ? AppColors.primaryNavy : AppColors.accentBlue,
+                            color: _isHovered
+                                ? AppColors.primaryNavy
+                                : AppColors.accentBlue,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -228,7 +261,9 @@ class _ExperienceCardState extends State<_ExperienceCard> {
                         const SizedBox(width: 8),
                         Icon(
                           Icons.arrow_forward,
-                          color: _isHovered ? AppColors.primaryNavy : AppColors.accentBlue,
+                          color: _isHovered
+                              ? AppColors.primaryNavy
+                              : AppColors.accentBlue,
                           size: 16,
                         ),
                       ],

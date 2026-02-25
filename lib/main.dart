@@ -8,6 +8,8 @@ import 'package:fixxev/core/providers/auth_provider.dart';
 import 'package:fixxev/core/providers/cart_provider.dart';
 import 'package:fixxev/core/providers/recently_viewed_provider.dart';
 
+import 'dart:ui'; // Required for PointerDeviceKind
+
 void main() {
   // Configure URL strategy to verify removal of hash (#)
   configureUrlStrategy();
@@ -35,6 +37,16 @@ void main() {
   );
 }
 
+class CustomScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.unknown,
+  };
+}
+
 class FixxevApp extends StatelessWidget {
   const FixxevApp({super.key});
 
@@ -45,6 +57,7 @@ class FixxevApp extends StatelessWidget {
         return MaterialApp.router(
           title: 'FIXXEV',
           debugShowCheckedModeBanner: false,
+          scrollBehavior: CustomScrollBehavior(),
           theme: themeProvider.themeData,
           routerConfig: AppRouter.router,
         );

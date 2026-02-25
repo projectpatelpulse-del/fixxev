@@ -293,11 +293,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         child: Column(
                           children: [
                             SizedBox(
-                              height: isMobile ? 60 : 100,
+                              height: isMobile ? 64 : 80,
                             ), // Space for App Bar
                             Expanded(
                               child: CustomScrollView(
                                 controller: _scrollController,
+                                physics: const BouncingScrollPhysics(
+                                  parent: AlwaysScrollableScrollPhysics(),
+                                ),
                                 slivers: [
                                   if (!isMobile)
                                     SliverPersistentHeader(
@@ -434,7 +437,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildMobileHeader() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 48, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 64, 16, 12),
       color: Colors.white,
       child: Row(
         children: [
@@ -582,6 +585,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           Expanded(
             child: ListView(
               padding: EdgeInsets.zero,
+              physics: const BouncingScrollPhysics(),
               children: [
                 _buildCategoryItem(null, 'ALL SPARE PARTS'),
                 ..._categories.map(
@@ -646,6 +650,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       child: ListView(
         controller: _carouselScrollController,
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
         children: [
           // Grid Icon to open drawer
           InkWell(

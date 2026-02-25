@@ -640,9 +640,9 @@ class _FranchiseDetailScreenState extends State<FranchiseDetailScreen>
       itemBuilder: (context, index) {
         final doc = _franchise!.documents[index];
         String url = '';
-        if (doc is Map)
+        if (doc is Map) {
           url = doc['url'] ?? '';
-        else if (doc is String)
+        } else if (doc is String)
           url = doc;
 
         return InkWell(

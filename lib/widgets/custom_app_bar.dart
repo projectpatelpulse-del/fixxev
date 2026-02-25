@@ -28,7 +28,8 @@ class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(80); // Standard navbar height
+  @override
+  Size get preferredSize => const Size.fromHeight(80);
 
   @override
   State<CustomAppBar> createState() => _CustomAppBarState();
@@ -101,7 +102,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
         // Top Bar removed per user request
         // if (!isMobile) _buildTopBar(lightText),
         Container(
-          height: 80,
+          height: isMobile ? 64 : 80,
           padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 60),
           decoration: BoxDecoration(
             color: bgColor,
@@ -124,7 +125,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
               // Logo
               InkWell(
                 onTap: () => context.go('/'),
-                child: _buildLogo(lightText),
+                child: _buildLogo(lightText, isMobile),
               ),
               // Navigation or Menu
               if (isMobile)
@@ -246,7 +247,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
     );
   }
 
-  Widget _buildLogo(bool isLight) {
+  Widget _buildLogo(bool isLight, bool isMobile) {
     final logoUrl = _navbarData['logoUrl'] as String?;
     final double? width = double.tryParse(
       _navbarData['logoWidth']?.toString() ?? '140',
@@ -256,7 +257,7 @@ class _CustomAppBarState extends State<CustomAppBar> {
     );
 
     return Container(
-      height: height ?? 55,
+      height: isMobile ? 40 : (height ?? 55),
       padding: const EdgeInsets.symmetric(vertical: 4),
       constraints: BoxConstraints(maxWidth: width ?? 180),
       child: Image.network(
