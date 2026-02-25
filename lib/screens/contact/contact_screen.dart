@@ -112,9 +112,11 @@ class _ContactScreenState extends State<ContactScreen> {
 
                     Container(
                       padding: EdgeInsets.symmetric(
-                        vertical: 100,
+                        vertical: MediaQuery.of(context).size.width < 768
+                            ? 40
+                            : 100,
                         horizontal: MediaQuery.of(context).size.width < 768
-                            ? 20
+                            ? 16
                             : 80,
                       ),
                       color: Colors.white,
@@ -132,7 +134,11 @@ class _ContactScreenState extends State<ContactScreen> {
                                     'Visit our center or send us a message',
                                 centered: true,
                               ),
-                              const SizedBox(height: 60),
+                              SizedBox(
+                                height: MediaQuery.of(context).size.width < 768
+                                    ? 30
+                                    : 60,
+                              ),
 
                               // Form Toggle - Moved above the forms
                               Container(
@@ -150,15 +156,16 @@ class _ContactScreenState extends State<ContactScreen> {
                                 child: Row(
                                   children: [
                                     _buildToggleButton(0, 'General Inquiry'),
-                                    _buildToggleButton(
-                                      1,
-                                      'Franchise Application',
-                                    ),
+                                    _buildToggleButton(1, 'Franchise App'),
                                   ],
                                 ),
                               ),
 
-                              const SizedBox(height: 60),
+                              SizedBox(
+                                height: MediaQuery.of(context).size.width < 768
+                                    ? 30
+                                    : 60,
+                              ),
 
                               LayoutBuilder(
                                 builder: (context, constraints) {
@@ -360,7 +367,7 @@ class _ContactScreenState extends State<ContactScreen> {
       child: GestureDetector(
         onTap: () => setState(() => _selectedFormIndex = index),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primaryNavy : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
@@ -377,8 +384,11 @@ class _ContactScreenState extends State<ContactScreen> {
           child: Text(
             text,
             textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTextStyles.bodySmall.copyWith(
               fontWeight: FontWeight.bold,
+              fontSize: MediaQuery.of(context).size.width < 768 ? 11 : 13,
               color: isSelected ? Colors.white : AppColors.textGrey,
             ),
           ),
@@ -388,11 +398,12 @@ class _ContactScreenState extends State<ContactScreen> {
   }
 
   Widget _buildContactForm() {
+    final isMobile = MediaQuery.of(context).size.width < 768;
     return Container(
-      padding: const EdgeInsets.all(50),
+      padding: EdgeInsets.all(isMobile ? 24 : 50),
       decoration: BoxDecoration(
         color: AppColors.primaryNavy,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(isMobile ? 20 : 30),
         boxShadow: [
           BoxShadow(
             color: AppColors.primaryNavy.withAlpha(50),
@@ -473,15 +484,16 @@ class _ContactScreenState extends State<ContactScreen> {
   }
 
   Widget _buildFranchiseForm() {
+    final isMobile = MediaQuery.of(context).size.width < 768;
     return Center(
       child: Container(
         constraints: const BoxConstraints(
           maxWidth: 800,
         ), // Limit width for better readability on desktop
-        padding: const EdgeInsets.all(50),
+        padding: EdgeInsets.all(isMobile ? 20 : 50),
         decoration: BoxDecoration(
           color: const Color(0xFFF8F9FC), // Light Premium Grey Background
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(isMobile ? 20 : 30),
           border: Border.all(color: Colors.grey.shade200),
           boxShadow: [
             BoxShadow(
