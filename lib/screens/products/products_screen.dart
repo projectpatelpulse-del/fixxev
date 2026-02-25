@@ -195,13 +195,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
       _scrollCarouselToSelected(categoryId);
 
+      final isMobile = MediaQuery.of(context).size.width < 1024;
       Scrollable.ensureVisible(
         key.currentContext!,
         duration: const Duration(milliseconds: 600),
         curve: Curves.easeInOut,
-        alignment: 0.08, // Align header slightly below the sticky header
+        alignment: isMobile ? 0.15 : 0.08,
       ).then((_) {
-        // Delay re-enabling spy to prevent scroll jump interference
         Future.delayed(const Duration(milliseconds: 150), () {
           if (mounted) setState(() => _isAutoScrolling = false);
         });
@@ -242,22 +242,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
           if (prods.length < initialLimit) _hasMore = false;
         });
 
-        // Initialize keys
         for (var cat in cats) {
           final id = (cat['_id'] ?? cat['id'])?.toString();
           if (id != null) _categoryKeys[id] = GlobalKey();
         }
 
-        // Wait for frame to render then scroll
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           final key = _categoryKeys[targetCategoryId];
           if (key != null && key.currentContext != null) {
+            final isMobile = MediaQuery.of(context).size.width < 1024;
             Scrollable.ensureVisible(
               key.currentContext!,
               duration: const Duration(milliseconds: 400),
               curve: Curves.easeOut,
-              alignment: 0.08,
+              alignment: isMobile ? 0.15 : 0.08,
             );
           }
         });
@@ -562,7 +561,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Widget _buildCategoryItem(String? id, String name) {
     final isSelected = _selectedCategoryId == id;
     return InkWell(
-      onTap: () => _filterByCategory(id),
+      onTap: () {
+        if (Scaffold.of(context).isDrawerOpen) {
+          Navigator.pop(context);
+        }
+        _filterByCategory(id);
+      },
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
