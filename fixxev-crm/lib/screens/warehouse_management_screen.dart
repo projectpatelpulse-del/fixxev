@@ -649,82 +649,170 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
   }
 
   void _showInitialStockDialog() {
-    final quantityController = TextEditingController();
-    final binController = TextEditingController();
-    String? selectedProductId;
     String? selectedWarehouseId;
+    List<Map<String, dynamic>> entries = [
+      {
+        'productId': null,
+        'quantityController': TextEditingController(text: '0'),
+        'binController': TextEditingController(),
+      }
+    ];
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setStateDialog) => AlertDialog(
-          title: const Text('Initialize Stock'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Product'),
-                value: selectedProductId,
-                items: _products.map((p) {
-                  return DropdownMenuItem<String>(
-                    value: p['_id'],
-                    child: Text(p['name']),
-                  );
-                }).toList(),
-                onChanged: (val) =>
-                    setStateDialog(() => selectedProductId = val),
+          title: const Text('Bulk Initialize Stock'),
+          content: SizedBox(
+            width: 600,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    decoration: const InputDecoration(
+                      labelText: 'Select Warehouse',
+                      border: OutlineInputBorder(),
+                    ),
+                    value: selectedWarehouseId,
+                    items: _warehouses.map((w) {
+                      return DropdownMenuItem<String>(
+                        value: w['_id'],
+                        child: Text(w['name']),
+                      );
+                    }).toList(),
+                    onChanged: (val) =>
+                        setStateDialog(() => selectedWarehouseId = val),
+                  ),
+                  const SizedBox(height: 24),
+                  const Row(
+                    children: [
+                      Expanded(flex: 3, child: Text('Product')),
+                      SizedBox(width: 8),
+                      Expanded(flex: 1, child: Text('Qty')),
+                      SizedBox(width: 8),
+                      Expanded(flex: 2, child: Text('Bin Location')),
+                      SizedBox(width: 48),
+                    ],
+                  ),
+                  const Divider(),
+                  ...entries.asMap().entries.map((entryMap) {
+                    int idx = entryMap.key;
+                    var item = entryMap.value;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              hint: const Text('Select Product'),
+                              value: item['productId'],
+                              underline: const SizedBox(),
+                              items: _products.map((p) {
+                                return DropdownMenuItem<String>(
+                                  value: p['_id'],
+                                  child: Text(p['name'],
+                                      overflow: TextOverflow.ellipsis),
+                                );
+                              }).toList(),
+                              onChanged: (val) =>
+                                  setStateDialog(() => item['productId'] = val),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 1,
+                            child: TextField(
+                              controller: item['quantityController'],
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 2,
+                            child: TextField(
+                              controller: item['binController'],
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                                hintText: 'Bin',
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: entries.length > 1
+                                ? () =>
+                                    setStateDialog(() => entries.removeAt(idx))
+                                : null,
+                            icon: const Icon(Icons.remove_circle_outline,
+                                color: Colors.red),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: () {
+                      setStateDialog(() {
+                        entries.add({
+                          'productId': null,
+                          'quantityController':
+                              TextEditingController(text: '0'),
+                          'binController': TextEditingController(),
+                        });
+                      });
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Another Product'),
+                  ),
+                ],
               ),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Warehouse'),
-                value: selectedWarehouseId,
-                items: _warehouses.map((w) {
-                  return DropdownMenuItem<String>(
-                    value: w['_id'],
-                    child: Text(w['name']),
-                  );
-                }).toList(),
-                onChanged: (val) =>
-                    setStateDialog(() => selectedWarehouseId = val),
-              ),
-              TextField(
-                controller: quantityController,
-                decoration:
-                    const InputDecoration(labelText: 'Initial Quantity'),
-                keyboardType: TextInputType.number,
-              ),
-              TextField(
-                controller: binController,
-                decoration: const InputDecoration(labelText: 'Bin Location'),
-              ),
-            ],
+            ),
           ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('Cancel')),
             ElevatedButton(
-              onPressed:
-                  selectedProductId == null || selectedWarehouseId == null
-                      ? null
-                      : () async {
-                          try {
-                            await _api.adjustStock({
-                              'productId': selectedProductId,
-                              'warehouseId': selectedWarehouseId,
-                              'quantity': int.parse(quantityController.text),
-                              'type': 'Restock',
-                              'notes': 'Initial Stock Entry',
-                              'binLocation': binController.text,
-                            });
-                            Navigator.pop(ctx);
-                            _loadData();
-                          } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Error: $e')),
-                            );
-                          }
-                        },
-              child: const Text('Add Stock'),
+              onPressed: selectedWarehouseId == null ||
+                      entries.any((e) => e['productId'] == null)
+                  ? null
+                  : () async {
+                      try {
+                        await _api.bulkAdjustStock({
+                          'warehouseId': selectedWarehouseId,
+                          'type': 'Restock',
+                          'notes': 'Bulk Initial Entry',
+                          'items': entries
+                              .map((e) => {
+                                    'productId': e['productId'],
+                                    'quantity':
+                                        int.parse(e['quantityController'].text),
+                                    'binLocation': e['binController'].text,
+                                  })
+                              .toList(),
+                        });
+                        Navigator.pop(ctx);
+                        _loadData();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content:
+                                  Text('Bulk stock initialization successful')),
+                        );
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Error: $e')),
+                        );
+                      }
+                    },
+              child: const Text('Initialize All'),
             ),
           ],
         ),

@@ -425,6 +425,19 @@ class ApiService {
     }
   }
 
+  Future<dynamic> bulkAdjustStock(Map<String, dynamic> data) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/inventory/bulk-adjust'),
+      headers: await _getHeaders(),
+      body: json.encode(data),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed bulk adjustment: ${response.statusCode}');
+    }
+  }
+
   Future<dynamic> transferStock(Map<String, dynamic> data) async {
     final response = await http.post(
       Uri.parse('$baseUrl/inventory/transfer'),

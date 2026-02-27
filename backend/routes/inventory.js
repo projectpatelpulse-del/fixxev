@@ -30,15 +30,16 @@ router.get('/', async (req, res) => {
 // Adjust stock (Increment/Decrement)
 router.post('/adjust', auth, async (req, res) => {
     try {
-        const { productId, warehouseId, quantity, type, notes, performedBy } = req.body;
+        const { productId, warehouseId, quantity, type, notes, performedBy, binLocation } = req.body;
 
         let inventory = await Inventory.findOne({ productId, warehouseId });
 
         if (!inventory) {
-            inventory = new Inventory({ productId, warehouseId, quantity: 0 });
+            inventory = new Inventory({ productId, warehouseId, quantity: 0, binLocation });
+        } else if (binLocation !== undefined) {
+            inventory.binLocation = binLocation;
         }
 
-        const oldQuantity = inventory.quantity;
         inventory.quantity += quantity;
 
         if (inventory.quantity < 0) {
@@ -58,12 +59,60 @@ router.post('/adjust', auth, async (req, res) => {
         });
         await movement.save();
 
-        // Update global product stock count (total across all warehouses)
+        // Update global product stock count
         const allInventory = await Inventory.find({ productId });
         const totalStock = allInventory.reduce((acc, curr) => acc + curr.quantity, 0);
         await NewProduct.findByIdAndUpdate(productId, { stock: totalStock });
 
         res.json({ inventory, movement });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+// Bulk adjust stock
+router.post('/bulk-adjust', auth, async (req, res) => {
+    try {
+        const { warehouseId, items, type, notes, performedBy } = req.body;
+        // items: [{ productId, quantity, binLocation }]
+
+        const movements = [];
+        for (const item of req.body.items) {
+            let inventory = await Inventory.findOne({ productId: item.productId, warehouseId });
+
+            if (!inventory) {
+                inventory = new Inventory({
+                    productId: item.productId,
+                    warehouseId,
+                    quantity: 0,
+                    binLocation: item.binLocation
+                });
+            } else if (item.binLocation !== undefined) {
+                inventory.binLocation = item.binLocation;
+            }
+
+            inventory.quantity += item.quantity;
+            await inventory.save();
+
+            // Log movement
+            const movement = new StockMovement({
+                productId: item.productId,
+                toWarehouseId: warehouseId,
+                type: type || 'Bulk Adjustment',
+                quantity: item.quantity,
+                notes: notes || 'Bulk Operation',
+                performedBy
+            });
+            await movement.save();
+            movements.push(movement);
+
+            // Update global product stock
+            const allInventory = await Inventory.find({ productId: item.productId });
+            const totalStock = allInventory.reduce((acc, curr) => acc + curr.quantity, 0);
+            await NewProduct.findByIdAndUpdate(item.productId, { stock: totalStock });
+        }
+
+        res.json({ message: 'Bulk adjustment successful', count: movements.length });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
