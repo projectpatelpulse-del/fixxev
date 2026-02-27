@@ -9,10 +9,13 @@ const auth = require('../middleware/auth');
 // Get all inventory levels
 router.get('/', async (req, res) => {
     try {
-        const { warehouseId, productId } = req.query;
+        const { warehouseId, productId, onlyLowStock } = req.query;
         let query = {};
         if (warehouseId) query.warehouseId = warehouseId;
         if (productId) query.productId = productId;
+        if (onlyLowStock === 'true') {
+            query.$expr = { $lte: ['$quantity', '$minStockLevel'] };
+        }
 
         const inventory = await Inventory.find(query)
             .populate('productId', 'name image price')

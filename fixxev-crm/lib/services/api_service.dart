@@ -385,11 +385,14 @@ class ApiService {
   }
 
   Future<List<dynamic>> getInventory(
-      {String? warehouseId, String? productId}) async {
+      {String? warehouseId,
+      String? productId,
+      bool onlyLowStock = false}) async {
     String url = '$baseUrl/inventory';
     List<String> params = [];
     if (warehouseId != null) params.add('warehouseId=$warehouseId');
     if (productId != null) params.add('productId=$productId');
+    if (onlyLowStock) params.add('onlyLowStock=true');
     if (params.isNotEmpty) url += '?${params.join('&')}';
 
     final response = await http.get(Uri.parse(url));

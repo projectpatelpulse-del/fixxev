@@ -23,6 +23,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
   List<dynamic> _inventory = [];
   List<dynamic> _movements = [];
   List<dynamic> _products = [];
+  bool _showLowStockOnly = false;
 
   @override
   void initState() {
@@ -35,7 +36,8 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
     setState(() => _isLoading = true);
     try {
       final warehouses = await _api.getWarehouses();
-      final inventory = await _api.getInventory();
+      final inventory =
+          await _api.getInventory(onlyLowStock: _showLowStockOnly);
       final movements = await _api.getStockMovements();
       final products = await _api.getProducts();
 
@@ -245,47 +247,91 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
   }
 
   Widget _buildInventoryTab() {
-    return _inventory.isEmpty
-        ? const Center(child: Text('No stock data available'))
-        : SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[200]!),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              const Text('Low Stock Only',
+                  style: TextStyle(fontWeight: FontWeight.w500)),
+              Switch(
+                value: _showLowStockOnly,
+                onChanged: (val) {
+                  setState(() => _showLowStockOnly = val);
+                  _loadData();
+                },
+                activeColor: Colors.red,
               ),
-              child: DataTable(
-                columns: const [
-                  DataColumn(label: Text('Product')),
-                  DataColumn(label: Text('Warehouse')),
-                  DataColumn(label: Text('Quantity')),
-                  DataColumn(label: Text('Bin Location')),
-                  DataColumn(label: Text('Actions')),
-                ],
-                rows: _inventory.map((i) {
-                  return DataRow(cells: [
-                    DataCell(Text(i['productId']?['name'] ?? 'Unknown')),
-                    DataCell(Text(i['warehouseId']?['name'] ?? 'Unknown')),
-                    DataCell(Text('${i['quantity']}')),
-                    DataCell(Text(i['binLocation'] ?? 'N/A')),
-                    DataCell(Row(
-                      children: [
-                        IconButton(
-                            onPressed: () => _showTransferDialog(i),
-                            icon: const Icon(Icons.swap_horiz,
-                                color: Colors.blue)),
-                        IconButton(
-                            onPressed: () => _showAdjustStockDialog(i),
-                            icon: const Icon(Icons.add_circle_outline,
-                                color: Colors.green)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _inventory.isEmpty
+              ? const Center(child: Text('No stock data matching filters'))
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.grey[200]!),
+                    ),
+                    child: DataTable(
+                      horizontalMargin: 20,
+                      columnSpacing: 40,
+                      columns: const [
+                        DataColumn(label: Text('Product')),
+                        DataColumn(label: Text('Warehouse')),
+                        DataColumn(label: Text('Quantity')),
+                        DataColumn(label: Text('Bin Location')),
+                        DataColumn(label: Text('Actions')),
                       ],
-                    )),
-                  ]);
-                }).toList(),
-              ),
-            ),
-          );
+                      rows: _inventory.map((i) {
+                        final bool isLowStock =
+                            (i['quantity'] ?? 0) <= (i['minStockLevel'] ?? 10);
+                        return DataRow(cells: [
+                          DataCell(Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(i['productId']?['name'] ?? 'Unknown'),
+                              if (isLowStock) ...[
+                                const SizedBox(width: 8),
+                                const Icon(Icons.warning_amber_rounded,
+                                    color: Colors.red, size: 16),
+                              ],
+                            ],
+                          )),
+                          DataCell(
+                              Text(i['warehouseId']?['name'] ?? 'Unknown')),
+                          DataCell(Text('${i['quantity']}',
+                              style: TextStyle(
+                                  color: isLowStock ? Colors.red : null,
+                                  fontWeight: isLowStock
+                                      ? FontWeight.bold
+                                      : FontWeight.normal))),
+                          DataCell(Text(i['binLocation'] ?? 'N/A')),
+                          DataCell(Row(
+                            children: [
+                              IconButton(
+                                  onPressed: () => _showTransferDialog(i),
+                                  icon: const Icon(Icons.swap_horiz,
+                                      color: Colors.blue)),
+                              IconButton(
+                                  onPressed: () => _showAdjustStockDialog(i),
+                                  icon: const Icon(Icons.add_circle_outline,
+                                      color: Colors.green)),
+                            ],
+                          )),
+                        ]);
+                      }).toList(),
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
   }
 
   Widget _buildMovementsTab() {

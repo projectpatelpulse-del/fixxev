@@ -499,9 +499,21 @@ class _ProductTableState extends State<ProductTable> {
             product: product,
             onUpdate: _fetchProducts,
           );
+        } else if (value == 'stock') {
+          _showStockBreakdown(product);
         }
       },
       itemBuilder: (context) => [
+        const PopupMenuItem(
+          value: 'stock',
+          child: Row(
+            children: [
+              Icon(Icons.warehouse_outlined, size: 16, color: Colors.blue),
+              SizedBox(width: 8),
+              Text('Stock Breakdown', style: TextStyle(color: Colors.blue))
+            ],
+          ),
+        ),
         const PopupMenuItem(
           value: 'edit',
           child: Row(
@@ -523,6 +535,53 @@ class _ProductTableState extends State<ProductTable> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showStockBreakdown(dynamic product) async {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Stock Breakdown: ${product['name']}'),
+        content: FutureBuilder<List<dynamic>>(
+          future: _apiService.getInventory(productId: product['_id']),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const SizedBox(
+                  height: 100,
+                  child: Center(child: CircularProgressIndicator()));
+            }
+            if (snapshot.hasError) return Text('Error: ${snapshot.error}');
+
+            final data = snapshot.data ?? [];
+            if (data.isEmpty) {
+              return const Text(
+                  'This product is not assigned to any warehouse.');
+            }
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Divider(),
+                ...data.map((i) => ListTile(
+                      title: Text(i['warehouseId']?['name'] ?? 'Warehouse'),
+                      trailing: Text('${i['quantity']}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 16)),
+                      subtitle: i['binLocation'] != null
+                          ? Text('Bin: ${i['binLocation']}')
+                          : null,
+                    )),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'))
+        ],
+      ),
     );
   }
 }
