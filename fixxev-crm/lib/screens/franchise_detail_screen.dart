@@ -185,7 +185,7 @@ class _FranchiseDetailScreenState extends State<FranchiseDetailScreen>
           if (Responsive.isDesktop(context))
             Row(
               children: [
-                _buildHeaderStat('Valuation', '\$0', AppColors.primary,
+                _buildHeaderStat('Valuation', '₹0', AppColors.primary,
                     Icons.account_balance_wallet_outlined),
                 const SizedBox(width: 16),
                 _buildHeaderStat('Inventory', '${_calculateTotalStock()} Units',

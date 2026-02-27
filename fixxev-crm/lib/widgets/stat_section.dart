@@ -3,24 +3,28 @@ import '../constants/colors.dart';
 
 class StatSection extends StatelessWidget {
   final String totalProducts;
-  final String availableStock;
+  final String inStock;
   final String lowStock;
   final String outOfStock;
+  final String activeFranchise;
+  final String warehouseCount;
 
   const StatSection({
     super.key,
     this.totalProducts = '...',
-    this.availableStock = '...',
+    this.inStock = '...',
     this.lowStock = '...',
     this.outOfStock = '...',
+    this.activeFranchise = '...',
+    this.warehouseCount = '...',
   });
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        int crossAxisCount = 4;
-        if (constraints.maxWidth < 600) {
+        int crossAxisCount = 3;
+        if (constraints.maxWidth < 650) {
           crossAxisCount = 1;
         } else if (constraints.maxWidth < 1100) {
           crossAxisCount = 2;
@@ -32,22 +36,38 @@ class StatSection extends StatelessWidget {
           crossAxisCount: crossAxisCount,
           crossAxisSpacing: 16,
           mainAxisSpacing: 16,
-          childAspectRatio: crossAxisCount == 1 ? 2.5 : 1.8,
+          childAspectRatio: crossAxisCount == 1 ? 2.5 : 2.4,
           children: [
             StatCard(
               title: 'Total Products',
               value: totalProducts,
-              percentage: '+0.51%', // TODO: Calculate change
+              percentage: '+0.51%',
               isPositive: true,
               backgroundColor: AppColors.primary,
               isFilled: true,
             ),
             StatCard(
               title: 'Available Stock',
-              value: availableStock,
+              value: inStock,
               percentage: '-4.24%',
               isPositive: false,
               backgroundColor: AppColors.secondary,
+              isFilled: true,
+            ),
+            StatCard(
+              title: 'Active Franchise',
+              value: activeFranchise,
+              percentage: '+2.1%',
+              isPositive: true,
+              backgroundColor: Colors.blue.shade700,
+              isFilled: true,
+            ),
+            StatCard(
+              title: 'Warehouse',
+              value: warehouseCount,
+              percentage: '+0.0%',
+              isPositive: true,
+              backgroundColor: Colors.indigo.shade700,
               isFilled: true,
             ),
             StatCard(

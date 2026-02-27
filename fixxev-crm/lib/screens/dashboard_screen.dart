@@ -4,8 +4,6 @@ import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/stat_section.dart';
 import '../widgets/charts_section.dart';
-import '../widgets/restock_section.dart';
-import '../widgets/product_table.dart';
 import '../widgets/right_panel.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
@@ -28,7 +26,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<dynamic> _notifications = [];
   bool _isLoading = true;
   StreamSubscription? _notifSubscription;
-  String _searchQuery = '';
 
   @override
   void initState() {
@@ -79,11 +76,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final bool isDesktop = Responsive.isDesktop(context);
     final bool isMobile = Responsive.isMobile(context);
-    final bool isTablet = Responsive.isTablet(context);
 
     // Default values if API fails or is loading
     final totalProducts = _stats['totalProducts']?.toString() ?? '...';
-    final availableStock = _stats['availableStock']?.toString() ?? '...';
+    final inStock = _stats['availableStock']?.toString() ?? '...';
     final lowStock = _stats['lowStock']?.toString() ?? '...';
     final outOfStock = _stats['outOfStock']?.toString() ?? '...';
 
@@ -140,45 +136,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     }
                                   },
                                   onSearch: (query) {
-                                    setState(() {
-                                      _searchQuery = query;
-                                    });
+                                    // Search functionality removed from dashboard
                                   },
                                 ),
                                 const SizedBox(height: 24),
                                 StatSection(
                                   totalProducts: totalProducts,
-                                  availableStock: availableStock,
+                                  inStock: inStock,
                                   lowStock: lowStock,
                                   outOfStock: outOfStock,
+                                  activeFranchise:
+                                      _stats['activeFranchiseCount']
+                                              ?.toString() ??
+                                          '0',
+                                  warehouseCount:
+                                      _stats['warehouseCount']?.toString() ??
+                                          '0',
                                 ),
                                 const SizedBox(height: 24),
                                 ChartsSection(
                                   ordersData: _stats['ordersChartData'],
                                 ),
                                 const SizedBox(height: 24),
-                                if (isMobile || isTablet)
-                                  Column(
-                                    children: [
-                                      const RestockSection(),
-                                      const SizedBox(height: 24),
-                                      ProductTable(searchQuery: _searchQuery),
-                                    ],
-                                  )
-                                else
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Expanded(
-                                          flex: 2, child: RestockSection()),
-                                      const SizedBox(width: 24),
-                                      Expanded(
-                                          flex: 3,
-                                          child: ProductTable(
-                                              searchQuery: _searchQuery)),
-                                    ],
-                                  ),
                                 if (!isDesktop) ...[
                                   const SizedBox(height: 24),
                                   RightPanel(

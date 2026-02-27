@@ -5,6 +5,7 @@ import '../widgets/dashboard_header.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
 import 'franchise_detail_screen.dart';
+import '../widgets/franchise_dialogs.dart';
 
 class StoresScreen extends StatefulWidget {
   const StoresScreen({super.key});
@@ -44,6 +45,60 @@ class _StoresScreenState extends State<StoresScreen> {
     } catch (e) {
       debugPrint('Error fetching stores: $e');
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _createFranchise(Map<String, dynamic> data) async {
+    try {
+      await _apiService.createStore(data);
+      _fetchStores();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Franchise created successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error creating franchise: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _updateFranchise(String id, Map<String, dynamic> data) async {
+    try {
+      await _apiService.updateStore(id, data);
+      _fetchStores();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Franchise updated successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error updating franchise: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteFranchise(String id) async {
+    try {
+      await _apiService.deleteStore(id);
+      _fetchStores();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Franchise deleted successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error deleting franchise: $e')),
+        );
+      }
     }
   }
 
@@ -92,7 +147,10 @@ class _StoresScreenState extends State<StoresScreen> {
             ),
             if (!isMobile)
               ElevatedButton.icon(
-                onPressed: () {},
+                onPressed: () {
+                  FranchiseDialogs.showFranchiseDialog(context,
+                      onSave: _createFranchise);
+                },
                 icon: const Icon(Icons.add_business_outlined,
                     color: Colors.white, size: 20),
                 label: const Text('Add New Franchise',
@@ -205,6 +263,32 @@ class _StoresScreenState extends State<StoresScreen> {
                     ),
                     const SizedBox(height: 32),
                     _buildPageHeader(isMobile),
+                    if (isMobile) ...[
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            FranchiseDialogs.showFranchiseDialog(context,
+                                onSave: _createFranchise);
+                          },
+                          icon: const Icon(Icons.add_business_outlined,
+                              color: Colors.white, size: 20),
+                          label: const Text('Add New Franchise',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14)),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     _isLoading
                         ? const Center(
@@ -249,7 +333,7 @@ class _StoresScreenState extends State<StoresScreen> {
                                             '${store['inventoryCount'] ?? 0} Units',
                                         techs:
                                             '${store['techCount'] ?? 0} Techs',
-                                        value: '\$0', // Placeholder
+                                        value: '₹0', // Placeholder
                                         status: store['status'] ?? 'Active',
                                         imageColor: AppColors.primary,
                                         onTap: () {
@@ -262,6 +346,17 @@ class _StoresScreenState extends State<StoresScreen> {
                                               ),
                                             ),
                                           );
+                                        },
+                                        onEdit: () {
+                                          FranchiseDialogs.showFranchiseDialog(
+                                            context,
+                                            franchise: store,
+                                            onSave: (data) => _updateFranchise(
+                                                store['_id'], data),
+                                          );
+                                        },
+                                        onDelete: () {
+                                          _deleteFranchise(store['_id']);
                                         },
                                       );
                                     },
@@ -291,6 +386,8 @@ class StoreCard extends StatefulWidget {
   final String status;
   final Color imageColor;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   const StoreCard({
     super.key,
@@ -305,6 +402,8 @@ class StoreCard extends StatefulWidget {
     required this.status,
     required this.imageColor,
     required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   @override
@@ -405,6 +504,65 @@ class _StoreCardState extends State<StoreCard> {
                       ),
                     ),
                     _buildStatusBadge(widget.status),
+                    const SizedBox(width: 8),
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert,
+                          size: 20, color: AppColors.textGray),
+                      padding: EdgeInsets.zero,
+                      onSelected: (value) {
+                        if (value == 'edit') {
+                          widget.onEdit();
+                        } else if (value == 'delete') {
+                          showDialog(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Delete Franchise'),
+                              content: const Text(
+                                  'Are you sure you want to delete this franchise? This action cannot be undone.'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('Cancel'),
+                                ),
+                                TextButton(
+                                  onPressed: () {
+                                    widget.onDelete();
+                                    Navigator.pop(context);
+                                  },
+                                  child: const Text('Delete',
+                                      style: TextStyle(color: AppColors.error)),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit_outlined,
+                                  size: 18, color: AppColors.primary),
+                              SizedBox(width: 12),
+                              Text('Edit Details'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline,
+                                  size: 18, color: AppColors.error),
+                              SizedBox(width: 12),
+                              Text('Delete Franchise',
+                                  style: TextStyle(color: AppColors.error)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
                 const SizedBox(height: 20),

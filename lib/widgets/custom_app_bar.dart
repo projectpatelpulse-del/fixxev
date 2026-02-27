@@ -28,7 +28,7 @@ class CustomAppBar extends StatefulWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(80); // Maintain 80 for consistent desktop space
+  Size get preferredSize => const Size.fromHeight(80); // Base height, logic inside build handles mobile transition
 
   @override
   State<CustomAppBar> createState() => _CustomAppBarState();

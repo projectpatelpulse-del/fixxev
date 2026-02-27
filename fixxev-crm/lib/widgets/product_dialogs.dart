@@ -1,0 +1,432 @@
+import 'package:flutter/material.dart';
+import '../constants/colors.dart';
+import '../services/api_service.dart';
+
+class ProductDialogs {
+  static void showEditProduct({
+    required BuildContext context,
+    required Map<String, dynamic> product,
+    required VoidCallback onUpdate,
+  }) {
+    final ApiService api = ApiService();
+    final nameController =
+        TextEditingController(text: product['name']?.toString() ?? '');
+    final priceController =
+        TextEditingController(text: product['price']?.toString() ?? '0');
+    final mrpController =
+        TextEditingController(text: product['mrp']?.toString() ?? '0');
+    final stockController =
+        TextEditingController(text: product['stock']?.toString() ?? '0');
+    final descController =
+        TextEditingController(text: product['description']?.toString() ?? '');
+    final subtitleController =
+        TextEditingController(text: product['subtitle']?.toString() ?? '');
+    final imageController =
+        TextEditingController(text: product['image']?.toString() ?? '');
+
+    String selectedStatus = product['status'] ?? 'In Stock';
+    String? selectedCategoryId = product['categoryId'];
+    String? selectedCategoryName = product['categoryName'];
+    bool isActive = product['isActive'] ?? true;
+
+    List<dynamic> categories = [];
+    bool isLoadingCats = true;
+    bool isSaving = false;
+
+    // Load categories
+    api.getCategories().then((data) {
+      categories = data;
+      isLoadingCats = false;
+      // If we don't have a category assigned, but have categories, default to first?
+      // Actually leave as is if already has one.
+    }).catchError((e) {
+      isLoadingCats = false;
+    });
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(builder: (context, setState) {
+          // Trigger a rebuild when categories load
+          if (isLoadingCats && categories.isEmpty) {
+            api.getCategories().then((data) {
+              if (ctx.mounted) {
+                setState(() {
+                  categories = data;
+                  isLoadingCats = false;
+                });
+              }
+            });
+          }
+
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            child: Container(
+              width: 600,
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
+                  )
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(24),
+                        topRight: Radius.circular(24),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.edit_note,
+                            color: Colors.white, size: 28),
+                        const SizedBox(width: 16),
+                        const Text(
+                          'Edit Product Details',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Body
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildTextField('Product Name', nameController,
+                              Icons.shopping_bag_outlined),
+                          const SizedBox(height: 20),
+                          _buildTextField('Subtitle', subtitleController,
+                              Icons.subtitles_outlined),
+                          const SizedBox(height: 20),
+                          _buildTextField('Image URL', imageController,
+                              Icons.image_outlined),
+                          const SizedBox(height: 8),
+                          if (imageController.text.isNotEmpty)
+                            Center(
+                              child: Container(
+                                height: 100,
+                                width: 100,
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: Colors.grey[100]!),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.network(
+                                    imageController.text,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.broken_image,
+                                        color: Colors.grey),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                  child: _buildTextField('Price (₹)',
+                                      priceController, Icons.payments_outlined,
+                                      isNumber: true)),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                  child: _buildTextField('MRP (₹)',
+                                      mrpController, Icons.money_off_outlined,
+                                      isNumber: true)),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                  child: _buildTextField(
+                                      'Stock Quantity',
+                                      stockController,
+                                      Icons.inventory_2_outlined,
+                                      isNumber: true)),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                  child: _buildDropdownField(
+                                      'Status',
+                                      selectedStatus,
+                                      ['In Stock', 'Low Stock', 'Out of Stock'],
+                                      (val) {
+                                setState(() => selectedStatus = val!);
+                              })),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          if (isLoadingCats)
+                            const Center(
+                                child: Padding(
+                              padding: EdgeInsets.all(16.0),
+                              child: CircularProgressIndicator(),
+                            ))
+                          else
+                            _buildCategoryDropdown(
+                                categories, selectedCategoryId, (id, name) {
+                              setState(() {
+                                selectedCategoryId = id;
+                                selectedCategoryName = name;
+                              });
+                            }),
+                          const SizedBox(height: 20),
+                          _buildTextField('Description', descController,
+                              Icons.description_outlined,
+                              maxLines: 4),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Text('Is Active',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.bold)),
+                              const SizedBox(width: 8),
+                              Switch(
+                                value: isActive,
+                                activeColor: AppColors.primary,
+                                onChanged: (val) =>
+                                    setState(() => isActive = val),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Footer
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(context),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: const Text('Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: isSaving
+                                ? null
+                                : () async {
+                                    setState(() => isSaving = true);
+                                    try {
+                                      final Map<String, dynamic> updateData = {
+                                        'name': nameController.text,
+                                        'subtitle': subtitleController.text,
+                                        'price': double.tryParse(
+                                                priceController.text) ??
+                                            19.9,
+                                        'mrp': double.tryParse(
+                                                mrpController.text) ??
+                                            29.9,
+                                        'stock': int.tryParse(
+                                                stockController.text) ??
+                                            10,
+                                        'status': selectedStatus,
+                                        'categoryId': selectedCategoryId,
+                                        'categoryName': selectedCategoryName,
+                                        'description': descController.text,
+                                        'image': imageController.text,
+                                        'isActive': isActive,
+                                      };
+
+                                      await api.updateProduct(
+                                          product['_id'], updateData);
+                                      if (context.mounted) {
+                                        Navigator.pop(context);
+                                        onUpdate();
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                              content: Text(
+                                                  'Product updated successfully!')),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(content: Text('Error: $e')),
+                                        );
+                                      }
+                                    } finally {
+                                      if (ctx.mounted)
+                                        setState(() => isSaving = false);
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: isSaving
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                        color: Colors.white, strokeWidth: 2))
+                                : const Text('Save Changes',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        });
+      },
+    );
+  }
+
+  static Widget _buildTextField(
+      String label, TextEditingController controller, IconData icon,
+      {bool isNumber = false, int maxLines = 1}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.textGray)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+          maxLines: maxLines,
+          decoration: InputDecoration(
+            prefixIcon: Icon(icon, size: 20, color: AppColors.primary),
+            filled: true,
+            fillColor: Colors.grey[50],
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[200]!),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[200]!),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static Widget _buildDropdownField(String label, String value,
+      List<String> items, Function(String?) onChanged) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.textGray)),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: Colors.grey[50],
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: items.contains(value) ? value : items.first,
+              isExpanded: true,
+              items: items
+                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .toList(),
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static Widget _buildCategoryDropdown(List<dynamic> categories,
+      String? selectedId, Function(String, String) onSelected) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Category',
+            style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.textGray)),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: Colors.grey[50],
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey[200]!),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: selectedId,
+              hint: const Text('Select Category'),
+              isExpanded: true,
+              items: categories
+                  .map((e) => DropdownMenuItem(
+                        value: e['_id'].toString(),
+                        child: Text(e['name'].toString()),
+                      ))
+                  .toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  final cat =
+                      categories.firstWhere((element) => element['_id'] == val);
+                  onSelected(val, cat['name']);
+                }
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

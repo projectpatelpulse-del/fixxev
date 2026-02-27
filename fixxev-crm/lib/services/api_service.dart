@@ -7,9 +7,9 @@ class ApiService {
     const envUrl = String.fromEnvironment('API_URL');
     if (envUrl.isNotEmpty) return envUrl;
 
-    // Check if we are running in a web environment and if we are not on localhost
-    // This is a common pattern to auto-switch between dev/prod
-    return 'https://api.fixxev.in/api';
+    // Default to local development server if no environment variable is set
+    // Port 5001 matches the backend server running in the terminal
+    return 'http://localhost:5001/api';
   }
 
   // --- Auth ---
@@ -100,10 +100,21 @@ class ApiService {
   }
 
   // --- Products ---
-  Future<List<dynamic>> getProducts({String? search}) async {
+  Future<List<dynamic>> getProducts(
+      {String? search, String? categoryId, bool onlyActive = false}) async {
     String url = '$baseUrl/new-products';
+    List<String> params = [];
     if (search != null && search.isNotEmpty) {
-      url += '?search=$search';
+      params.add('search=$search');
+    }
+    if (categoryId != null && categoryId.isNotEmpty) {
+      params.add('categoryId=$categoryId');
+    }
+    if (onlyActive) {
+      params.add('onlyActiveCategories=true');
+    }
+    if (params.isNotEmpty) {
+      url += '?${params.join('&')}';
     }
     final response = await http.get(Uri.parse(url));
     if (response.statusCode == 200) {
@@ -118,6 +129,35 @@ class ApiService {
     final response = await http.delete(Uri.parse('$baseUrl/new-products/$id'));
     if (response.statusCode != 200) {
       throw Exception('Failed to delete product');
+    }
+  }
+
+  Future<dynamic> createProduct(Map<String, dynamic> productData) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/new-products'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(productData),
+    );
+
+    if (response.statusCode == 201) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to create product: ${response.body}');
+    }
+  }
+
+  Future<dynamic> updateProduct(
+      String id, Map<String, dynamic> productData) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/new-products/$id'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(productData),
+    );
+
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to update product: ${response.body}');
     }
   }
 
@@ -185,6 +225,92 @@ class ApiService {
       return json.decode(response.body);
     } else {
       throw Exception('Failed to load store detail');
+    }
+  }
+
+  Future<dynamic> createStore(Map<String, dynamic> storeData) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/stores'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(storeData),
+    );
+    if (response.statusCode == 201) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to create franchise: ${response.body}');
+    }
+  }
+
+  Future<dynamic> updateStore(String id, Map<String, dynamic> storeData) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/stores/$id'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(storeData),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to update franchise: ${response.body}');
+    }
+  }
+
+  Future<void> deleteStore(String id) async {
+    final response = await http.delete(Uri.parse('$baseUrl/stores/$id'));
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete franchise');
+    }
+  }
+
+  Future<List<dynamic>> getCategories() async {
+    final response = await http.get(Uri.parse('$baseUrl/categories'));
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load categories');
+    }
+  }
+
+  Future<dynamic> createCategory(Map<String, dynamic> categoryData) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/categories'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(categoryData),
+    );
+    if (response.statusCode == 201) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to create category: ${response.body}');
+    }
+  }
+
+  Future<dynamic> updateCategory(
+      String id, Map<String, dynamic> categoryData) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/categories/$id'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(categoryData),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to update category: ${response.body}');
+    }
+  }
+
+  Future<void> deleteCategory(String id) async {
+    final response = await http.delete(Uri.parse('$baseUrl/categories/$id'));
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete category');
+    }
+  }
+
+  Future<dynamic> toggleCategoryStatus(String id) async {
+    final response =
+        await http.patch(Uri.parse('$baseUrl/categories/$id/toggle-status'));
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to toggle category status');
     }
   }
 

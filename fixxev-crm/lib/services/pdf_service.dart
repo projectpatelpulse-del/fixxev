@@ -9,8 +9,9 @@ class PdfService {
   static const PdfColor lightGreen = PdfColor.fromInt(0xFFE8F5E9);
   static const PdfColor lightGray = PdfColor.fromInt(0xFFF5F5F5);
 
-  Future<Uint8List> generatePurchaseInvoice(
-      Map<String, dynamic> invoiceData) async {
+  Future<Uint8List> generatePurchaseInvoice(Map<String, dynamic> invoiceData,
+      {String title = 'INVOICE'}) async {
+    invoiceData['invoiceTitle'] = title;
     final pdf = pw.Document();
 
     // Load logo if exists
@@ -32,16 +33,16 @@ class PdfService {
         build: (pw.Context context) {
           return [
             // HEADER SECTION
-            _buildHeader(logo, invoiceData, font, fontBold),
+            _buildHeader(logo, invoiceData, font, fontBold, title: title),
             pw.SizedBox(height: 5),
 
             // BILLING INFO
-            _buildBillingInfo(invoiceData, font, fontBold),
+            _buildBillingInfo(invoiceData, font, fontBold, title: title),
             pw.SizedBox(height: 15),
 
             // ITEMS TABLE
             _buildItemsTable(invoiceData['items'] ?? [], font, fontBold,
-                invoiceData['currency'] ?? '\$'),
+                invoiceData['currency'] ?? '₹'),
             pw.SizedBox(height: 20),
 
             // FOOTER INFO (Payment, Summary, Signature)
@@ -57,7 +58,8 @@ class PdfService {
   }
 
   pw.Widget _buildHeader(pw.ImageProvider? logo, Map<String, dynamic> data,
-      pw.Font font, pw.Font fontBold) {
+      pw.Font font, pw.Font fontBold,
+      {String title = 'INVOICE'}) {
     return pw.Container(
       height: 140,
       padding: const pw.EdgeInsets.symmetric(vertical: 0),
@@ -78,7 +80,7 @@ class PdfService {
             mainAxisSize: pw.MainAxisSize.min,
             children: [
               pw.Text(
-                'INVOICE',
+                title,
                 style: pw.TextStyle(
                   font: fontBold,
                   fontSize: 32,
@@ -88,7 +90,10 @@ class PdfService {
               pw.SizedBox(height: 10),
               pw.Row(
                 children: [
-                  pw.Text('Invoice Number: ',
+                  pw.Text(
+                      title == 'PROFORMA INVOICE'
+                          ? 'Proforma No: '
+                          : 'Invoice Number: ',
                       style: pw.TextStyle(
                           font: font, fontSize: 10, color: brandingBlue)),
                   pw.Text(data['invoiceNumber'] ?? '#123456',
@@ -106,6 +111,28 @@ class PdfService {
                           font: fontBold, fontSize: 10, color: brandingBlue)),
                 ],
               ),
+              if (data['placeOfSupply'] != null)
+                pw.Row(
+                  children: [
+                    pw.Text('Place of Supply: ',
+                        style: pw.TextStyle(
+                            font: font, fontSize: 10, color: brandingBlue)),
+                    pw.Text(data['placeOfSupply'],
+                        style: pw.TextStyle(
+                            font: fontBold, fontSize: 10, color: brandingBlue)),
+                  ],
+                ),
+              if (data['validity'] != null)
+                pw.Row(
+                  children: [
+                    pw.Text('Validity: ',
+                        style: pw.TextStyle(
+                            font: font, fontSize: 10, color: brandingBlue)),
+                    pw.Text(data['validity'],
+                        style: pw.TextStyle(
+                            font: fontBold, fontSize: 10, color: brandingBlue)),
+                  ],
+                ),
             ],
           ),
         ],
@@ -114,7 +141,8 @@ class PdfService {
   }
 
   pw.Widget _buildBillingInfo(
-      Map<String, dynamic> data, pw.Font font, pw.Font fontBold) {
+      Map<String, dynamic> data, pw.Font font, pw.Font fontBold,
+      {String title = 'INVOICE'}) {
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -134,6 +162,9 @@ class PdfService {
                 style: pw.TextStyle(font: font, fontSize: 10)),
             pw.Text('Email: ${data['customerEmail'] ?? 'example@mail.com'}',
                 style: pw.TextStyle(font: font, fontSize: 10)),
+            if (data['customerGst'] != null && title != 'PROFORMA INVOICE')
+              pw.Text('GSTIN: ${data['customerGst']}',
+                  style: pw.TextStyle(font: font, fontSize: 10)),
           ],
         ),
         pw.Column(
@@ -144,7 +175,7 @@ class PdfService {
                 style: pw.TextStyle(
                     font: fontBold, fontSize: 10, color: brandingGreen)),
             pw.SizedBox(height: 5),
-            pw.Text(data['supplierName'] ?? 'FIXXEV Ltd.',
+            pw.Text(data['supplierName'] ?? 'Fixxev Techno Pvt Ltd',
                 style: pw.TextStyle(font: fontBold, fontSize: 18)),
             pw.Text(data['supplierTitle'] ?? "Driving India's EV Future",
                 style: pw.TextStyle(font: font, fontSize: 10)),
@@ -152,6 +183,9 @@ class PdfService {
                 style: pw.TextStyle(font: font, fontSize: 10)),
             pw.Text('Email: ${data['supplierEmail'] ?? 'sales@fixxev.in'}',
                 style: pw.TextStyle(font: font, fontSize: 10)),
+            if (title != 'PROFORMA INVOICE')
+              pw.Text('GSTIN: ${data['supplierGst'] ?? '06ABCDE1234F1Z5'}',
+                  style: pw.TextStyle(font: font, fontSize: 10)),
           ],
         ),
       ],
@@ -240,126 +274,164 @@ class PdfService {
 
   pw.Widget _buildFooterInfo(
       Map<String, dynamic> data, pw.Font font, pw.Font fontBold) {
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
+    final bool isProforma = data['invoiceTitle'] == 'PROFORMA INVOICE';
+    return pw.Column(
       children: [
-        // Left Column: Payment Method & Terms
-        pw.Expanded(
-          flex: 2,
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text('Payment Method:',
-                  style: pw.TextStyle(
-                      font: fontBold, fontSize: 10, color: brandingGreen)),
-              pw.SizedBox(height: 5),
-              pw.Row(children: [
-                pw.SizedBox(
-                    width: 80,
-                    child: pw.Text('Account No:',
-                        style: pw.TextStyle(font: font, fontSize: 10))),
-                pw.Text(data['accountNo'] ?? '1234 5678 910',
-                    style: pw.TextStyle(font: font, fontSize: 10)),
-              ]),
-              pw.Row(children: [
-                pw.SizedBox(
-                    width: 80,
-                    child: pw.Text('Account Name:',
-                        style: pw.TextStyle(font: font, fontSize: 10))),
-                pw.Text(data['accountName'] ?? 'Jhone Doe.',
-                    style: pw.TextStyle(font: font, fontSize: 10)),
-              ]),
-              pw.Row(children: [
-                pw.SizedBox(
-                    width: 80,
-                    child: pw.Text('Branch Name:',
-                        style: pw.TextStyle(font: font, fontSize: 10))),
-                pw.Text(data['branchName'] ?? 'XYZ',
-                    style: pw.TextStyle(font: font, fontSize: 10)),
-              ]),
-              pw.SizedBox(height: 20),
-              pw.Text('Terms & Conditions:',
-                  style: pw.TextStyle(
-                      font: fontBold, fontSize: 10, color: brandingGreen)),
-              pw.SizedBox(height: 5),
-              pw.Text(
-                'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Quis ipsum suspendisse ultrices gravida.',
-                style: pw.TextStyle(font: font, fontSize: 8),
-              ),
-            ],
-          ),
-        ),
-
-        pw.SizedBox(width: 40),
-
-        // Middle: Signature
-        pw.Expanded(
-          child: pw.Column(
-            children: [
-              pw.SizedBox(height: 20),
-              pw.Container(
-                width: 100,
-                height: 40,
-                decoration: const pw.BoxDecoration(
-                  border: pw.Border(
-                      bottom: pw.BorderSide(color: PdfColors.grey300)),
-                ),
-                child: pw.Center(
-                    child: pw.Text('Signature',
-                        style: pw.TextStyle(
-                            font: font,
-                            fontSize: 8,
-                            color: PdfColors.grey300))),
-              ),
-              pw.SizedBox(height: 5),
-              pw.Text('Authorised sign',
-                  style: pw.TextStyle(font: fontBold, fontSize: 10)),
-            ],
-          ),
-        ),
-
-        // Right: Totals
-        pw.Expanded(
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              _summaryRow(
-                  'Subtotal:',
-                  "${data['currency'] ?? '\$'}${data['subtotal'] ?? '3150.00'}",
-                  font),
-              _summaryRow(
-                  'Discount:',
-                  "${data['currency'] ?? '\$'}${data['discount'] ?? '00.00'}",
-                  font),
-              _summaryRow(
-                  data['taxLabel'] ?? 'Tax (10%):',
-                  "${data['currency'] ?? '\$'}${data['tax'] ?? '315.00'}",
-                  font),
-              pw.SizedBox(height: 10),
-              pw.Container(
-                padding:
-                    const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                decoration: pw.BoxDecoration(color: brandingGreen),
-                child: pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Total:',
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            // Left Column: Payment Method
+            pw.Expanded(
+              flex: 2,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text('Payment Method:',
+                      style: pw.TextStyle(
+                          font: fontBold, fontSize: 10, color: brandingGreen)),
+                  pw.SizedBox(height: 5),
+                  pw.Row(children: [
+                    pw.SizedBox(
+                        width: 80,
+                        child: pw.Text('Account No:',
+                            style: pw.TextStyle(font: font, fontSize: 10))),
+                    pw.Text(data['accountNo'] ?? '1234 5678 910',
+                        style: pw.TextStyle(font: font, fontSize: 10)),
+                  ]),
+                  pw.Row(children: [
+                    pw.SizedBox(
+                        width: 80,
+                        child: pw.Text('Account Name:',
+                            style: pw.TextStyle(font: font, fontSize: 10))),
+                    pw.Text(data['accountName'] ?? 'Jhone Doe.',
+                        style: pw.TextStyle(font: font, fontSize: 10)),
+                  ]),
+                  pw.Row(children: [
+                    pw.SizedBox(
+                        width: 80,
+                        child: pw.Text('Branch Name:',
+                            style: pw.TextStyle(font: font, fontSize: 10))),
+                    pw.Text(data['branchName'] ?? 'XYZ',
+                        style: pw.TextStyle(font: font, fontSize: 10)),
+                  ]),
+                  if (isProforma) ...[
+                    pw.SizedBox(height: 15),
+                    pw.Text('Payment Terms:',
                         style: pw.TextStyle(
                             font: fontBold,
-                            fontSize: 12,
-                            color: PdfColors.white)),
+                            fontSize: 10,
+                            color: brandingGreen)),
                     pw.Text(
-                        "${data['currency'] ?? '\$'}${data['totalAmount'] ?? '3465.00'}",
-                        style: pw.TextStyle(
-                            font: fontBold,
-                            fontSize: 12,
-                            color: PdfColors.white)),
+                        data['paymentTerms'] ??
+                            '1. 100% Advance Payment.\n2. Payment should be made via Bank Transfer.',
+                        style: pw.TextStyle(font: font, fontSize: 8)),
                   ],
-                ),
+                  pw.SizedBox(height: 20),
+                ],
               ),
-            ],
-          ),
+            ),
+
+            pw.SizedBox(width: 40),
+
+            // Middle: Signature (Optional for Proforma)
+            pw.Expanded(
+              child: pw.Column(
+                children: [
+                  if (!isProforma) ...[
+                    pw.SizedBox(height: 20),
+                    pw.Container(
+                      width: 100,
+                      height: 40,
+                      decoration: const pw.BoxDecoration(
+                        border: pw.Border(
+                            bottom: pw.BorderSide(color: PdfColors.grey300)),
+                      ),
+                      child: pw.Center(
+                          child: pw.Text('Signature',
+                              style: pw.TextStyle(
+                                  font: font,
+                                  fontSize: 8,
+                                  color: PdfColors.grey300))),
+                    ),
+                    pw.SizedBox(height: 5),
+                    pw.Text('Authorised sign',
+                        style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                  ] else
+                    pw.SizedBox(height: 60),
+                ],
+              ),
+            ),
+
+            // Right: Totals
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  _summaryRow(
+                      'Subtotal:',
+                      "${data['currency'] ?? '₹'}${data['subtotal'] ?? '3150.00'}",
+                      font),
+                  _summaryRow(
+                      'Discount:',
+                      "${data['currency'] ?? '₹'}${data['discount'] ?? '00.00'}",
+                      font),
+                  _summaryRow(
+                      isProforma
+                          ? 'Estimated Tax:'
+                          : (data['taxLabel'] ?? 'Tax (10%):'),
+                      "${data['currency'] ?? '₹'}${data['tax'] ?? '315.00'}",
+                      font),
+                  pw.SizedBox(height: 10),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 12),
+                    decoration: pw.BoxDecoration(color: brandingGreen),
+                    child: pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Text('Total:',
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 12,
+                                color: PdfColors.white)),
+                        pw.Text(
+                            "${data['currency'] ?? '₹'}${data['totalAmount'] ?? '3465.00'}",
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 12,
+                                color: PdfColors.white)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
+        if (isProforma) ...[
+          pw.SizedBox(height: 10),
+          pw.Container(
+            alignment: pw.Alignment.centerLeft,
+            padding: const pw.EdgeInsets.all(10),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey300),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Declaration:',
+                    style: pw.TextStyle(
+                        font: fontBold, fontSize: 10, color: brandingGreen)),
+                pw.SizedBox(height: 5),
+                pw.Text(
+                    data['declaration'] ??
+                        'We declare that this proforma invoice shows the actual price of the goods described and that all particulars are true and correct. This is a computer-generated document and does not require a physical signature.',
+                    style: pw.TextStyle(font: font, fontSize: 8)),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

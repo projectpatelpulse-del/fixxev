@@ -23,6 +23,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   bool _isLoading = true;
   final ApiService _api = ApiService();
   late String _localSearchQuery;
+  String _selectedStatus = 'All';
 
   @override
   void initState() {
@@ -33,17 +34,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Future<void> _fetchStats() async {
     try {
-      final stats = await _api.getDashboardStats();
-      if (mounted) {
-        setState(() {
-          _stats = stats;
-          _isLoading = false;
-        });
+      final productsData = await _api.getProducts();
+
+      int inStockCount = 0;
+      int lowStockCount = 0;
+      int outOfStockCount = 0;
+
+      for (var p in productsData) {
+        final stock = p['stock'] ?? 0;
+        if (stock <= 0) {
+          outOfStockCount++;
+        } else if (stock < 30) {
+          lowStockCount++;
+        } else {
+          inStockCount++;
+        }
       }
+
+      setState(() {
+        _stats['totalProducts'] = productsData.length;
+        _stats['inStock'] = inStockCount;
+        _stats['lowStock'] = lowStockCount;
+        _stats['outOfStock'] = outOfStockCount;
+        _isLoading = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -56,10 +72,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final currentUser = widget.user ?? _stats['adminProfile'];
     final currentNotif = widget.notifications ?? _stats['notifications'];
 
-    final totalProducts = _stats['totalProducts']?.toString() ?? '...';
-    final lowStock = _stats['lowStock']?.toString() ?? '...';
-    final outOfStock = _stats['outOfStock']?.toString() ?? '...';
-    final categories = _stats['categoryData']?.length.toString() ?? '...';
+    final totalProducts = _stats['totalProducts']?.toString() ?? '0';
+    final inStock = _stats['inStock']?.toString() ?? '0';
+    final lowStock = _stats['lowStock']?.toString() ?? '0';
+    final outOfStock = _stats['outOfStock']?.toString() ?? '0';
 
     if (_isLoading) {
       return const Scaffold(
@@ -132,38 +148,98 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       ),
                     const SizedBox(height: 24),
                     LayoutBuilder(builder: (context, constraints) {
-                      return GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: Responsive.isMobile(context)
-                            ? 2
-                            : (Responsive.isTablet(context) ? 2 : 4),
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 16,
-                        childAspectRatio:
-                            Responsive.isMobile(context) ? 1.5 : 2,
+                      final bool isNarrow = constraints.maxWidth < 800;
+
+                      if (isNarrow) {
+                        return GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                          childAspectRatio: 1.2,
+                          children: [
+                            _MiniStatCard(
+                                title: 'All Products',
+                                value: totalProducts,
+                                color: AppColors.primary,
+                                isActive: _selectedStatus == 'All',
+                                onTap: () =>
+                                    setState(() => _selectedStatus = 'All')),
+                            _MiniStatCard(
+                                title: 'Available Stock',
+                                value: inStock,
+                                color: AppColors.secondary,
+                                isActive: _selectedStatus == 'Available Stock',
+                                onTap: () => setState(
+                                    () => _selectedStatus = 'Available Stock')),
+                            _MiniStatCard(
+                                title: 'Low Stock',
+                                value: lowStock,
+                                color: AppColors.accent,
+                                isActive: _selectedStatus == 'Low Stock',
+                                onTap: () => setState(
+                                    () => _selectedStatus = 'Low Stock')),
+                            _MiniStatCard(
+                                title: 'Out of Stock',
+                                value: outOfStock,
+                                color: AppColors.error,
+                                isActive: _selectedStatus == 'Out of Stock',
+                                onTap: () => setState(
+                                    () => _selectedStatus = 'Out of Stock')),
+                          ],
+                        );
+                      }
+
+                      return Row(
                         children: [
-                          _MiniStatCard(
-                              title: 'All Products',
-                              value: totalProducts,
-                              color: AppColors.primary),
-                          _MiniStatCard(
-                              title: 'Low Stock',
-                              value: lowStock,
-                              color: AppColors.accent),
-                          _MiniStatCard(
-                              title: 'Out of Stock',
-                              value: outOfStock,
-                              color: AppColors.error),
-                          _MiniStatCard(
-                              title: 'Categories',
-                              value: categories,
-                              color: AppColors.secondary),
+                          Expanded(
+                            child: _MiniStatCard(
+                                title: 'All Products',
+                                value: totalProducts,
+                                color: AppColors.primary,
+                                isActive: _selectedStatus == 'All',
+                                onTap: () =>
+                                    setState(() => _selectedStatus = 'All')),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _MiniStatCard(
+                                title: 'Available Stock',
+                                value: inStock,
+                                color: AppColors.secondary,
+                                isActive: _selectedStatus == 'Available Stock',
+                                onTap: () => setState(
+                                    () => _selectedStatus = 'Available Stock')),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _MiniStatCard(
+                                title: 'Low Stock',
+                                value: lowStock,
+                                color: AppColors.accent,
+                                isActive: _selectedStatus == 'Low Stock',
+                                onTap: () => setState(
+                                    () => _selectedStatus = 'Low Stock')),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _MiniStatCard(
+                                title: 'Out of Stock',
+                                value: outOfStock,
+                                color: AppColors.error,
+                                isActive: _selectedStatus == 'Out of Stock',
+                                onTap: () => setState(
+                                    () => _selectedStatus = 'Out of Stock')),
+                          ),
                         ],
                       );
                     }),
                     const SizedBox(height: 24),
-                    ProductTable(searchQuery: _localSearchQuery),
+                    ProductTable(
+                      searchQuery: _localSearchQuery,
+                      statusFilter: _selectedStatus,
+                    ),
                   ],
                 ),
               ),
@@ -179,46 +255,66 @@ class _MiniStatCard extends StatelessWidget {
   final String title;
   final String value;
   final Color color;
+  final bool isActive;
+  final VoidCallback onTap;
 
-  const _MiniStatCard(
-      {required this.title, required this.value, required this.color});
+  const _MiniStatCard({
+    required this.title,
+    required this.value,
+    required this.color,
+    this.isActive = false,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textGray,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isActive ? color : Colors.transparent,
+              width: 2,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: isActive
+                    ? color.withOpacity(0.15)
+                    : Colors.black.withOpacity(0.05),
+                blurRadius: isActive ? 15 : 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textGray,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

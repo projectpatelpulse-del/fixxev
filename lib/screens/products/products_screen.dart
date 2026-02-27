@@ -64,11 +64,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
       setState(() => _showBackToTop = false);
     }
 
-    // Scroll Spy: Only active if we are in "All Products" mode
+    // Scroll Spy Logic - Optimized to minimize setState calls
     if (!_isAutoScrolling && _currentFilterId == null) {
       String? foundCategoryId;
-
-      // Determine threshold based on header height
       final isMobile = MediaQuery.of(context).size.width < 900;
       final threshold = isMobile ? 200.0 : 180.0;
 
@@ -77,8 +75,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
         if (context != null) {
           final RenderBox box = context.findRenderObject() as RenderBox;
           final position = box.localToGlobal(Offset.zero).dy;
-
-          // If this header has crossed or hit the threshold, it's a candidate
           if (position <= threshold + 20) {
             foundCategoryId = entry.key;
           }
@@ -87,12 +83,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
       if (_scrollController.offset < 50) {
         if (_selectedCategoryId != null) {
-          setState(() => _selectedCategoryId = null);
+          setState(() {
+            _selectedCategoryId = null;
+          });
           _scrollCarouselToSelected(null);
         }
       } else if (foundCategoryId != null &&
           foundCategoryId != _selectedCategoryId) {
-        setState(() => _selectedCategoryId = foundCategoryId);
+        setState(() {
+          _selectedCategoryId = foundCategoryId;
+        });
         _scrollCarouselToSelected(foundCategoryId);
       }
     }
@@ -342,7 +342,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           : isMobile
           ? Stack(
               children: [
-                _buildMainContent(isMobile),
+                Positioned.fill(child: _buildMainContent(isMobile)),
                 _buildMobileFloatingButtons(),
               ],
             )
@@ -363,8 +363,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Widget _buildMainContent(bool isMobile) {
     return CustomScrollView(
       controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(
-        parent: BouncingScrollPhysics(),
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
       ),
       slivers: [
         if (!isMobile)
@@ -670,7 +670,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       child: ListView(
         controller: _carouselScrollController,
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
+        physics: const ClampingScrollPhysics(),
         children: [
           // Grid Icon to open drawer
           InkWell(

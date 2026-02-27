@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../constants/colors.dart';
 import '../widgets/sidebar.dart';
@@ -24,11 +25,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
   bool _isLoading = true;
   String _selectedFilter = 'All'; // All, Online, Franchise, Offline
   String _searchQuery = '';
+  List<dynamic> _categories = [];
 
   @override
   void initState() {
     super.initState();
     _fetchOrders();
+    _fetchCategories();
   }
 
   Future<void> _fetchOrders() async {
@@ -43,6 +46,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
     } catch (e) {
       debugPrint('Error fetching orders: $e');
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _fetchCategories() async {
+    try {
+      final categories = await _apiService.getCategories();
+      if (mounted) {
+        setState(() {
+          _categories = categories;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching categories: $e');
     }
   }
 
@@ -105,7 +121,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final nameController =
         TextEditingController(text: order['customerName'] ?? '');
     final emailController = TextEditingController(text: 'customer@email.com');
-    final phoneController = TextEditingController(text: '+91 00000 00000');
+    final phoneController =
+        TextEditingController(text: order['customerPhone'] ?? '');
     final discountController = TextEditingController(text: '0');
     final taxPercentController = TextEditingController(text: '10');
     final designationController =
@@ -113,6 +130,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final accountNoController = TextEditingController(text: '1234 5678 910');
     final accountNameController = TextEditingController(text: 'Jhone Doe.');
     final branchNameController = TextEditingController(text: 'XYZ');
+    final customerGstController = TextEditingController();
+    final placeOfSupplyController = TextEditingController(text: 'Haryana (06)');
+    final validityController = TextEditingController(text: '15 Days');
+    final paymentTermsController = TextEditingController(
+        text:
+            '1. 100% Advance Payment.\n2. Payment should be made via Bank Transfer.');
+    final declarationController = TextEditingController(
+        text:
+            'We declare that this proforma invoice shows the actual price of the goods described and that all particulars are true and correct. This is a computer-generated document and does not require a physical signature.');
 
     final items = (order['items'] as List<dynamic>?) ?? [];
     final priceControllers = items.map((item) {
@@ -259,6 +285,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   controller: phoneController,
                                   label: 'Customer Phone',
                                   icon: Icons.phone_android,
+                                  prefixText: '+91 ',
+                                  isNumber: true,
+                                  maxLength: 10,
                                 ),
                               ),
                             ],
@@ -274,8 +303,74 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             controller: phoneController,
                             label: 'Customer Phone',
                             icon: Icons.phone_android,
+                            prefixText: '+91 ',
+                            isNumber: true,
+                            maxLength: 10,
                           ),
                         ],
+                        const SizedBox(height: 16),
+                        _buildDialogField(
+                          controller: customerGstController,
+                          label: 'Customer GSTIN (Optional)',
+                          icon: Icons.assignment_outlined,
+                        ),
+                        const SizedBox(height: 32),
+                        const Text(
+                          'Business Details',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textBlack,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: placeOfSupplyController,
+                                  label: 'Place of Supply',
+                                  icon: Icons.location_on_outlined,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: validityController,
+                                  label: 'Quote Validity',
+                                  icon: Icons.timer_outlined,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: placeOfSupplyController,
+                            label: 'Place of Supply',
+                            icon: Icons.location_on_outlined,
+                          ),
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: validityController,
+                            label: 'Quote Validity',
+                            icon: Icons.timer_outlined,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        _buildDialogField(
+                          controller: paymentTermsController,
+                          label: 'Payment Terms',
+                          icon: Icons.gavel_outlined,
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDialogField(
+                          controller: declarationController,
+                          label: 'Declaration',
+                          icon: Icons.description_outlined,
+                          maxLines: 3,
+                        ),
                         const SizedBox(height: 32),
                         const Text(
                           'Payment Details',
@@ -573,10 +668,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           Navigator.pop(ctx);
                           _downloadPdf(
                             order,
+                            title: 'PROFORMA INVOICE',
                             name: nameController.text,
                             designation: designationController.text,
                             email: emailController.text,
-                            phone: phoneController.text,
+                            phone: '+91 ${phoneController.text}',
                             discount:
                                 double.tryParse(discountController.text) ?? 0.0,
                             taxPercent:
@@ -588,19 +684,71 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             accountNo: accountNoController.text,
                             accountName: accountNameController.text,
                             branchName: branchNameController.text,
+                            customerGst: customerGstController.text.isEmpty
+                                ? null
+                                : customerGstController.text,
+                            placeOfSupply: placeOfSupplyController.text,
+                            validity: validityController.text,
+                            paymentTerms: paymentTermsController.text,
+                            declaration: declarationController.text,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.secondary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 16),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          elevation: 0,
+                        ),
+                        icon: const Icon(Icons.description_outlined, size: 20),
+                        label: const Text('Proforma',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                      const SizedBox(width: 8),
+                      // Existing Download Invoice button
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _downloadPdf(
+                            order,
+                            title: 'INVOICE',
+                            name: nameController.text,
+                            designation: designationController.text,
+                            email: emailController.text,
+                            phone: '+91 ${phoneController.text}',
+                            discount:
+                                double.tryParse(discountController.text) ?? 0.0,
+                            taxPercent:
+                                double.tryParse(taxPercentController.text) ??
+                                    10.0,
+                            customPrices: priceControllers
+                                .map((c) => double.tryParse(c.text) ?? 0.0)
+                                .toList(),
+                            accountNo: accountNoController.text,
+                            accountName: accountNameController.text,
+                            branchName: branchNameController.text,
+                            customerGst: customerGstController.text.isEmpty
+                                ? null
+                                : customerGstController.text,
+                            placeOfSupply: placeOfSupplyController.text,
+                            validity: validityController.text,
+                            paymentTerms: paymentTermsController.text,
+                            declaration: declarationController.text,
                           );
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 28, vertical: 16),
+                              horizontal: 20, vertical: 16),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12)),
                           elevation: 0,
                         ),
                         icon: const Icon(Icons.download_rounded, size: 20),
-                        label: const Text('Download Invoice',
+                        label: const Text('Invoice',
                             style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ],
@@ -615,7 +763,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Future<void> _downloadPdf(Map<String, dynamic> order,
-      {String? name,
+      {String title = 'INVOICE',
+      String? name,
       String? designation,
       String? email,
       String? phone,
@@ -624,7 +773,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
       List<double>? customPrices,
       String? accountNo,
       String? accountName,
-      String? branchName}) async {
+      String? branchName,
+      String? customerGst,
+      String? placeOfSupply,
+      String? validity,
+      String? paymentTerms,
+      String? declaration}) async {
     try {
       final items = (order['items'] as List<dynamic>?) ?? [];
       double subtotal = 0;
@@ -661,7 +815,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'customerTitle': designation ?? 'Managing Director',
         'customerEmail': email ?? 'customer@email.com',
         'customerPhone': phone ?? '+91 00000 00000',
-        'supplierName': 'Fixxev Ltd.',
+        'supplierName': 'Fixxev Techno Pvt Ltd',
         'supplierEmail': 'sales@fixxev.in',
         'supplierPhone': '+91 9311081137',
         'items': pdfItems,
@@ -673,12 +827,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'accountNo': accountNo,
         'accountName': accountName,
         'branchName': branchName,
+        'customerGst': customerGst,
+        'placeOfSupply': placeOfSupply,
+        'validity': validity,
+        'paymentTerms': paymentTerms,
+        'declaration': declaration,
       };
 
-      final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData);
+      final pdfBytes =
+          await _pdfService.generatePurchaseInvoice(invoiceData, title: title);
       await Printing.layoutPdf(
         onLayout: (format) async => pdfBytes,
-        name: 'Invoice-${invoiceData['invoiceNumber']}.pdf',
+        name:
+            '${title.replaceAll(' ', '_')}-${invoiceData['invoiceNumber']}.pdf',
       );
     } catch (e) {
       debugPrint('Error generating PDF: $e');
@@ -1023,7 +1184,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SizedBox(
-                width: 950,
+                width: 1300,
                 child: Column(
                   children: [
                     // Table Header
@@ -1158,6 +1319,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       color: AppColors.primary,
                       onTap: () => _showOrderDetail(order),
                     ),
+                    const SizedBox(width: 8),
                     // Download Invoice
                     _ActionIconButton(
                       icon: Icons.download_outlined,
@@ -1165,7 +1327,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       color: AppColors.secondary,
                       onTap: () => _showDownloadDialog(order),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 8),
                     // Quick Status Update dropdown
                     _buildStatusDropdown(order),
                   ],
@@ -1231,7 +1393,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         }).toList();
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: Colors.grey[300]!),
@@ -1249,6 +1411,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     List<dynamic> searchResults = [];
     bool isSearching = false;
     String selectedSource = 'Offline';
+    String? selectedCategoryId;
+    bool isFetchingInitial = true;
+    final categoryScrollController = ScrollController();
 
     showDialog(
       context: context,
@@ -1256,6 +1421,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setStateDialog) {
+            if (isFetchingInitial) {
+              isFetchingInitial = false;
+              // Initial fetch
+              _apiService.getProducts(onlyActive: true).then((results) {
+                if (mounted) {
+                  setStateDialog(() {
+                    searchResults = results;
+                  });
+                }
+              });
+            }
             double total = 0;
             for (var item in selectedItems) {
               total += (item['price'] as num) * (item['quantity'] as int);
@@ -1265,7 +1441,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               backgroundColor: Colors.transparent,
               insetPadding: const EdgeInsets.all(24),
               child: Container(
-                width: 1000,
+                width: 1250,
                 height: 800,
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -1384,6 +1560,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                           controller: customerNameController,
                                           label: 'Customer Name',
                                           icon: Icons.person_outline,
+                                          onChanged: (val) =>
+                                              setStateDialog(() {}),
                                         ),
                                       ),
                                       const SizedBox(width: 16),
@@ -1392,6 +1570,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                           controller: customerPhoneController,
                                           label: 'Phone Number',
                                           icon: Icons.phone_android,
+                                          prefixText: '+91 ',
+                                          isNumber: true,
+                                          maxLength: 10,
+                                          onChanged: (val) =>
+                                              setStateDialog(() {}),
                                         ),
                                       ),
                                     ],
@@ -1407,15 +1590,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   TextField(
                                     controller: searchController,
                                     onChanged: (val) async {
-                                      if (val.length < 2) {
-                                        setStateDialog(
-                                            () => searchResults = []);
-                                        return;
-                                      }
                                       setStateDialog(() => isSearching = true);
                                       try {
-                                        final results = await _apiService
-                                            .getProducts(search: val);
+                                        final results =
+                                            await _apiService.getProducts(
+                                                search: val,
+                                                categoryId: selectedCategoryId,
+                                                onlyActive: true);
                                         setStateDialog(() {
                                           searchResults = results;
                                           isSearching = false;
@@ -1446,6 +1627,136 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                       filled: true,
                                       fillColor: Colors.grey[50],
                                     ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  // Category Selector below search with Arrows
+                                  Row(
+                                    children: [
+                                      IconButton(
+                                        onPressed: () {
+                                          categoryScrollController.animateTo(
+                                            categoryScrollController.offset -
+                                                200,
+                                            duration: const Duration(
+                                                milliseconds: 300),
+                                            curve: Curves.easeInOut,
+                                          );
+                                        },
+                                        icon: const Icon(Icons.chevron_left,
+                                            color: AppColors.primary),
+                                      ),
+                                      Expanded(
+                                        child: SizedBox(
+                                          height: 45,
+                                          child: ListView(
+                                            controller:
+                                                categoryScrollController,
+                                            scrollDirection: Axis.horizontal,
+                                            children: [
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    right: 8),
+                                                child: ChoiceChip(
+                                                  label: const Text('All'),
+                                                  selected:
+                                                      selectedCategoryId ==
+                                                          null,
+                                                  onSelected: (selected) async {
+                                                    if (selected) {
+                                                      setStateDialog(() {
+                                                        selectedCategoryId =
+                                                            null;
+                                                        isSearching = true;
+                                                      });
+                                                      try {
+                                                        final results =
+                                                            await _apiService
+                                                                .getProducts(
+                                                                    search:
+                                                                        searchController
+                                                                            .text,
+                                                                    onlyActive:
+                                                                        true);
+                                                        setStateDialog(() {
+                                                          searchResults =
+                                                              results;
+                                                          isSearching = false;
+                                                        });
+                                                      } catch (e) {
+                                                        setStateDialog(() =>
+                                                            isSearching =
+                                                                false);
+                                                      }
+                                                    }
+                                                  },
+                                                ),
+                                              ),
+                                              ..._categories
+                                                  .where((cat) =>
+                                                      cat['isActive'] == true)
+                                                  .map((cat) {
+                                                final isSelected =
+                                                    selectedCategoryId ==
+                                                        cat['_id'];
+                                                return Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          right: 8),
+                                                  child: ChoiceChip(
+                                                    label:
+                                                        Text(cat['name'] ?? ''),
+                                                    selected: isSelected,
+                                                    onSelected:
+                                                        (selected) async {
+                                                      if (selected) {
+                                                        setStateDialog(() {
+                                                          selectedCategoryId =
+                                                              cat['_id'];
+                                                          isSearching = true;
+                                                        });
+                                                        try {
+                                                          final results = await _apiService
+                                                              .getProducts(
+                                                                  categoryId:
+                                                                      selectedCategoryId,
+                                                                  search:
+                                                                      searchController
+                                                                          .text,
+                                                                  onlyActive:
+                                                                      true);
+                                                          setStateDialog(() {
+                                                            searchResults =
+                                                                results;
+                                                            isSearching = false;
+                                                          });
+                                                        } catch (e) {
+                                                          setStateDialog(() =>
+                                                              isSearching =
+                                                                  false);
+                                                        }
+                                                      }
+                                                    },
+                                                  ),
+                                                );
+                                              }).toList(),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () {
+                                          categoryScrollController.animateTo(
+                                            categoryScrollController.offset +
+                                                200,
+                                            duration: const Duration(
+                                                milliseconds: 300),
+                                            curve: Curves.easeInOut,
+                                          );
+                                        },
+                                        icon: const Icon(Icons.chevron_right,
+                                            color: AppColors.primary),
+                                      ),
+                                    ],
                                   ),
                                   const SizedBox(height: 16),
                                   Expanded(
@@ -1575,7 +1886,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                                     TextOverflow
                                                                         .ellipsis),
                                                             Text(
-                                                                '₹${item['price']}',
+                                                                '₹${(item['price'] as num).toDouble().toStringAsFixed(2)}',
                                                                 style: const TextStyle(
                                                                     color: Colors
                                                                         .grey,
@@ -1639,7 +1950,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                             style: TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 16)),
-                                        Text('₹$total',
+                                        Text('₹${total.toStringAsFixed(2)}',
                                             style: TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 24,
@@ -1653,7 +1964,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                       child: ElevatedButton(
                                         onPressed: selectedItems.isEmpty ||
                                                 customerNameController
-                                                    .text.isEmpty
+                                                    .text.isEmpty ||
+                                                customerPhoneController
+                                                        .text.length !=
+                                                    10
                                             ? null
                                             : () async {
                                                 try {
@@ -1664,9 +1978,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                             .text
                                                             .trim(),
                                                     'customerPhone':
-                                                        customerPhoneController
-                                                            .text
-                                                            .trim(),
+                                                        '+91 ${customerPhoneController.text.trim()}',
                                                     'items': selectedItems,
                                                     'totalAmount': total,
                                                     'source': selectedSource,
@@ -1794,6 +2106,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
     required IconData icon,
     bool isNumber = false,
     bool isCompact = false,
+    int? maxLength,
+    int maxLines = 1,
+    String? prefixText,
+    Function(String)? onChanged,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1808,13 +2124,36 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ],
         TextField(
           controller: controller,
+          onChanged: onChanged,
+          maxLength: maxLength,
+          maxLines: maxLines,
+          inputFormatters: [
+            if (isNumber) FilteringTextInputFormatter.digitsOnly,
+            if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
+          ],
           keyboardType: isNumber ? TextInputType.number : TextInputType.text,
           style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
+            counterText: "", // Hide the counter
             labelText: isCompact ? label : null,
             labelStyle:
                 const TextStyle(fontSize: 12, color: AppColors.textGray),
-            prefixIcon: Icon(icon, size: 18),
+            prefixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(width: 12),
+                Icon(icon, size: 18),
+                if (prefixText != null) ...[
+                  const SizedBox(width: 8),
+                  Text(prefixText,
+                      style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textBlack)),
+                  const SizedBox(width: 4),
+                ],
+              ],
+            ),
             hintText: isCompact ? null : 'Enter $label',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             enabledBorder: OutlineInputBorder(
@@ -1868,7 +2207,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
-                Text('₹${p['price'] ?? 0}',
+                Text('₹${(p['price'] ?? 0).toDouble().toStringAsFixed(2)}',
                     style: TextStyle(
                         color: AppColors.primary, fontWeight: FontWeight.bold)),
               ],

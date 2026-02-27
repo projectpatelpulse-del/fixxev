@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
+import '../widgets/product_dialogs.dart';
 
 class ProductTable extends StatefulWidget {
   final String? searchQuery;
-  const ProductTable({super.key, this.searchQuery});
+  final String? statusFilter;
+  final String? initialCategory;
+  const ProductTable(
+      {super.key, this.searchQuery, this.statusFilter, this.initialCategory});
 
   @override
   State<ProductTable> createState() => _ProductTableState();
@@ -20,12 +24,15 @@ class _ProductTableState extends State<ProductTable> {
   String _sortBy = 'Newest';
   String _selectedCategory = 'All Categories';
   String _localSearchQuery = '';
+  String _localStatusFilter = 'All';
   late TextEditingController _searchController;
 
   @override
   void initState() {
     super.initState();
     _localSearchQuery = widget.searchQuery ?? '';
+    _localStatusFilter = widget.statusFilter ?? 'All';
+    _selectedCategory = widget.initialCategory ?? 'All Categories';
     _searchController = TextEditingController(text: _localSearchQuery);
     _fetchProducts();
   }
@@ -37,6 +44,11 @@ class _ProductTableState extends State<ProductTable> {
       setState(() {
         _localSearchQuery = widget.searchQuery ?? '';
         _searchController.text = _localSearchQuery;
+      });
+    }
+    if (widget.statusFilter != oldWidget.statusFilter) {
+      setState(() {
+        _localStatusFilter = widget.statusFilter ?? 'All';
       });
     }
   }
@@ -105,7 +117,22 @@ class _ProductTableState extends State<ProductTable> {
           .toList();
     }
 
-    // 3. Sort
+    // 3. Filter by Status
+    if (_localStatusFilter != 'All') {
+      filtered = filtered.where((p) {
+        final stock = p['stock'] ?? 0;
+        if (_localStatusFilter == 'Low Stock') {
+          return stock < 30 && stock > 0;
+        } else if (_localStatusFilter == 'Out of Stock') {
+          return stock <= 0;
+        } else if (_localStatusFilter == 'Available Stock') {
+          return stock >= 30;
+        }
+        return (p['status'] ?? '') == _localStatusFilter;
+      }).toList();
+    }
+
+    // 4. Sort
     filtered.sort((a, b) {
       switch (_sortBy) {
         case 'Newest':
@@ -142,7 +169,7 @@ class _ProductTableState extends State<ProductTable> {
     final displayedProducts = _filteredProducts;
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       decoration: BoxDecoration(
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(16),
@@ -158,8 +185,8 @@ class _ProductTableState extends State<ProductTable> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Product',
-                        style: TextStyle(
+                    Text('Product (${displayedProducts.length})',
+                        style: const TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 18)),
                     const SizedBox(height: 16),
                     _buildSearchField(double.infinity),
@@ -177,8 +204,8 @@ class _ProductTableState extends State<ProductTable> {
               else
                 Row(
                   children: [
-                    const Text('Product',
-                        style: TextStyle(
+                    Text('Product (${displayedProducts.length})',
+                        style: const TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 18)),
                     const Spacer(),
                     _buildSearchField(180),
@@ -192,17 +219,17 @@ class _ProductTableState extends State<ProductTable> {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
-                  width: 800,
+                  width: 1300,
                   child: Table(
                     columnWidths: const {
                       0: FixedColumnWidth(40),
-                      1: FixedColumnWidth(50),
-                      2: FlexColumnWidth(2),
-                      3: FlexColumnWidth(1.5),
-                      4: FlexColumnWidth(1),
-                      5: FlexColumnWidth(1),
-                      6: FlexColumnWidth(1),
-                      7: FixedColumnWidth(50),
+                      1: FixedColumnWidth(60),
+                      2: FlexColumnWidth(1.5),
+                      3: FlexColumnWidth(3),
+                      4: FlexColumnWidth(0.8),
+                      5: FlexColumnWidth(0.8),
+                      6: FlexColumnWidth(1.2),
+                      7: FixedColumnWidth(60),
                     },
                     defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                     children: [
@@ -372,11 +399,20 @@ class _ProductTableState extends State<ProductTable> {
   TableRow _buildProductRow(String index, dynamic product) {
     final name = product['name'] ?? 'Unknown';
     final price = '₹${product['price'] ?? 0}';
-    final stock = (product['stock'] ?? 0).toString();
-    final status = product['status'] ?? 'Unknown';
+    final stockVal = product['stock'] ?? 0;
+    final stock = stockVal.toString();
+
+    String displayStatus = product['status'] ?? 'Unknown';
+    if (stockVal <= 0) {
+      displayStatus = 'Out of Stock';
+    } else if (stockVal < 30) {
+      displayStatus = 'Low Stock';
+    } else {
+      displayStatus = 'Available Stock';
+    }
+
     final category = product['categoryName'] ?? 'Gen';
     final image = product['image'];
-    final id = product['_id'];
 
     return TableRow(
       decoration: BoxDecoration(
@@ -384,23 +420,35 @@ class _ProductTableState extends State<ProductTable> {
       children: [
         _buildCell(Text(index)),
         _buildCell(Container(
-          width: 30,
-          height: 30,
+          width: 45,
+          height: 45,
           decoration: BoxDecoration(
-              color: Colors.grey[200], borderRadius: BorderRadius.circular(4)),
-          child: image != null
-              ? Image.network(image,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox())
-              : const SizedBox(),
+              color: Colors.grey[50],
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.grey[200]!)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: image != null
+                ? Image.network(image,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(
+                        Icons.image_not_supported,
+                        size: 20,
+                        color: Colors.grey))
+                : const Icon(Icons.image, size: 20, color: Colors.grey),
+          ),
         )),
-        _buildCell(Text(category, style: const TextStyle(fontSize: 12))),
-        _buildCell(
-            Text(name, style: const TextStyle(fontWeight: FontWeight.bold))),
-        _buildCell(Text(price)),
+        _buildCell(Text(category, style: const TextStyle(fontSize: 13))),
+        _buildCell(Text(name,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
+        _buildCell(Text(price,
+            style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+                fontSize: 14))),
         _buildCell(Text(stock)),
-        _buildCell(_buildStatusChip(status)),
-        _buildCell(_buildActionCell(id)),
+        _buildCell(_buildStatusChip(displayStatus)),
+        _buildCell(_buildActionCell(product)),
       ],
     );
   }
@@ -414,7 +462,7 @@ class _ProductTableState extends State<ProductTable> {
 
   Widget _buildStatusChip(String status) {
     Color color = Colors.grey;
-    if (status == 'In Stock')
+    if (status == 'Available Stock')
       color = AppColors.secondary; // Green
     else if (status == 'Low Stock')
       color = Colors.orange;
@@ -435,7 +483,8 @@ class _ProductTableState extends State<ProductTable> {
     );
   }
 
-  Widget _buildActionCell(String? id) {
+  Widget _buildActionCell(dynamic product) {
+    final id = product['_id'];
     if (id == null) return const SizedBox();
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_horiz, size: 18, color: AppColors.textGray),
@@ -444,6 +493,12 @@ class _ProductTableState extends State<ProductTable> {
           // Show confirmation? Or just delete.
           // For now just delete.
           await _deleteProduct(id);
+        } else if (value == 'edit') {
+          ProductDialogs.showEditProduct(
+            context: context,
+            product: product,
+            onUpdate: _fetchProducts,
+          );
         }
       },
       itemBuilder: (context) => [

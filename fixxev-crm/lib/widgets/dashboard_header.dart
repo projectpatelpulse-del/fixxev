@@ -325,7 +325,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
               Expanded(
                 flex: isMobile ? 3 : 1,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
+                  constraints: const BoxConstraints(maxWidth: 600),
                   child: TextField(
                     onChanged: widget.onSearch,
                     decoration: InputDecoration(

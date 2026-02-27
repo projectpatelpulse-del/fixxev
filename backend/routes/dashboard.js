@@ -8,6 +8,8 @@ const Lead = require('../models/Lead');
 const NewProduct = require('../models/NewProduct');
 const Order = require('../models/Order');
 const Admin = require('../models/Admin');
+const Franchise = require('../models/Franchise');
+const Store = require('../models/Store');
 
 router.get('/stats', async (req, res) => {
     try {
@@ -28,7 +30,10 @@ router.get('/stats', async (req, res) => {
             orderSourceResult,
             adminProfile,
             lowStockItems,
-            stockLevelItems
+            stockLevelItems,
+            activeFranchises,
+            warehouses,
+            inStockCount
         ] = await Promise.all([
             Service.countDocuments(),
             Product.countDocuments(),
@@ -36,8 +41,8 @@ router.get('/stats', async (req, res) => {
             Blog.countDocuments(),
             Lead.find().sort({ createdAt: -1 }).limit(5),
             NewProduct.countDocuments(),
-            NewProduct.countDocuments({ stock: { $lt: 10, $gt: 0 } }),
-            NewProduct.countDocuments({ stock: 0 }),
+            NewProduct.countDocuments({ stock: { $lt: 30, $gt: 0 } }),
+            NewProduct.countDocuments({ stock: { $lte: 0 } }),
             NewProduct.aggregate([
                 { $group: { _id: null, total: { $sum: '$stock' } } }
             ]),
@@ -54,8 +59,11 @@ router.get('/stats', async (req, res) => {
                 { $group: { _id: '$source', count: { $sum: 1 } } }
             ]),
             Admin.findOne().select('-password'),
-            NewProduct.find({ stock: { $lt: 10, $gt: 0 } }).limit(3),
-            NewProduct.find().sort({ stock: 1 }).limit(4)
+            NewProduct.find({ stock: { $lt: 30, $gt: 0 } }).limit(3),
+            NewProduct.find().sort({ stock: 1 }).limit(4),
+            Franchise.countDocuments({ status: 'Active' }),
+            Store.countDocuments({ type: 'Warehouse' }),
+            NewProduct.countDocuments({ stock: { $gte: 30 } })
         ]);
 
         const totalStock = totalStockValueResult.length > 0 ? totalStockValueResult[0].total : 0;
@@ -153,7 +161,8 @@ router.get('/stats', async (req, res) => {
             recentLeads,
             leadsChartData,
             totalProducts: totalNewProducts,
-            availableStock: totalStock,
+            availableStock: inStockCount,
+            totalQuantity: totalStock,
             lowStock: lowStockCount,
             outOfStock: outOfStockCount,
             totalOrders,
@@ -164,6 +173,8 @@ router.get('/stats', async (req, res) => {
             categoryData,
             orderSourceData,
             adminProfile: adminProfile || { name: 'Admin', role: 'Administrator' },
+            activeFranchiseCount: activeFranchises,
+            warehouseCount: warehouses,
             notifications,
             stockLevelData: {
                 current: totalStock,

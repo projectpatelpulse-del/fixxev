@@ -55,4 +55,34 @@ router.post('/', async (req, res) => {
     }
 });
 
+// Update store (Franchise)
+router.put('/:id', async (req, res) => {
+    try {
+        const updatedFranchise = await Franchise.findByIdAndUpdate(
+            req.params.id,
+            { $set: req.body },
+            { new: true }
+        );
+        if (!updatedFranchise) {
+            return res.status(404).json({ message: 'Franchise not found' });
+        }
+        res.json(updatedFranchise);
+    } catch (err) {
+        res.status(400).json({ message: err.message });
+    }
+});
+
+// Delete store (Franchise)
+router.delete('/:id', async (req, res) => {
+    try {
+        const franchise = await Franchise.findByIdAndDelete(req.params.id);
+        if (!franchise) {
+            return res.status(404).json({ message: 'Franchise not found' });
+        }
+        res.json({ message: 'Franchise deleted successfully' });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+});
+
 module.exports = router;

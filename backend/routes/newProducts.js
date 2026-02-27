@@ -1,18 +1,27 @@
 const express = require('express');
 const router = express.Router();
 const NewProduct = require('../models/NewProduct');
+const Category = require('../models/Category');
+
 
 // Get all new products
 router.get('/', async (req, res) => {
     try {
-        const { categoryId, search } = req.query;
+        const { categoryId, search, onlyActiveCategories } = req.query;
         let query = {};
+
         if (categoryId) {
             query.categoryId = categoryId;
+        } else if (onlyActiveCategories === 'true') {
+            const activeCategories = await Category.find({ isActive: true }).select('_id');
+            const activeCategoryIds = activeCategories.map(c => c._id);
+            query.categoryId = { $in: activeCategoryIds };
         }
+
         if (search) {
             query.name = { $regex: search, $options: 'i' };
         }
+
         const products = await NewProduct.find(query).sort({ createdAt: -1 });
         res.json(products);
     } catch (err) {
