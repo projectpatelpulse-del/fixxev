@@ -438,14 +438,23 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              await _api.createWarehouse({
-                'name': nameController.text,
-                'location': {'address': addressController.text},
-                'contactPerson': contactController.text,
-                'phone': phoneController.text,
-              });
-              Navigator.pop(ctx);
-              _loadData();
+              try {
+                await _api.createWarehouse({
+                  'name': nameController.text,
+                  'location': {'address': addressController.text},
+                  'contactPerson': contactController.text,
+                  'phone': phoneController.text,
+                });
+                Navigator.pop(ctx);
+                _loadData();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Warehouse added successfully')),
+                );
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Error: $e')),
+                );
+              }
             },
             child: const Text('Save'),
           ),
@@ -487,14 +496,24 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              await _api.updateWarehouse(w['_id'], {
-                'name': nameController.text,
-                'location': {'address': addressController.text},
-                'contactPerson': contactController.text,
-                'phone': phoneController.text,
-              });
-              Navigator.pop(ctx);
-              _loadData();
+              try {
+                await _api.updateWarehouse(w['_id'], {
+                  'name': nameController.text,
+                  'location': {'address': addressController.text},
+                  'contactPerson': contactController.text,
+                  'phone': phoneController.text,
+                });
+                Navigator.pop(ctx);
+                _loadData();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                      content: Text('Warehouse updated successfully')),
+                );
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Error: $e')),
+                );
+              }
             },
             child: const Text('Update'),
           ),

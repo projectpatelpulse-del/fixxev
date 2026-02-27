@@ -12,6 +12,15 @@ class ApiService {
     return 'http://localhost:5001/api';
   }
 
+  Future<Map<String, String>> _getHeaders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    return {
+      'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+  }
+
   // --- Auth ---
   Future<Map<String, dynamic>> login(String email, String password) async {
     final response = await http.post(
@@ -361,26 +370,26 @@ class ApiService {
   Future<dynamic> createWarehouse(Map<String, dynamic> data) async {
     final response = await http.post(
       Uri.parse('$baseUrl/warehouses'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(data),
     );
     if (response.statusCode == 201) {
       return json.decode(response.body);
     } else {
-      throw Exception('Failed to create warehouse');
+      throw Exception('Failed to create warehouse: ${response.statusCode}');
     }
   }
 
   Future<dynamic> updateWarehouse(String id, Map<String, dynamic> data) async {
     final response = await http.put(
       Uri.parse('$baseUrl/warehouses/$id'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(data),
     );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
-      throw Exception('Failed to update warehouse');
+      throw Exception('Failed to update warehouse: ${response.statusCode}');
     }
   }
 
@@ -406,26 +415,26 @@ class ApiService {
   Future<dynamic> adjustStock(Map<String, dynamic> data) async {
     final response = await http.post(
       Uri.parse('$baseUrl/inventory/adjust'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(data),
     );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
-      throw Exception('Failed to adjust stock');
+      throw Exception('Failed to adjust stock: ${response.statusCode}');
     }
   }
 
   Future<dynamic> transferStock(Map<String, dynamic> data) async {
     final response = await http.post(
       Uri.parse('$baseUrl/inventory/transfer'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(data),
     );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
-      throw Exception('Failed to transfer stock');
+      throw Exception('Failed to transfer stock: ${response.statusCode}');
     }
   }
 
