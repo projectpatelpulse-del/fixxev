@@ -287,8 +287,14 @@ class _DashboardHeaderState extends State<DashboardHeader> {
       builder: (context, child) {
         final profile = _profileManager.profile;
         final name = profile?['name'] ?? 'Admin';
-        final role = profile?['role'] ?? 'Super Admin';
+        String role = profile?['role'] ?? 'Super Admin';
+        if (role == 'super_admin') role = 'Super Admin';
+        if (role == 'warehouse_admin') role = 'Warehouse Admin';
+        if (role == 'franchise_admin') role = 'Franchise Admin';
+
         final profileImage = profile?['profileImage'];
+        final bool hasProfileImage =
+            profileImage != null && profileImage.toString().isNotEmpty;
 
         return Row(
           children: [
@@ -427,10 +433,10 @@ class _DashboardHeaderState extends State<DashboardHeader> {
                     CircleAvatar(
                       radius: 18,
                       backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                      backgroundImage: profileImage != null
-                          ? NetworkImage(profileImage)
+                      backgroundImage: hasProfileImage
+                          ? NetworkImage(profileImage.toString())
                           : null,
-                      child: profileImage == null
+                      child: !hasProfileImage
                           ? const Icon(Icons.person,
                               color: AppColors.primary, size: 20)
                           : null,

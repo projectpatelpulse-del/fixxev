@@ -9,62 +9,95 @@ const NewProduct = require('../models/NewProduct');
 const Order = require('../models/Order');
 const Admin = require('../models/Admin');
 const Franchise = require('../models/Franchise');
-const Store = require('../models/Store');
+const Inventory = require('../models/Inventory');
+const Warehouse = require('../models/Warehouse');
+const auth = require('../middleware/auth');
 
-router.get('/stats', async (req, res) => {
+router.get('/stats', auth, async (req, res) => {
     try {
-        const [
-            servicesCount,
-            productsCount,
-            teamCount,
-            blogsCount,
-            recentLeads,
-            totalNewProducts,
-            lowStockCount,
-            outOfStockCount,
-            totalStockValueResult,
-            totalOrders,
-            totalRevenueResult,
-            recentOrders,
-            categoryBreakdownResult,
-            orderSourceResult,
-            adminProfile,
-            lowStockItems,
-            stockLevelItems,
-            activeFranchises,
-            warehouses,
-            inStockCount
-        ] = await Promise.all([
+        const { role, warehouseId, storeId } = req;
+
+        // Define filters based on role
+        let productFilter = {};
+        let orderFilter = {};
+        let inventoryFilter = {};
+        let leadFilter = {};
+        let warehouseFilter = {};
+        let franchiseFilter = { status: 'Active' };
+
+        if (role === 'warehouse_admin' && warehouseId) {
+            inventoryFilter.warehouseId = warehouseId;
+            orderFilter = { _id: null };
+            leadFilter = { _id: null };
+            warehouseFilter = { _id: warehouseId };
+            franchiseFilter = { _id: null };
+        } else if (role === 'franchise_admin' && storeId) {
+            orderFilter = { franchiseId: storeId };
+            leadFilter = { _id: null };
+            franchiseFilter = { _id: storeId };
+        }
+
+        const statsPromises = [
             Service.countDocuments(),
             Product.countDocuments(),
             TeamMember.countDocuments(),
             Blog.countDocuments(),
-            Lead.find().sort({ createdAt: -1 }).limit(5),
+            Lead.find(leadFilter).sort({ createdAt: -1 }).limit(5),
             NewProduct.countDocuments(),
-            NewProduct.countDocuments({ stock: { $lt: 30, $gt: 0 } }),
-            NewProduct.countDocuments({ stock: { $lte: 0 } }),
-            NewProduct.aggregate([
-                { $group: { _id: null, total: { $sum: '$stock' } } }
-            ]),
-            Order.countDocuments(),
+            Order.countDocuments(orderFilter),
             Order.aggregate([
-                { $match: { status: { $ne: 'Cancelled' } } },
+                { $match: { ...orderFilter, status: { $ne: 'Cancelled' } } },
                 { $group: { _id: null, total: { $sum: '$totalAmount' } } }
             ]),
-            Order.find().sort({ createdAt: -1, _id: -1 }).limit(10),
+            Order.find(orderFilter).sort({ createdAt: -1, _id: -1 }).limit(10),
             NewProduct.aggregate([
                 { $group: { _id: '$categoryName', count: { $sum: 1 } } }
             ]),
             Order.aggregate([
+                { $match: orderFilter },
                 { $group: { _id: '$source', count: { $sum: 1 } } }
             ]),
-            Admin.findOne().select('-password'),
-            NewProduct.find({ stock: { $lt: 30, $gt: 0 } }).limit(3),
-            NewProduct.find().sort({ stock: 1 }).limit(4),
-            Franchise.countDocuments({ status: 'Active' }),
-            Store.countDocuments({ type: 'Warehouse' }),
-            NewProduct.countDocuments({ stock: { $gte: 30 } })
-        ]);
+            Admin.findById(req.admin._id).select('-password'),
+            Franchise.countDocuments(franchiseFilter),
+            Warehouse.countDocuments(warehouseFilter)
+        ];
+
+        // Stock stats are handled differently for Warehouse Admins
+        if (role === 'warehouse_admin') {
+            statsPromises.push(
+                Inventory.countDocuments({ ...inventoryFilter, quantity: { $lte: 30, $gt: 0 } }), // lowStockCount
+                Inventory.countDocuments({ ...inventoryFilter, quantity: { $lte: 0 } }), // outOfStockCount
+                Inventory.aggregate([
+                    { $match: inventoryFilter },
+                    { $group: { _id: null, total: { $sum: '$quantity' } } }
+                ]), // totalStockValueResult (quantity)
+                Inventory.countDocuments({ ...inventoryFilter, quantity: { $gt: 30 } }), // inStockCount
+                Inventory.find({ ...inventoryFilter, quantity: { $lte: 30, $gt: 0 } }).populate('productId', 'name').limit(3), // lowStockItems
+                Inventory.find(inventoryFilter).populate('productId', 'name').sort({ quantity: 1 }).limit(4) // stockLevelItems
+            );
+        } else {
+            statsPromises.push(
+                NewProduct.countDocuments({ stock: { $lt: 30, $gt: 0 } }),
+                NewProduct.countDocuments({ stock: { $lte: 0 } }),
+                NewProduct.aggregate([
+                    { $group: { _id: null, total: { $sum: '$stock' } } }
+                ]),
+                NewProduct.countDocuments({ stock: { $gte: 30 } }),
+                NewProduct.find({ stock: { $lt: 30, $gt: 0 } }).limit(3),
+                NewProduct.find().sort({ stock: 1 }).limit(4)
+            );
+        }
+
+        const results = await Promise.all(statsPromises);
+
+        const [
+            servicesCount, productsCount, teamCount, blogsCount, recentLeads,
+            totalNewProducts, totalOrders, totalRevenueResult, recentOrders,
+            categoryBreakdownResult, orderSourceResult, adminProfile,
+            activeFranchises, warehousesCount,
+            lowStockCount, outOfStockCount, totalStockValueResult, inStockCount,
+            lowStockItemsResolved, stockLevelItemsResolved
+        ] = results;
 
         const totalStock = totalStockValueResult.length > 0 ? totalStockValueResult[0].total : 0;
         const totalRevenue = totalRevenueResult.length > 0 ? totalRevenueResult[0].total : 0;
@@ -109,10 +142,10 @@ router.get('/stats', async (req, res) => {
             data: order
         }));
 
-        const stockNotifications = lowStockItems.map(item => ({
+        const stockNotifications = lowStockItemsResolved.map(item => ({
             id: item._id,
             title: 'Low Stock',
-            message: `${item.name} is running low`,
+            message: `${item.productId?.name || item.name} is running low`,
             time: 'Alert',
             isRead: false,
             type: 'stock',
@@ -135,17 +168,21 @@ router.get('/stats', async (req, res) => {
             nextDate.setDate(nextDate.getDate() + 1);
 
             const [leads, revenue, orders] = await Promise.all([
-                Lead.countDocuments({ createdAt: { $gte: date, $lt: nextDate } }),
+                Lead.countDocuments({ ...leadFilter, createdAt: { $gte: date, $lt: nextDate } }),
                 Order.aggregate([
                     {
                         $match: {
                             createdAt: { $gte: date, $lt: nextDate },
-                            status: { $ne: 'Cancelled' }
+                            status: { $ne: 'Cancelled' },
+                            ...orderFilter
                         }
                     },
                     { $group: { _id: null, total: { $sum: '$totalAmount' } } }
                 ]),
-                Order.countDocuments({ createdAt: { $gte: date, $lt: nextDate } })
+                Order.countDocuments({
+                    ...orderFilter,
+                    createdAt: { $gte: date, $lt: nextDate }
+                })
             ]);
 
             leadsChartData.push(leads);
@@ -174,19 +211,20 @@ router.get('/stats', async (req, res) => {
             orderSourceData,
             adminProfile: adminProfile || { name: 'Admin', role: 'Administrator' },
             activeFranchiseCount: activeFranchises,
-            warehouseCount: warehouses,
+            warehouseCount: warehousesCount,
             notifications,
             stockLevelData: {
                 current: totalStock,
                 total: totalTargetStock,
-                items: stockLevelItems.map(item => ({
-                    name: item.name,
-                    current: item.stock,
+                items: stockLevelItemsResolved.map(item => ({
+                    name: item.productId?.name || item.name,
+                    current: item.quantity !== undefined ? item.quantity : item.stock,
                     total: 100 // Target stock
                 }))
             }
         });
     } catch (err) {
+        console.error('Dashboard Stats Error:', err);
         res.status(500).json({ message: err.message });
     }
 });

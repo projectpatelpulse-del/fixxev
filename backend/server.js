@@ -57,6 +57,7 @@ app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/media', require('./routes/media'));
 app.use('/api/page-content', require('./routes/pageContent'));
 app.use('/api/leads', require('./routes/leads'));
+app.use('/api/stock-requests', require('./routes/stockRequests'));
 app.use('/api/about-sections', require('./routes/aboutSections'));
 app.use('/api/franchise-types', require('./routes/franchiseTypes'));
 app.use('/api/ckd-features', require('./routes/ckdFeatures'));
@@ -80,7 +81,8 @@ const seedAdmin = async () => {
             admin = new Admin({
                 name: 'Admin',
                 email: 'admin@fixxev.com',
-                password: 'Fixxev@456'
+                password: 'Fixxev@456',
+                role: 'super_admin'
             });
             await admin.save();
             console.log('Default Admin seeded with new password');

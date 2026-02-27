@@ -8,6 +8,9 @@ const auth = async (req, res, next) => {
         const admin = await Admin.findOne({ _id: decoded._id });
         if (!admin) throw new Error();
         req.admin = admin;
+        req.role = admin.role;
+        req.warehouseId = admin.warehouseId;
+        req.storeId = admin.storeId;
         next();
     } catch (e) {
         res.status(401).send({ error: 'Please authenticate.' });

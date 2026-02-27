@@ -3,11 +3,89 @@ const router = express.Router();
 const Order = require('../models/Order');
 const NewProduct = require('../models/NewProduct');
 const Franchise = require('../models/Franchise');
+const auth = require('../middleware/auth');
+
+// Update inventory logic
+const updateInventory = async (order, isCompleted) => {
+    const Inventory = require('../models/Inventory');
+    const StockMovement = require('../models/StockMovement');
+
+    const promises = order.items.map(async (item) => {
+        if (!item.productId) return;
+
+        const quantityChange = isCompleted ? item.quantity : -item.quantity;
+
+        // 1. Global Stock Management (NewProduct)
+        await NewProduct.findByIdAndUpdate(
+            item.productId,
+            { $inc: { stock: -quantityChange } }
+        );
+
+        // 2. Local Stock Management (Franchise or Warehouse)
+        if (order.type === 'Purchase') {
+            // A. Franchise Inventory
+            if (order.franchiseId) {
+                const result = await Franchise.updateOne(
+                    { _id: order.franchiseId, "inventory.product": item.productId },
+                    {
+                        $inc: { "inventory.$.stock": quantityChange },
+                        $set: { "inventory.$.lastUpdated": new Date() }
+                    }
+                );
+                if (result.matchedCount === 0 && isCompleted) {
+                    await Franchise.findByIdAndUpdate(order.franchiseId, {
+                        $push: { inventory: { product: item.productId, stock: item.quantity, lastUpdated: new Date() } }
+                    });
+                }
+            }
+            // B. Warehouse Inventory
+            else if ((order.source === 'Warehouse' || order.source === 'Warehouse Request') && (order.warehouseId || order.franchiseId)) {
+                const targetId = order.warehouseId || order.franchiseId;
+
+                let inventory = await Inventory.findOne({
+                    productId: item.productId,
+                    warehouseId: targetId
+                });
+
+                if (!inventory) {
+                    inventory = new Inventory({
+                        productId: item.productId,
+                        warehouseId: targetId,
+                        quantity: 0
+                    });
+                }
+
+                inventory.quantity += quantityChange;
+                await inventory.save();
+
+                // Log Movement
+                const movement = new StockMovement({
+                    productId: item.productId,
+                    toWarehouseId: targetId,
+                    type: 'Order Fulfillment',
+                    quantity: quantityChange,
+                    notes: `Inventory update for Order #${order.orderId}`,
+                    performedBy: null // System
+                });
+                await movement.save();
+            }
+        }
+    });
+    await Promise.all(promises);
+};
 
 // Get all orders
-router.get('/', async (req, res) => {
+router.get('/', auth, async (req, res) => {
     try {
-        const orders = await Order.find().sort({ createdAt: -1 });
+        let query = {};
+        if (req.admin.role === 'franchise_admin') {
+            query = { franchiseId: req.admin.storeId };
+        } else if (req.admin.role === 'warehouse_admin') {
+            // Usually warehouse admins don't see all orders, but maybe related to their warehouse?
+            // For now, let them see all or filter if needed.
+        }
+
+        const orders = await Order.find(query).sort({ createdAt: -1 });
         res.json(orders);
     } catch (err) {
         res.status(500).json({ message: err.message });
@@ -15,8 +93,11 @@ router.get('/', async (req, res) => {
 });
 
 // Get orders for a specific franchise
-router.get('/franchise/:franchiseId', async (req, res) => {
+router.get('/franchise/:franchiseId', auth, async (req, res) => {
     try {
+        if (req.admin.role === 'franchise_admin' && req.admin.storeId !== req.params.franchiseId) {
+            return res.status(403).json({ message: 'Unauthorized: Access restricted to assigned franchise' });
+        }
         const orders = await Order.find({ franchiseId: req.params.franchiseId }).sort({ createdAt: -1 });
         res.json(orders);
     } catch (err) {
@@ -27,6 +108,11 @@ router.get('/franchise/:franchiseId', async (req, res) => {
 // Create new order (Centralized Inventory Logic)
 router.post('/', async (req, res) => {
     const { orderId, customerName, source, franchiseId, type, items, totalAmount, paymentStatus } = req.body;
+    let { warehouseId } = req.body;
+
+    if (!warehouseId && req.role === 'warehouse_admin') {
+        warehouseId = req.warehouseId;
+    }
 
     // Validate request
     if (!items || items.length === 0) {
@@ -40,6 +126,7 @@ router.post('/', async (req, res) => {
             customerName,
             source,
             franchiseId,
+            warehouseId,
             type: type || 'Customer',
             items,
             totalAmount,
@@ -48,36 +135,10 @@ router.post('/', async (req, res) => {
 
         const savedOrder = await newOrder.save();
 
+
+
         if (savedOrder.status === 'Completed') {
-            const updatePromises = items.map(async (item) => {
-                if (item.productId) {
-                    // Central Inventory Deduction
-                    await NewProduct.findByIdAndUpdate(
-                        item.productId,
-                        { $inc: { stock: -item.quantity } }
-                    );
-
-                    // Franchise Inventory Addition (if Purchase)
-                    if (savedOrder.type === 'Purchase' && savedOrder.franchiseId) {
-                        await Franchise.updateOne(
-                            { _id: savedOrder.franchiseId, "inventory.product": item.productId },
-                            {
-                                $inc: { "inventory.$.stock": item.quantity },
-                                $set: { "inventory.$.lastUpdated": new Date() }
-                            }
-                        );
-
-                        // If not exists, push new item
-                        const fr = await Franchise.findOne({ _id: savedOrder.franchiseId, "inventory.product": item.productId });
-                        if (!fr) {
-                            await Franchise.findByIdAndUpdate(savedOrder.franchiseId, {
-                                $push: { inventory: { product: item.productId, stock: item.quantity, lastUpdated: new Date() } }
-                            });
-                        }
-                    }
-                }
-            });
-            await Promise.all(updatePromises);
+            await updateInventory(savedOrder, true);
         }
 
         // Emit Socket Event
@@ -101,58 +162,20 @@ router.put('/:id/status', async (req, res) => {
         if (!order) return res.status(404).json({ message: 'Order not found' });
 
         const oldStatus = order.status;
-        order.status = status;
-        await order.save();
 
-        // SCENARIO 1: Status changed TO 'Completed' -> DEDUCT Stock from CRM, ADD to Franchise
+        // Use updateOne instead of save() to avoid triggering full validation on other fields 
+        // like 'source', which can fail if the data was created with a value no longer matching
+        // the current enum or if the server is running with an outdated model definition.
+        await Order.updateOne({ _id: req.params.id }, { status: status });
+        order.status = status; // Update local object for the inventory logic below
+
+        // SCENARIO 1: Status changed TO 'Completed' -> Update Inventories
         if (oldStatus !== 'Completed' && status === 'Completed') {
-            const deductPromises = order.items.map(async (item) => {
-                if (item.productId) {
-                    await NewProduct.findByIdAndUpdate(
-                        item.productId,
-                        { $inc: { stock: -item.quantity } }
-                    );
-
-                    if (order.type === 'Purchase' && order.franchiseId) {
-                        const result = await Franchise.updateOne(
-                            { _id: order.franchiseId, "inventory.product": item.productId },
-                            {
-                                $inc: { "inventory.$.stock": item.quantity },
-                                $set: { "inventory.$.lastUpdated": new Date() }
-                            }
-                        );
-
-                        if (result.matchedCount === 0) {
-                            await Franchise.findByIdAndUpdate(order.franchiseId, {
-                                $push: { inventory: { product: item.productId, stock: item.quantity, lastUpdated: new Date() } }
-                            });
-                        }
-                    }
-                }
-            });
-            await Promise.all(deductPromises);
+            await updateInventory(order, true);
         }
-        // SCENARIO 2: Status changed FROM 'Completed' TO something else -> RESTORE Stock to CRM, REMOVE from Franchise
+        // SCENARIO 2: Status changed FROM 'Completed' TO something else -> REVERSE Inventories
         else if (oldStatus === 'Completed' && status !== 'Completed') {
-            const restorePromises = order.items.map(async (item) => {
-                if (item.productId) {
-                    await NewProduct.findByIdAndUpdate(
-                        item.productId,
-                        { $inc: { stock: item.quantity } }
-                    );
-
-                    if (order.type === 'Purchase' && order.franchiseId) {
-                        await Franchise.updateOne(
-                            { _id: order.franchiseId, "inventory.product": item.productId },
-                            {
-                                $inc: { "inventory.$.stock": -item.quantity },
-                                $set: { "inventory.$.lastUpdated": new Date() }
-                            }
-                        );
-                    }
-                }
-            });
-            await Promise.all(restorePromises);
+            await updateInventory(order, false);
         }
 
 

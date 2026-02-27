@@ -1,11 +1,16 @@
 const express = require('express');
 const router = express.Router();
 const Franchise = require('../models/Franchise');
+const auth = require('../middleware/auth');
 
 // Get all stores (Franchises from franchise app)
-router.get('/', async (req, res) => {
+router.get('/', auth, async (req, res) => {
     try {
-        const franchises = await Franchise.find().sort({ createdAt: -1 });
+        let query = {};
+        if (req.admin.role === 'franchise_admin') {
+            query = { _id: req.admin.storeId };
+        }
+        const franchises = await Franchise.find(query).sort({ createdAt: -1 });
         // Map any fields if necessary to match the CRM's expected format
         const stores = franchises.map(f => {
             // Calculate total inventory from the inventory array if it exists
@@ -30,8 +35,11 @@ router.get('/', async (req, res) => {
 });
 
 // Get single franchise details with populated inventory
-router.get('/:id', async (req, res) => {
+router.get('/:id', auth, async (req, res) => {
     try {
+        if (req.admin.role === 'franchise_admin' && req.admin.storeId !== req.params.id) {
+            return res.status(403).json({ message: 'Unauthorized: Access restricted to assigned franchise' });
+        }
         const franchise = await Franchise.findById(req.params.id)
             .populate('inventory.product');
 

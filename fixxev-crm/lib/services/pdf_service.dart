@@ -111,7 +111,7 @@ class PdfService {
                           font: fontBold, fontSize: 10, color: brandingBlue)),
                 ],
               ),
-              if (data['placeOfSupply'] != null)
+              if (data['placeOfSupply'] != null && title != 'PURCHASE INVOICE')
                 pw.Row(
                   children: [
                     pw.Text('Place of Supply: ',
@@ -122,7 +122,7 @@ class PdfService {
                             font: fontBold, fontSize: 10, color: brandingBlue)),
                   ],
                 ),
-              if (data['validity'] != null)
+              if (data['validity'] != null && title != 'PURCHASE INVOICE')
                 pw.Row(
                   children: [
                     pw.Text('Validity: ',
@@ -162,7 +162,9 @@ class PdfService {
                 style: pw.TextStyle(font: font, fontSize: 10)),
             pw.Text('Email: ${data['customerEmail'] ?? 'example@mail.com'}',
                 style: pw.TextStyle(font: font, fontSize: 10)),
-            if (data['customerGst'] != null && title != 'PROFORMA INVOICE')
+            if (data['customerGst'] != null &&
+                title != 'PROFORMA INVOICE' &&
+                title != 'PURCHASE INVOICE')
               pw.Text('GSTIN: ${data['customerGst']}',
                   style: pw.TextStyle(font: font, fontSize: 10)),
           ],
@@ -183,7 +185,7 @@ class PdfService {
                 style: pw.TextStyle(font: font, fontSize: 10)),
             pw.Text('Email: ${data['supplierEmail'] ?? 'sales@fixxev.in'}',
                 style: pw.TextStyle(font: font, fontSize: 10)),
-            if (title != 'PROFORMA INVOICE')
+            if (title != 'PROFORMA INVOICE' && title != 'PURCHASE INVOICE')
               pw.Text('GSTIN: ${data['supplierGst'] ?? '06ABCDE1234F1Z5'}',
                   style: pw.TextStyle(font: font, fontSize: 10)),
           ],

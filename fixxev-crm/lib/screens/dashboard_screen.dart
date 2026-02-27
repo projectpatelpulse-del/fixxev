@@ -11,6 +11,7 @@ import 'orders_screen.dart';
 import '../widgets/order_dialogs.dart';
 import '../services/notification_manager.dart';
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -26,12 +27,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<dynamic> _notifications = [];
   bool _isLoading = true;
   StreamSubscription? _notifSubscription;
+  String _role = 'super_admin';
 
   @override
   void initState() {
     super.initState();
+    _loadRole();
     _fetchStats();
     _setupNotificationListener();
+  }
+
+  Future<void> _loadRole() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _role = prefs.getString('role') ?? 'super_admin';
+    });
   }
 
   void _setupNotificationListener() {
@@ -141,6 +151,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                                 const SizedBox(height: 24),
                                 StatSection(
+                                  role: _role,
                                   totalProducts: totalProducts,
                                   inStock: inStock,
                                   lowStock: lowStock,

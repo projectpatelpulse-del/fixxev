@@ -355,6 +355,8 @@ class OrderDialogs {
         return Icons.storefront;
       case 'Offline':
         return Icons.shopping_bag;
+      case 'Warehouse':
+        return Icons.warehouse_outlined;
       default:
         return Icons.shop;
     }
@@ -368,6 +370,8 @@ class OrderDialogs {
         return Colors.purple;
       case 'Offline':
         return Colors.orange;
+      case 'Warehouse':
+        return Colors.teal;
       default:
         return Colors.grey;
     }

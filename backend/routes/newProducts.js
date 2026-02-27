@@ -2,12 +2,13 @@ const express = require('express');
 const router = express.Router();
 const NewProduct = require('../models/NewProduct');
 const Category = require('../models/Category');
-
+const auth = require('../middleware/auth');
+const Inventory = require('../models/Inventory');
 
 // Get all new products
-router.get('/', async (req, res) => {
+router.get('/', auth, async (req, res) => {
     try {
-        const { categoryId, search, onlyActiveCategories } = req.query;
+        const { categoryId, search, onlyActiveCategories, onlyMyProducts } = req.query;
         let query = {};
 
         if (categoryId) {
@@ -22,7 +23,26 @@ router.get('/', async (req, res) => {
             query.name = { $regex: search, $options: 'i' };
         }
 
-        const products = await NewProduct.find(query).sort({ createdAt: -1 });
+        let products = await NewProduct.find(query).sort({ createdAt: -1 }).lean();
+
+        // If warehouse admin, overlay their specific stock levels
+        if (req.role === 'warehouse_admin' && req.warehouseId) {
+            const inventory = await Inventory.find({ warehouseId: req.warehouseId });
+            const invMap = {};
+            inventory.forEach(item => {
+                invMap[item.productId.toString()] = item.quantity;
+            });
+
+            products = products.map(p => ({
+                ...p,
+                stock: invMap[p._id.toString()] || 0
+            }));
+
+            if (onlyMyProducts === 'true') {
+                products = products.filter(p => p.stock > 0);
+            }
+        }
+
         res.json(products);
     } catch (err) {
         res.status(500).json({ message: err.message });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 
 class StatSection extends StatelessWidget {
+  final String role;
   final String totalProducts;
   final String inStock;
   final String lowStock;
@@ -11,6 +12,7 @@ class StatSection extends StatelessWidget {
 
   const StatSection({
     super.key,
+    this.role = 'super_admin',
     this.totalProducts = '...',
     this.inStock = '...',
     this.lowStock = '...',
@@ -23,6 +25,10 @@ class StatSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        bool isWarehouseAdmin = role == 'warehouse_admin';
+        bool isFranchiseAdmin = role == 'franchise_admin';
+        bool isSuperAdmin = !isWarehouseAdmin && !isFranchiseAdmin;
+
         int crossAxisCount = 3;
         if (constraints.maxWidth < 650) {
           crossAxisCount = 1;
@@ -54,28 +60,30 @@ class StatSection extends StatelessWidget {
               backgroundColor: AppColors.secondary,
               isFilled: true,
             ),
-            StatCard(
-              title: 'Active Franchise',
-              value: activeFranchise,
-              percentage: '+2.1%',
-              isPositive: true,
-              backgroundColor: Colors.blue.shade700,
-              isFilled: true,
-            ),
-            StatCard(
-              title: 'Warehouse',
-              value: warehouseCount,
-              percentage: '+0.0%',
-              isPositive: true,
-              backgroundColor: Colors.indigo.shade700,
-              isFilled: true,
-            ),
+            if (isSuperAdmin)
+              StatCard(
+                title: 'Active Franchise',
+                value: activeFranchise,
+                percentage: '+2.1%',
+                isPositive: true,
+                backgroundColor: const Color(0xFF6366F1), // Modern Indigo
+                isFilled: true,
+              ),
+            if (isSuperAdmin)
+              StatCard(
+                title: 'Warehouse',
+                value: warehouseCount,
+                percentage: '+0.0%',
+                isPositive: true,
+                backgroundColor: const Color(0xFF8B5CF6), // Modern Violet
+                isFilled: true,
+              ),
             StatCard(
               title: 'Low Stock',
               value: lowStock,
               percentage: '+1.51%',
               isPositive: true,
-              backgroundColor: AppColors.accent,
+              backgroundColor: const Color(0xFFF59E0B), // Modern Amber (Accent)
               isFilled: true,
             ),
             StatCard(

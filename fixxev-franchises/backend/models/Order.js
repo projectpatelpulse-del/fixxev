@@ -5,10 +5,11 @@ const OrderSchema = new mongoose.Schema({
     customerName: { type: String, required: true },
     source: {
         type: String,
-        enum: ['Online', 'Franchise', 'Offline'],
+        enum: ['Online', 'Franchise', 'Offline', 'Warehouse'],
         required: true
     },
     franchiseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' },
+    warehouseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },
     type: {
         type: String,
         enum: ['Customer', 'Purchase'],

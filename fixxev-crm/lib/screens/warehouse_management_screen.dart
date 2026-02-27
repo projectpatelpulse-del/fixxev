@@ -5,6 +5,7 @@ import '../widgets/dashboard_header.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class WarehouseManagementScreen extends StatefulWidget {
   const WarehouseManagementScreen({super.key});
@@ -23,13 +24,29 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
   List<dynamic> _inventory = [];
   List<dynamic> _movements = [];
   List<dynamic> _products = [];
+  List<dynamic> _stockRequests = [];
   bool _showLowStockOnly = false;
+  String _role = 'super_admin';
+  String? _myWarehouseId;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _loadData();
+    _tabController = TabController(length: 4, vsync: this);
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _loadSessionInfo();
+    await _loadData();
+  }
+
+  Future<void> _loadSessionInfo() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _role = prefs.getString('role') ?? 'super_admin';
+      _myWarehouseId = prefs.getString('warehouseId');
+    });
   }
 
   Future<void> _loadData() async {
@@ -40,12 +57,18 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
           await _api.getInventory(onlyLowStock: _showLowStockOnly);
       final movements = await _api.getStockMovements();
       final products = await _api.getProducts();
+      final stockRequests = await _api.getStockRequests();
 
       setState(() {
         _warehouses = warehouses;
         _inventory = inventory;
         _movements = movements;
         _products = products;
+        _stockRequests = _role == 'warehouse_admin'
+            ? stockRequests
+                .where((r) => r['warehouseId']?['_id'] == _myWarehouseId)
+                .toList()
+            : stockRequests;
         _isLoading = false;
       });
     } catch (e) {
@@ -64,6 +87,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
   Widget build(BuildContext context) {
     final bool isDesktop = Responsive.isDesktop(context);
     final bool isMobile = Responsive.isMobile(context);
+    final bool isWarehouseAdmin = _role == 'warehouse_admin';
 
     return Scaffold(
       drawer: !isDesktop
@@ -117,21 +141,23 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
                                               BorderRadius.circular(10)),
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
-                                  ElevatedButton.icon(
-                                    onPressed: _showAddWarehouseDialog,
-                                    icon: const Icon(Icons.add, size: 20),
-                                    label: const Text('Add Warehouse'),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppColors.primary,
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 20, vertical: 12),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10)),
+                                  if (!isWarehouseAdmin) ...[
+                                    const SizedBox(width: 12),
+                                    ElevatedButton.icon(
+                                      onPressed: _showAddWarehouseDialog,
+                                      icon: const Icon(Icons.add, size: 20),
+                                      label: const Text('Add Warehouse'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.primary,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 20, vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10)),
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               ),
                             ],
@@ -150,6 +176,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
                               Tab(text: 'Warehouses'),
                               Tab(text: 'Current Stock'),
                               Tab(text: 'Movement Logs'),
+                              Tab(text: 'Stock Requests'),
                             ],
                           ),
                         ),
@@ -163,6 +190,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
                                     _buildWarehouseListTab(),
                                     _buildInventoryTab(),
                                     _buildMovementsTab(),
+                                    _buildStockRequestsTab(),
                                   ],
                                 ),
                         ),
@@ -234,11 +262,13 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
                           color: AppColors.textGray, fontSize: 13)),
                 ],
               ),
-              const SizedBox(width: 20),
-              IconButton(
-                  onPressed: () => _showEditWarehouseDialog(w),
-                  icon: const Icon(Icons.edit_outlined,
-                      color: AppColors.textGray)),
+              if (_role == 'super_admin') ...[
+                const SizedBox(width: 20),
+                IconButton(
+                    onPressed: () => _showEditWarehouseDialog(w),
+                    icon: const Icon(Icons.edit_outlined,
+                        color: AppColors.textGray)),
+              ],
             ],
           ),
         );
@@ -411,39 +441,67 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
     final addressController = TextEditingController();
     final contactController = TextEditingController();
     final phoneController = TextEditingController();
+    final adminEmailController = TextEditingController();
+    final adminPasswordController = TextEditingController();
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Add New Warehouse'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Name')),
-            TextField(
-                controller: addressController,
-                decoration: const InputDecoration(labelText: 'Address')),
-            TextField(
-                controller: contactController,
-                decoration: const InputDecoration(labelText: 'Contact Person')),
-            TextField(
-                controller: phoneController,
-                decoration: const InputDecoration(labelText: 'Phone')),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Name')),
+              TextField(
+                  controller: addressController,
+                  decoration: const InputDecoration(labelText: 'Address')),
+              TextField(
+                  controller: contactController,
+                  decoration:
+                      const InputDecoration(labelText: 'Contact Person')),
+              TextField(
+                  controller: phoneController,
+                  decoration: const InputDecoration(labelText: 'Phone')),
+              const Divider(height: 32),
+              const Text('Admin Credentials (Required)',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              TextField(
+                  controller: adminEmailController,
+                  decoration: const InputDecoration(
+                      labelText: 'Admin Email *', hintText: 'Required')),
+              TextField(
+                  controller: adminPasswordController,
+                  decoration: const InputDecoration(
+                      labelText: 'Admin Password *', hintText: 'Required'),
+                  obscureText: true),
+            ],
+          ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
+              if (nameController.text.trim().isEmpty ||
+                  adminEmailController.text.trim().isEmpty ||
+                  adminPasswordController.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                      content: Text('Name, Email, and Password are required')),
+                );
+                return;
+              }
               try {
                 await _api.createWarehouse({
-                  'name': nameController.text,
-                  'location': {'address': addressController.text},
-                  'contactPerson': contactController.text,
-                  'phone': phoneController.text,
+                  'name': nameController.text.trim(),
+                  'location': {'address': addressController.text.trim()},
+                  'contactPerson': contactController.text.trim(),
+                  'phone': phoneController.text.trim(),
+                  'adminEmail': adminEmailController.text.trim(),
+                  'adminPassword': adminPasswordController.text,
                 });
                 Navigator.pop(ctx);
                 _loadData();
@@ -649,7 +707,8 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
   }
 
   void _showInitialStockDialog() {
-    String? selectedWarehouseId;
+    String? selectedWarehouseId =
+        _role == 'warehouse_admin' ? _myWarehouseId : null;
     List<Map<String, dynamic>> entries = [
       {
         'productId': null,
@@ -681,8 +740,10 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
                         child: Text(w['name']),
                       );
                     }).toList(),
-                    onChanged: (val) =>
-                        setStateDialog(() => selectedWarehouseId = val),
+                    onChanged: _role == 'warehouse_admin'
+                        ? null
+                        : (val) =>
+                            setStateDialog(() => selectedWarehouseId = val),
                   ),
                   const SizedBox(height: 24),
                   const Row(
@@ -818,5 +879,181 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
         ),
       ),
     );
+  }
+
+  Widget _buildStockRequestsTab() {
+    if (_stockRequests.isEmpty) {
+      return const Center(child: Text('No stock requests found'));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(24),
+      itemCount: _stockRequests.length,
+      itemBuilder: (context, index) {
+        final req = _stockRequests[index];
+        final product = req['productId'] ?? {};
+        final warehouse = req['warehouseId'] ?? {};
+        final status = req['status'] ?? 'Pending';
+        final bool isSuperAdmin = _role == 'super_admin';
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey[200]!),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.assignment_outlined,
+                    color: AppColors.primary),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(product['name'] ?? 'Unknown Product',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 16)),
+                    const SizedBox(height: 4),
+                    Text('Warehouse: ${warehouse['name'] ?? 'Unknown'}',
+                        style: const TextStyle(
+                            color: AppColors.textGray, fontSize: 13)),
+                    if (req['notes'] != null && req['notes'].isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Notes: ${req['notes']}',
+                          style: const TextStyle(
+                              color: AppColors.textGray,
+                              fontSize: 12,
+                              fontStyle: FontStyle.italic)),
+                    ],
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('Quantity: ${req['quantity']}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 15)),
+                  const SizedBox(height: 8),
+                  _buildRequestStatusChip(status),
+                ],
+              ),
+              if (isSuperAdmin) ...[
+                const SizedBox(width: 24),
+                _buildRequestActionButtons(req),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildRequestStatusChip(String status) {
+    Color color = Colors.grey;
+    switch (status) {
+      case 'Pending':
+        color = Colors.orange;
+        break;
+      case 'Approved':
+        color = Colors.blue;
+        break;
+      case 'Shipped':
+        color = Colors.purple;
+        break;
+      case 'Completed':
+        color = Colors.green;
+        break;
+      case 'Rejected':
+        color = Colors.red;
+        break;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(status,
+          style: TextStyle(
+              color: color, fontWeight: FontWeight.bold, fontSize: 11)),
+    );
+  }
+
+  Widget _buildRequestActionButtons(dynamic req) {
+    final status = req['status'];
+    return Row(
+      children: [
+        if (status == 'Pending') ...[
+          IconButton(
+            onPressed: () => _processRequest(req, 'Approve'),
+            icon: const Icon(Icons.check_circle_outline, color: Colors.green),
+            tooltip: 'Approve',
+          ),
+          IconButton(
+            onPressed: () => _processRequest(req, 'Reject'),
+            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+            tooltip: 'Reject',
+          ),
+        ],
+        if (status == 'Approved')
+          IconButton(
+            onPressed: () => _processRequest(req, 'Ship'),
+            icon:
+                const Icon(Icons.local_shipping_outlined, color: Colors.purple),
+            tooltip: 'Ship',
+          ),
+        if (status == 'Shipped' ||
+            (status == 'Approved' && _role == 'super_admin'))
+          IconButton(
+            onPressed: () => _processRequest(req, 'Complete'),
+            icon: const Icon(Icons.done_all, color: Colors.green),
+            tooltip: 'Complete',
+          ),
+      ],
+    );
+  }
+
+  Future<void> _processRequest(dynamic req, String action) async {
+    try {
+      if (action == 'Approve') {
+        await _api.approveStockRequest(req['_id'], 'Approved by Admin');
+      } else if (action == 'Reject') {
+        await _api.rejectStockRequest(req['_id'], 'Rejected by Admin');
+      } else if (action == 'Ship') {
+        await _api.shipStockRequest(req['_id'], 'Shipped by Admin');
+      } else if (action == 'Complete') {
+        await _api.completeStockRequest(req['_id'], 'Completed by Admin');
+      }
+      _loadData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Request $action successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    }
   }
 }

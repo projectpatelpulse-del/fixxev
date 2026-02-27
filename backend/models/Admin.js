@@ -6,7 +6,13 @@ const AdminSchema = new mongoose.Schema({
     email: { type: String, required: true, unique: true, default: 'admin@fixxev.com' },
     password: { type: String, required: true },
     profileImage: { type: String, default: '' },
-    role: { type: String, default: 'Super Admin' }
+    role: {
+        type: String,
+        enum: ['super_admin', 'warehouse_admin', 'franchise_admin'],
+        default: 'super_admin'
+    },
+    warehouseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },
+    storeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Store' }
 }, { timestamps: true });
 
 // Hash password before saving

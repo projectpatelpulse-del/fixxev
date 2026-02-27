@@ -19,7 +19,7 @@ class SocketService {
     // Standardize URL - should match your backend.
     // For Android Emulator use 10.0.2.2, for real device use your IP.
     // Keeping localhost as per your existing code, but verify your environment.
-    socket = IO.io('http://localhost:5001', <String, dynamic>{
+    socket = IO.io('https://api.fixxev.in', <String, dynamic>{
       'transports': ['websocket'],
       'autoConnect': true,
     });

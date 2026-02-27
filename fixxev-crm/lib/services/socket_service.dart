@@ -9,7 +9,7 @@ class SocketService {
       // API_URL usually includes /api, we need just the domain for socket
       return envUrl.replaceAll('/api', '');
     }
-    return 'http://localhost:5001';
+    return 'https://api.fixxev.in';
   }
 
   void initSocket(Function(dynamic) onNewOrder) {

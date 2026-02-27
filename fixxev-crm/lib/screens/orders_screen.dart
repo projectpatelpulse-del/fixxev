@@ -23,7 +23,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   final PdfService _pdfService = PdfService();
   List<dynamic> _orders = [];
   bool _isLoading = true;
-  String _selectedFilter = 'All'; // All, Online, Franchise, Offline
+  String _selectedFilter = 'All'; // All, Online, Franchise, Offline, Warehouse
   String _searchQuery = '';
   List<dynamic> _categories = [];
 
@@ -117,7 +117,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
-  Future<void> _showDownloadDialog(Map<String, dynamic> order) async {
+  Future<void> _showDownloadDialog(Map<String, dynamic> order,
+      {String invoiceType = 'All'}) async {
     final nameController =
         TextEditingController(text: order['customerName'] ?? '');
     final emailController = TextEditingController(text: 'customer@email.com');
@@ -201,9 +202,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             color: Colors.white, size: 20),
                       ),
                       const SizedBox(width: 16),
-                      const Text(
-                        'Invoice Details',
-                        style: TextStyle(
+                      Text(
+                        invoiceType == 'Proforma Invoice'
+                            ? 'Proforma Details'
+                            : invoiceType == 'Purchase Invoice'
+                                ? 'Purchase Invoice Details'
+                                : 'Invoice Details',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -308,69 +313,73 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             maxLength: 10,
                           ),
                         ],
-                        const SizedBox(height: 16),
-                        _buildDialogField(
-                          controller: customerGstController,
-                          label: 'Customer GSTIN (Optional)',
-                          icon: Icons.assignment_outlined,
-                        ),
-                        const SizedBox(height: 32),
-                        const Text(
-                          'Business Details',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: AppColors.textBlack,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        if (isDesktop)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildDialogField(
-                                  controller: placeOfSupplyController,
-                                  label: 'Place of Supply',
-                                  icon: Icons.location_on_outlined,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: _buildDialogField(
-                                  controller: validityController,
-                                  label: 'Quote Validity',
-                                  icon: Icons.timer_outlined,
-                                ),
-                              ),
-                            ],
-                          )
-                        else ...[
+                        if (invoiceType != 'Purchase Invoice') ...[
+                          const SizedBox(height: 16),
                           _buildDialogField(
-                            controller: placeOfSupplyController,
-                            label: 'Place of Supply',
-                            icon: Icons.location_on_outlined,
+                            controller: customerGstController,
+                            label: 'Customer GSTIN (Optional)',
+                            icon: Icons.assignment_outlined,
+                          ),
+                        ],
+                        if (invoiceType != 'Purchase Invoice') ...[
+                          const SizedBox(height: 32),
+                          const Text(
+                            'Business Details',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: AppColors.textBlack,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          if (isDesktop)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildDialogField(
+                                    controller: placeOfSupplyController,
+                                    label: 'Place of Supply',
+                                    icon: Icons.location_on_outlined,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: _buildDialogField(
+                                    controller: validityController,
+                                    label: 'Quote Validity',
+                                    icon: Icons.timer_outlined,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else ...[
+                            _buildDialogField(
+                              controller: placeOfSupplyController,
+                              label: 'Place of Supply',
+                              icon: Icons.location_on_outlined,
+                            ),
+                            const SizedBox(height: 16),
+                            _buildDialogField(
+                              controller: validityController,
+                              label: 'Quote Validity',
+                              icon: Icons.timer_outlined,
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          _buildDialogField(
+                            controller: paymentTermsController,
+                            label: 'Payment Terms',
+                            icon: Icons.gavel_outlined,
+                            maxLines: 2,
                           ),
                           const SizedBox(height: 16),
                           _buildDialogField(
-                            controller: validityController,
-                            label: 'Quote Validity',
-                            icon: Icons.timer_outlined,
+                            controller: declarationController,
+                            label: 'Declaration',
+                            icon: Icons.description_outlined,
+                            maxLines: 3,
                           ),
                         ],
-                        const SizedBox(height: 16),
-                        _buildDialogField(
-                          controller: paymentTermsController,
-                          label: 'Payment Terms',
-                          icon: Icons.gavel_outlined,
-                          maxLines: 2,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildDialogField(
-                          controller: declarationController,
-                          label: 'Declaration',
-                          icon: Icons.description_outlined,
-                          maxLines: 3,
-                        ),
                         const SizedBox(height: 32),
                         const Text(
                           'Payment Details',
@@ -662,95 +671,151 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 color: AppColors.textGray,
                                 fontWeight: FontWeight.w600)),
                       ),
-                      const SizedBox(width: 12),
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _downloadPdf(
-                            order,
-                            title: 'PROFORMA INVOICE',
-                            name: nameController.text,
-                            designation: designationController.text,
-                            email: emailController.text,
-                            phone: '+91 ${phoneController.text}',
-                            discount:
-                                double.tryParse(discountController.text) ?? 0.0,
-                            taxPercent:
-                                double.tryParse(taxPercentController.text) ??
-                                    10.0,
-                            customPrices: priceControllers
-                                .map((c) => double.tryParse(c.text) ?? 0.0)
-                                .toList(),
-                            accountNo: accountNoController.text,
-                            accountName: accountNameController.text,
-                            branchName: branchNameController.text,
-                            customerGst: customerGstController.text.isEmpty
-                                ? null
-                                : customerGstController.text,
-                            placeOfSupply: placeOfSupplyController.text,
-                            validity: validityController.text,
-                            paymentTerms: paymentTermsController.text,
-                            declaration: declarationController.text,
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.secondary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 16),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
+                      if (invoiceType == 'All' ||
+                          invoiceType == 'Purchase Invoice') ...[
+                        const SizedBox(width: 12),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _downloadPdf(
+                              order,
+                              title: 'PURCHASE INVOICE',
+                              name: nameController.text,
+                              designation: designationController.text,
+                              email: emailController.text,
+                              phone: '+91 ${phoneController.text}',
+                              discount:
+                                  double.tryParse(discountController.text) ??
+                                      0.0,
+                              taxPercent:
+                                  double.tryParse(taxPercentController.text) ??
+                                      10.0,
+                              customPrices: priceControllers
+                                  .map((c) => double.tryParse(c.text) ?? 0.0)
+                                  .toList(),
+                              accountNo: accountNoController.text,
+                              accountName: accountNameController.text,
+                              branchName: branchNameController.text,
+                              customerGst: customerGstController.text.isEmpty
+                                  ? null
+                                  : customerGstController.text,
+                              placeOfSupply: placeOfSupplyController.text,
+                              validity: validityController.text,
+                              paymentTerms: paymentTermsController.text,
+                              declaration: declarationController.text,
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.teal,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 16),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                            elevation: 0,
+                          ),
+                          icon: const Icon(Icons.receipt_outlined, size: 20),
+                          label: const Text('Purchase',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
                         ),
-                        icon: const Icon(Icons.description_outlined, size: 20),
-                        label: const Text('Proforma',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                      const SizedBox(width: 8),
-                      // Existing Download Invoice button
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _downloadPdf(
-                            order,
-                            title: 'INVOICE',
-                            name: nameController.text,
-                            designation: designationController.text,
-                            email: emailController.text,
-                            phone: '+91 ${phoneController.text}',
-                            discount:
-                                double.tryParse(discountController.text) ?? 0.0,
-                            taxPercent:
-                                double.tryParse(taxPercentController.text) ??
-                                    10.0,
-                            customPrices: priceControllers
-                                .map((c) => double.tryParse(c.text) ?? 0.0)
-                                .toList(),
-                            accountNo: accountNoController.text,
-                            accountName: accountNameController.text,
-                            branchName: branchNameController.text,
-                            customerGst: customerGstController.text.isEmpty
-                                ? null
-                                : customerGstController.text,
-                            placeOfSupply: placeOfSupplyController.text,
-                            validity: validityController.text,
-                            paymentTerms: paymentTermsController.text,
-                            declaration: declarationController.text,
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 16),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
+                      ],
+                      if (invoiceType == 'All' ||
+                          invoiceType == 'Proforma Invoice') ...[
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _downloadPdf(
+                              order,
+                              title: 'PROFORMA INVOICE',
+                              name: nameController.text,
+                              designation: designationController.text,
+                              email: emailController.text,
+                              phone: '+91 ${phoneController.text}',
+                              discount:
+                                  double.tryParse(discountController.text) ??
+                                      0.0,
+                              taxPercent:
+                                  double.tryParse(taxPercentController.text) ??
+                                      10.0,
+                              customPrices: priceControllers
+                                  .map((c) => double.tryParse(c.text) ?? 0.0)
+                                  .toList(),
+                              accountNo: accountNoController.text,
+                              accountName: accountNameController.text,
+                              branchName: branchNameController.text,
+                              customerGst: customerGstController.text.isEmpty
+                                  ? null
+                                  : customerGstController.text,
+                              placeOfSupply: placeOfSupplyController.text,
+                              validity: validityController.text,
+                              paymentTerms: paymentTermsController.text,
+                              declaration: declarationController.text,
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.secondary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 16),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                            elevation: 0,
+                          ),
+                          icon:
+                              const Icon(Icons.description_outlined, size: 20),
+                          label: const Text('Proforma',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
                         ),
-                        icon: const Icon(Icons.download_rounded, size: 20),
-                        label: const Text('Invoice',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
+                      ],
+                      if (invoiceType == 'All') ...[
+                        const SizedBox(width: 8),
+                        // Existing Download Invoice button
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _downloadPdf(
+                              order,
+                              title: 'INVOICE',
+                              name: nameController.text,
+                              designation: designationController.text,
+                              email: emailController.text,
+                              phone: '+91 ${phoneController.text}',
+                              discount:
+                                  double.tryParse(discountController.text) ??
+                                      0.0,
+                              taxPercent:
+                                  double.tryParse(taxPercentController.text) ??
+                                      10.0,
+                              customPrices: priceControllers
+                                  .map((c) => double.tryParse(c.text) ?? 0.0)
+                                  .toList(),
+                              accountNo: accountNoController.text,
+                              accountName: accountNameController.text,
+                              branchName: branchNameController.text,
+                              customerGst: customerGstController.text.isEmpty
+                                  ? null
+                                  : customerGstController.text,
+                              placeOfSupply: placeOfSupplyController.text,
+                              validity: validityController.text,
+                              paymentTerms: paymentTermsController.text,
+                              declaration: declarationController.text,
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 16),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                            elevation: 0,
+                          ),
+                          icon: const Icon(Icons.download_rounded, size: 20),
+                          label: const Text('Invoice',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -994,6 +1059,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'label': 'Offline',
         'icon': Icons.shopping_bag_outlined,
         'count': _orders.where((o) => o['source'] == 'Offline').length,
+      },
+      {
+        'label': 'Warehouse',
+        'icon': Icons.warehouse_outlined,
+        'count': _orders.where((o) => o['source'] == 'Warehouse').length,
       },
     ];
 
@@ -1320,12 +1390,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       onTap: () => _showOrderDetail(order),
                     ),
                     const SizedBox(width: 8),
-                    // Download Invoice
+                    // Download Proforma
                     _ActionIconButton(
-                      icon: Icons.download_outlined,
-                      tooltip: 'Download Invoice',
+                      icon: Icons.description_outlined,
+                      tooltip: 'Download Proforma Invoice',
                       color: AppColors.secondary,
-                      onTap: () => _showDownloadDialog(order),
+                      onTap: () => _showDownloadDialog(order,
+                          invoiceType: 'Proforma Invoice'),
+                    ),
+                    const SizedBox(width: 8),
+                    // Download Purchase
+                    _ActionIconButton(
+                      icon: Icons.receipt_long_outlined,
+                      tooltip: 'Download Purchase Invoice',
+                      color: Colors.teal,
+                      onTap: () => _showDownloadDialog(order,
+                          invoiceType: 'Purchase Invoice'),
                     ),
                     const SizedBox(width: 8),
                     // Quick Status Update dropdown
@@ -1530,7 +1610,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                             const SizedBox(height: 8),
                                             DropdownButtonFormField<String>(
                                               value: selectedSource,
-                                              items: ['Offline', 'Franchise']
+                                              items: [
+                                                'Offline',
+                                                'Franchise',
+                                                'Warehouse'
+                                              ]
                                                   .map((s) => DropdownMenuItem(
                                                       value: s, child: Text(s)))
                                                   .toList(),

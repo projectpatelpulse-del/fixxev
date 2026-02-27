@@ -7,11 +7,17 @@ const Warehouse = require('../models/Warehouse');
 const auth = require('../middleware/auth');
 
 // Get all inventory levels
-router.get('/', async (req, res) => {
+router.get('/', auth, async (req, res) => {
     try {
         const { warehouseId, productId, onlyLowStock } = req.query;
         let query = {};
-        if (warehouseId) query.warehouseId = warehouseId;
+
+        if (req.role === 'warehouse_admin' && req.warehouseId) {
+            query.warehouseId = req.warehouseId;
+        } else if (warehouseId) {
+            query.warehouseId = warehouseId;
+        }
+
         if (productId) query.productId = productId;
         if (onlyLowStock === 'true') {
             query.$expr = { $lte: ['$quantity', '$minStockLevel'] };
@@ -31,6 +37,10 @@ router.get('/', async (req, res) => {
 router.post('/adjust', auth, async (req, res) => {
     try {
         const { productId, warehouseId, quantity, type, notes, performedBy, binLocation } = req.body;
+
+        if (req.role === 'warehouse_admin' && req.warehouseId.toString() !== warehouseId) {
+            return res.status(403).json({ error: 'Unauthorized to adjust this warehouse' });
+        }
 
         let inventory = await Inventory.findOne({ productId, warehouseId });
 
@@ -74,6 +84,10 @@ router.post('/adjust', auth, async (req, res) => {
 router.post('/bulk-adjust', auth, async (req, res) => {
     try {
         const { warehouseId, items, type, notes, performedBy } = req.body;
+
+        if (req.role === 'warehouse_admin' && req.warehouseId.toString() !== warehouseId) {
+            return res.status(403).json({ error: 'Unauthorized to adjust this warehouse' });
+        }
         // items: [{ productId, quantity, binLocation }]
 
         const movements = [];
@@ -123,6 +137,10 @@ router.post('/transfer', auth, async (req, res) => {
     try {
         const { productId, fromWarehouseId, toWarehouseId, quantity, notes, performedBy } = req.body;
 
+        if (req.role === 'warehouse_admin' && req.warehouseId.toString() !== fromWarehouseId) {
+            return res.status(403).json({ error: 'Unauthorized: Can only transfer from your own warehouse' });
+        }
+
         // 1. Deduct from source
         let sourceInv = await Inventory.findOne({ productId, warehouseId: fromWarehouseId });
         if (!sourceInv || sourceInv.quantity < quantity) {
@@ -158,12 +176,18 @@ router.post('/transfer', auth, async (req, res) => {
 });
 
 // Get movements history
-router.get('/movements', async (req, res) => {
+router.get('/movements', auth, async (req, res) => {
     try {
         const { warehouseId, productId } = req.query;
         let query = {};
-        if (warehouseId) {
-            query.$or = [{ fromWarehouseId: warehouseId }, { toWarehouseId: warehouseId }];
+
+        let targetWarehouseId = warehouseId;
+        if (req.role === 'warehouse_admin' && req.warehouseId) {
+            targetWarehouseId = req.warehouseId.toString();
+        }
+
+        if (targetWarehouseId) {
+            query.$or = [{ fromWarehouseId: targetWarehouseId }, { toWarehouseId: targetWarehouseId }];
         }
         if (productId) query.productId = productId;
 

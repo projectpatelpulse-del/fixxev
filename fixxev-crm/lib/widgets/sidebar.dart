@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 import '../services/api_service.dart';
 
-class Sidebar extends StatelessWidget {
+import 'package:shared_preferences/shared_preferences.dart';
+
+class Sidebar extends StatefulWidget {
   final String activePage;
   final bool isDrawer;
   const Sidebar({
@@ -12,7 +14,31 @@ class Sidebar extends StatelessWidget {
   });
 
   @override
+  State<Sidebar> createState() => _SidebarState();
+}
+
+class _SidebarState extends State<Sidebar> {
+  String _role = 'super_admin';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRole();
+  }
+
+  Future<void> _loadRole() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _role = prefs.getString('role') ?? 'super_admin';
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    bool isWarehouseAdmin = _role == 'warehouse_admin';
+    bool isFranchiseAdmin = _role == 'franchise_admin';
+    bool isSuperAdmin = !isWarehouseAdmin && !isFranchiseAdmin;
+
     return Container(
       color: AppColors.sidebarBackground,
       child: Column(
@@ -35,67 +61,72 @@ class Sidebar extends StatelessWidget {
                 _SidebarMenuItem(
                   icon: Icons.dashboard,
                   title: 'Dashboard',
-                  isActive: activePage == 'Dashboard',
+                  isActive: widget.activePage == 'Dashboard',
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/dashboard'),
                 ),
-                _SidebarMenuItem(
-                  icon: Icons.business_center_outlined,
-                  title: 'Franchises',
-                  isActive: activePage == 'Franchises',
-                  onTap: () =>
-                      Navigator.of(context).pushReplacementNamed('/stores'),
-                ),
-                _SidebarMenuItem(
-                  icon: Icons.warehouse_outlined,
-                  title: 'Warehouse',
-                  isActive: activePage == 'Warehouse',
-                  onTap: () =>
-                      Navigator.of(context).pushReplacementNamed('/warehouse'),
-                ),
+                if (isSuperAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.business_center_outlined,
+                    title: 'Franchises',
+                    isActive: widget.activePage == 'Franchises',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/stores'),
+                  ),
+                if (isSuperAdmin || isWarehouseAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.warehouse_outlined,
+                    title: 'Warehouse',
+                    isActive: widget.activePage == 'Warehouse',
+                    onTap: () => Navigator.of(context)
+                        .pushReplacementNamed('/warehouse'),
+                  ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('INVENTORY'),
                 _SidebarMenuItem(
                   icon: Icons.inventory_2_outlined,
                   title: 'Products',
-                  isActive: activePage == 'Products',
+                  isActive: widget.activePage == 'Products',
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/products'),
                 ),
-                _SidebarMenuItem(
-                  icon: Icons.category_outlined,
-                  title: 'Category',
-                  isActive: activePage == 'Category',
-                  onTap: () =>
-                      Navigator.of(context).pushReplacementNamed('/category'),
-                ),
-                _SidebarMenuItem(
-                  icon: Icons.shopping_cart_outlined,
-                  title: 'Orders',
-                  isActive: activePage == 'Orders',
-                  onTap: () =>
-                      Navigator.of(context).pushReplacementNamed('/orders'),
-                ),
-                _SidebarMenuItem(
-                  icon: Icons.assessment_outlined,
-                  title: 'Report',
-                  isActive: activePage == 'Report',
-                  onTap: () =>
-                      Navigator.of(context).pushReplacementNamed('/report'),
-                ),
+                if (!isWarehouseAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.category_outlined,
+                    title: 'Category',
+                    isActive: widget.activePage == 'Category',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/category'),
+                  ),
+                if (!isWarehouseAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.shopping_cart_outlined,
+                    title: 'Orders',
+                    isActive: widget.activePage == 'Orders',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/orders'),
+                  ),
+                if (isSuperAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.assessment_outlined,
+                    title: 'Report',
+                    isActive: widget.activePage == 'Report',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/report'),
+                  ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('SETTINGS'),
                 _SidebarMenuItem(
                   icon: Icons.settings_outlined,
                   title: 'Settings',
-                  isActive: activePage == 'Settings',
+                  isActive: widget.activePage == 'Settings',
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/settings'),
                 ),
                 _SidebarMenuItem(
                   icon: Icons.help_outline,
                   title: 'Help',
-                  isActive: activePage == 'Help',
+                  isActive: widget.activePage == 'Help',
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/help'),
                 ),

@@ -3,6 +3,7 @@ import '../constants/colors.dart';
 import '../widgets/responsive.dart';
 import '../services/api_service.dart';
 import '../widgets/product_dialogs.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProductTable extends StatefulWidget {
   final String? searchQuery;
@@ -19,12 +20,14 @@ class _ProductTableState extends State<ProductTable> {
   final ApiService _apiService = ApiService();
   List<dynamic> _products = [];
   bool _isLoading = true;
+  String _role = 'super_admin';
 
   // Local filter state
   String _sortBy = 'Newest';
   String _selectedCategory = 'All Categories';
   String _localSearchQuery = '';
   String _localStatusFilter = 'All';
+  bool _onlyMyProducts = false;
   late TextEditingController _searchController;
 
   @override
@@ -34,6 +37,17 @@ class _ProductTableState extends State<ProductTable> {
     _localStatusFilter = widget.statusFilter ?? 'All';
     _selectedCategory = widget.initialCategory ?? 'All Categories';
     _searchController = TextEditingController(text: _localSearchQuery);
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _role = prefs.getString('role') ?? 'super_admin';
+      if (_role == 'warehouse_admin') {
+        _onlyMyProducts = true;
+      }
+    });
     _fetchProducts();
   }
 
@@ -61,7 +75,9 @@ class _ProductTableState extends State<ProductTable> {
 
   Future<void> _fetchProducts() async {
     try {
-      final data = await _apiService.getProducts();
+      final data = await _apiService.getProducts(
+        onlyMyProducts: _onlyMyProducts,
+      );
       if (mounted) {
         setState(() {
           _products = data;
@@ -167,6 +183,7 @@ class _ProductTableState extends State<ProductTable> {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
     final bool isMobile = Responsive.isMobile(context);
     final displayedProducts = _filteredProducts;
+    final bool isWarehouseAdmin = _role == 'warehouse_admin';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -185,9 +202,32 @@ class _ProductTableState extends State<ProductTable> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Product (${displayedProducts.length})',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 18)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Product (${displayedProducts.length})',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 18)),
+                        if (isWarehouseAdmin)
+                          Row(
+                            children: [
+                              const Text('My Products',
+                                  style: TextStyle(fontSize: 12)),
+                              Switch(
+                                value: _onlyMyProducts,
+                                onChanged: (val) {
+                                  setState(() {
+                                    _onlyMyProducts = val;
+                                    _isLoading = true;
+                                  });
+                                  _fetchProducts();
+                                },
+                                activeColor: AppColors.primary,
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     _buildSearchField(double.infinity),
                     const SizedBox(height: 12),
@@ -207,6 +247,21 @@ class _ProductTableState extends State<ProductTable> {
                     Text('Product (${displayedProducts.length})',
                         style: const TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 18)),
+                    if (isWarehouseAdmin) ...[
+                      const SizedBox(width: 24),
+                      const Text('My Products', style: TextStyle(fontSize: 14)),
+                      Switch(
+                        value: _onlyMyProducts,
+                        onChanged: (val) {
+                          setState(() {
+                            _onlyMyProducts = val;
+                            _isLoading = true;
+                          });
+                          _fetchProducts();
+                        },
+                        activeColor: AppColors.primary,
+                      ),
+                    ],
                     const Spacer(),
                     _buildSearchField(180),
                     const SizedBox(width: 8),
@@ -486,12 +541,13 @@ class _ProductTableState extends State<ProductTable> {
   Widget _buildActionCell(dynamic product) {
     final id = product['_id'];
     if (id == null) return const SizedBox();
+    final bool isSuperAdmin = _role == 'super_admin';
+    final bool isWarehouseAdmin = _role == 'warehouse_admin';
+
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_horiz, size: 18, color: AppColors.textGray),
       onSelected: (value) async {
         if (value == 'delete') {
-          // Show confirmation? Or just delete.
-          // For now just delete.
           await _deleteProduct(id);
         } else if (value == 'edit') {
           ProductDialogs.showEditProduct(
@@ -501,40 +557,119 @@ class _ProductTableState extends State<ProductTable> {
           );
         } else if (value == 'stock') {
           _showStockBreakdown(product);
+        } else if (value == 'request') {
+          _showRequestStockDialog(product);
         }
       },
       itemBuilder: (context) => [
-        const PopupMenuItem(
-          value: 'stock',
-          child: Row(
-            children: [
-              Icon(Icons.warehouse_outlined, size: 16, color: Colors.blue),
-              SizedBox(width: 8),
-              Text('Stock Breakdown', style: TextStyle(color: Colors.blue))
-            ],
+        if (isSuperAdmin)
+          const PopupMenuItem(
+            value: 'stock',
+            child: Row(
+              children: [
+                Icon(Icons.warehouse_outlined, size: 16, color: Colors.blue),
+                SizedBox(width: 8),
+                Text('Stock Breakdown', style: TextStyle(color: Colors.blue))
+              ],
+            ),
           ),
-        ),
-        const PopupMenuItem(
-          value: 'edit',
-          child: Row(
-            children: [
-              Icon(Icons.edit, size: 16),
-              SizedBox(width: 8),
-              Text('Edit')
-            ],
+        if (isWarehouseAdmin)
+          const PopupMenuItem(
+            value: 'request',
+            child: Row(
+              children: [
+                Icon(Icons.add_shopping_cart, size: 16, color: Colors.teal),
+                SizedBox(width: 8),
+                Text('Request Stock', style: TextStyle(color: Colors.teal))
+              ],
+            ),
           ),
-        ),
-        const PopupMenuItem(
-          value: 'delete',
-          child: Row(
-            children: [
-              Icon(Icons.delete, size: 16, color: Colors.red),
-              SizedBox(width: 8),
-              Text('Delete', style: TextStyle(color: Colors.red))
-            ],
+        if (isSuperAdmin) ...[
+          const PopupMenuItem(
+            value: 'edit',
+            child: Row(
+              children: [
+                Icon(Icons.edit, size: 16),
+                SizedBox(width: 8),
+                Text('Edit')
+              ],
+            ),
           ),
-        ),
+          const PopupMenuItem(
+            value: 'delete',
+            child: Row(
+              children: [
+                Icon(Icons.delete, size: 16, color: Colors.red),
+                SizedBox(width: 8),
+                Text('Delete', style: TextStyle(color: Colors.red))
+              ],
+            ),
+          ),
+        ],
       ],
+    );
+  }
+
+  void _showRequestStockDialog(dynamic product) {
+    final qtyController = TextEditingController();
+    final notesController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Request Stock: ${product['name']}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: qtyController,
+              decoration: const InputDecoration(
+                labelText: 'Quantity',
+                hintText: 'Enter amount needed',
+              ),
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: notesController,
+              decoration: const InputDecoration(
+                labelText: 'Notes (Optional)',
+                hintText: 'Why is this needed?',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (qtyController.text.isEmpty) return;
+              try {
+                await _apiService.createStockRequest(
+                  product['_id'],
+                  int.parse(qtyController.text),
+                  notesController.text,
+                );
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                      content: Text('Stock request sent to Super Admin')),
+                );
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Error: $e')),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Send Request',
+                style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
     );
   }
 

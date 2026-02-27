@@ -15,7 +15,7 @@ class ApiService {
 
   ApiService._internal() {
     // Load from .env
-    baseUrl = dotenv.env['API_URL'] ?? 'https://fixxev-api.onrender.com/api/';
+    baseUrl = dotenv.env['API_URL'] ?? 'https://api.fixxev.in/api';
 
     // Auto-adjust for Android Emulator if on localhost and not web
     if (!kIsWeb && baseUrl.contains('localhost')) {

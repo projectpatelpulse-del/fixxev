@@ -9,7 +9,7 @@ class ApiService {
 
     // Default to local development server if no environment variable is set
     // Port 5001 matches the backend server running in the terminal
-    return 'http://localhost:5001/api';
+    return 'https://api.fixxev.in/api';
   }
 
   Future<Map<String, String>> _getHeaders() async {
@@ -33,6 +33,13 @@ class ApiService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('token', data['token']);
       await prefs.setString('user', json.encode(data['admin']));
+      await prefs.setString('role', data['admin']['role'] ?? 'super_admin');
+      if (data['admin']['warehouseId'] != null) {
+        await prefs.setString('warehouseId', data['admin']['warehouseId']);
+      }
+      if (data['admin']['storeId'] != null) {
+        await prefs.setString('storeId', data['admin']['storeId']);
+      }
       return data;
     } else {
       throw Exception('Failed to login: ${response.statusCode}');
@@ -110,7 +117,10 @@ class ApiService {
 
   // --- Products ---
   Future<List<dynamic>> getProducts(
-      {String? search, String? categoryId, bool onlyActive = false}) async {
+      {String? search,
+      String? categoryId,
+      bool onlyActive = false,
+      bool onlyMyProducts = false}) async {
     String url = '$baseUrl/new-products';
     List<String> params = [];
     if (search != null && search.isNotEmpty) {
@@ -122,14 +132,103 @@ class ApiService {
     if (onlyActive) {
       params.add('onlyActiveCategories=true');
     }
+    if (onlyMyProducts) {
+      params.add('onlyMyProducts=true');
+    }
     if (params.isNotEmpty) {
       url += '?${params.join('&')}';
     }
-    final response = await http.get(Uri.parse(url));
+
+    final headers = await _getHeaders();
+    final response = await http.get(Uri.parse(url), headers: headers);
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
       throw Exception('Failed to load products');
+    }
+  }
+
+  // --- Stock Requests ---
+  Future<List<dynamic>> getStockRequests() async {
+    final headers = await _getHeaders();
+    final response =
+        await http.get(Uri.parse('$baseUrl/stock-requests'), headers: headers);
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load stock requests');
+    }
+  }
+
+  Future<Map<String, dynamic>> createStockRequest(
+      String productId, int quantity, String? notes) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/stock-requests'),
+      headers: headers,
+      body: json.encode({
+        'productId': productId,
+        'quantity': quantity,
+        'notes': notes,
+      }),
+    );
+    if (response.statusCode == 201) {
+      return json.decode(response.body);
+    } else {
+      final errorData = json.decode(response.body);
+      throw Exception(errorData['error'] ?? 'Failed to create stock request');
+    }
+  }
+
+  Future<void> approveStockRequest(String id, String? actionNotes) async {
+    final headers = await _getHeaders();
+    final response = await http.patch(
+      Uri.parse('$baseUrl/stock-requests/$id/approve'),
+      headers: headers,
+      body: json.encode({'actionNotes': actionNotes}),
+    );
+    if (response.statusCode != 200) {
+      final errorData = json.decode(response.body);
+      throw Exception(errorData['error'] ?? 'Failed to approve request');
+    }
+  }
+
+  Future<void> rejectStockRequest(String id, String? actionNotes) async {
+    final headers = await _getHeaders();
+    final response = await http.patch(
+      Uri.parse('$baseUrl/stock-requests/$id/reject'),
+      headers: headers,
+      body: json.encode({'actionNotes': actionNotes}),
+    );
+    if (response.statusCode != 200) {
+      final errorData = json.decode(response.body);
+      throw Exception(errorData['error'] ?? 'Failed to reject request');
+    }
+  }
+
+  Future<void> completeStockRequest(String id, String? actionNotes) async {
+    final headers = await _getHeaders();
+    final response = await http.patch(
+      Uri.parse('$baseUrl/stock-requests/$id/complete'),
+      headers: headers,
+      body: json.encode({'actionNotes': actionNotes}),
+    );
+    if (response.statusCode != 200) {
+      final errorData = json.decode(response.body);
+      throw Exception(errorData['error'] ?? 'Failed to complete request');
+    }
+  }
+
+  Future<void> shipStockRequest(String id, String? actionNotes) async {
+    final headers = await _getHeaders();
+    final response = await http.patch(
+      Uri.parse('$baseUrl/stock-requests/$id/ship'),
+      headers: headers,
+      body: json.encode({'actionNotes': actionNotes}),
+    );
+    if (response.statusCode != 200) {
+      final errorData = json.decode(response.body);
+      throw Exception(errorData['error'] ?? 'Failed to ship request');
     }
   }
 
@@ -172,7 +271,10 @@ class ApiService {
 
   // --- Orders ---
   Future<List<dynamic>> getOrders() async {
-    final response = await http.get(Uri.parse('$baseUrl/orders'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/orders'),
+      headers: await _getHeaders(),
+    );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
@@ -210,7 +312,10 @@ class ApiService {
 
   // --- Dashboard ---
   Future<Map<String, dynamic>> getDashboardStats() async {
-    final response = await http.get(Uri.parse('$baseUrl/dashboard/stats'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/dashboard/stats'),
+      headers: await _getHeaders(),
+    );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
@@ -220,7 +325,10 @@ class ApiService {
 
   // --- Stores ---
   Future<List<dynamic>> getStores() async {
-    final response = await http.get(Uri.parse('$baseUrl/stores'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/stores'),
+      headers: await _getHeaders(),
+    );
     if (response.statusCode == 200) {
       return List<dynamic>.from(json.decode(response.body));
     } else {
@@ -229,7 +337,10 @@ class ApiService {
   }
 
   Future<Map<String, dynamic>> getStoreDetail(String id) async {
-    final response = await http.get(Uri.parse('$baseUrl/stores/$id'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/stores/$id'),
+      headers: await _getHeaders(),
+    );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
@@ -359,7 +470,10 @@ class ApiService {
 
   // --- Warehouse & Inventory (WMS) ---
   Future<List<dynamic>> getWarehouses() async {
-    final response = await http.get(Uri.parse('$baseUrl/warehouses'));
+    final response = await http.get(
+      Uri.parse('$baseUrl/warehouses'),
+      headers: await _getHeaders(),
+    );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
@@ -376,7 +490,10 @@ class ApiService {
     if (response.statusCode == 201) {
       return json.decode(response.body);
     } else {
-      throw Exception('Failed to create warehouse: ${response.statusCode}');
+      final errorData = json.decode(response.body);
+      throw Exception(errorData['error'] ??
+          errorData['message'] ??
+          'Failed to create warehouse: ${response.statusCode}');
     }
   }
 
@@ -404,7 +521,10 @@ class ApiService {
     if (onlyLowStock) params.add('onlyLowStock=true');
     if (params.isNotEmpty) url += '?${params.join('&')}';
 
-    final response = await http.get(Uri.parse(url));
+    final response = await http.get(
+      Uri.parse(url),
+      headers: await _getHeaders(),
+    );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
@@ -459,7 +579,10 @@ class ApiService {
     if (productId != null) params.add('productId=$productId');
     if (params.isNotEmpty) url += '?${params.join('&')}';
 
-    final response = await http.get(Uri.parse(url));
+    final response = await http.get(
+      Uri.parse(url),
+      headers: await _getHeaders(),
+    );
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
