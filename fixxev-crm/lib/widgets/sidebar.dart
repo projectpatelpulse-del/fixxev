@@ -46,6 +46,13 @@ class Sidebar extends StatelessWidget {
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/stores'),
                 ),
+                _SidebarMenuItem(
+                  icon: Icons.warehouse_outlined,
+                  title: 'Warehouse',
+                  isActive: activePage == 'Warehouse',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/warehouse'),
+                ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('INVENTORY'),
                 _SidebarMenuItem(
@@ -68,13 +75,6 @@ class Sidebar extends StatelessWidget {
                   isActive: activePage == 'Orders',
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/orders'),
-                ),
-                _SidebarMenuItem(
-                  icon: Icons.warehouse_outlined,
-                  title: 'Warehouse',
-                  isActive: activePage == 'Warehouse',
-                  onTap: () =>
-                      Navigator.of(context).pushReplacementNamed('/warehouse'),
                 ),
                 _SidebarMenuItem(
                   icon: Icons.assessment_outlined,
