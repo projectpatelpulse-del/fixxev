@@ -22,6 +22,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
   List<dynamic> _warehouses = [];
   List<dynamic> _inventory = [];
   List<dynamic> _movements = [];
+  List<dynamic> _products = [];
 
   @override
   void initState() {
@@ -36,11 +37,13 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
       final warehouses = await _api.getWarehouses();
       final inventory = await _api.getInventory();
       final movements = await _api.getStockMovements();
+      final products = await _api.getProducts();
 
       setState(() {
         _warehouses = warehouses;
         _inventory = inventory;
         _movements = movements;
+        _products = products;
         _isLoading = false;
       });
     } catch (e) {
@@ -95,18 +98,39 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
                                   color: AppColors.textBlack,
                                 ),
                               ),
-                              ElevatedButton.icon(
-                                onPressed: _showAddWarehouseDialog,
-                                icon: const Icon(Icons.add, size: 20),
-                                label: const Text('Add Warehouse'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 20, vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                ),
+                              Row(
+                                children: [
+                                  ElevatedButton.icon(
+                                    onPressed: _showInitialStockDialog,
+                                    icon: const Icon(Icons.add_box_outlined,
+                                        size: 20),
+                                    label: const Text('Add Stock'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.secondary,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 20, vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  ElevatedButton.icon(
+                                    onPressed: _showAddWarehouseDialog,
+                                    icon: const Icon(Icons.add, size: 20),
+                                    label: const Text('Add Warehouse'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 20, vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10)),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -385,14 +409,261 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
   }
 
   void _showEditWarehouseDialog(dynamic w) {
-    // Similar to add but with preset text and update call
+    final nameController = TextEditingController(text: w['name']);
+    final addressController =
+        TextEditingController(text: w['location']?['address']);
+    final contactController = TextEditingController(text: w['contactPerson']);
+    final phoneController = TextEditingController(text: w['phone']);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Warehouse'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Name')),
+            TextField(
+                controller: addressController,
+                decoration: const InputDecoration(labelText: 'Address')),
+            TextField(
+                controller: contactController,
+                decoration: const InputDecoration(labelText: 'Contact Person')),
+            TextField(
+                controller: phoneController,
+                decoration: const InputDecoration(labelText: 'Phone')),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              await _api.updateWarehouse(w['_id'], {
+                'name': nameController.text,
+                'location': {'address': addressController.text},
+                'contactPerson': contactController.text,
+                'phone': phoneController.text,
+              });
+              Navigator.pop(ctx);
+              _loadData();
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showTransferDialog(dynamic i) {
-    // Implementation for transferring between warehouses
+    final quantityController = TextEditingController();
+    String? selectedToWarehouseId;
+    final otherWarehouses =
+        _warehouses.where((w) => w['_id'] != i['warehouseId']['_id']).toList();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setStateDialog) => AlertDialog(
+          title: Text('Transfer ${i['productId']['name']}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Available: ${i['quantity']}'),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(labelText: 'To Warehouse'),
+                value: selectedToWarehouseId,
+                items: otherWarehouses.map((w) {
+                  return DropdownMenuItem<String>(
+                    value: w['_id'],
+                    child: Text(w['name']),
+                  );
+                }).toList(),
+                onChanged: (val) =>
+                    setStateDialog(() => selectedToWarehouseId = val),
+              ),
+              TextField(
+                controller: quantityController,
+                decoration: const InputDecoration(labelText: 'Quantity'),
+                keyboardType: TextInputType.number,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: selectedToWarehouseId == null
+                  ? null
+                  : () async {
+                      try {
+                        await _api.transferStock({
+                          'productId': i['productId']['_id'],
+                          'fromWarehouseId': i['warehouseId']['_id'],
+                          'toWarehouseId': selectedToWarehouseId,
+                          'quantity': int.parse(quantityController.text),
+                          'notes': 'Internal Transfer',
+                        });
+                        Navigator.pop(ctx);
+                        _loadData();
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Error: $e')),
+                        );
+                      }
+                    },
+              child: const Text('Transfer'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showAdjustStockDialog(dynamic i) {
-    // Implementation for manual stock adjustment
+    final quantityController = TextEditingController();
+    String type = 'Restock';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setStateDialog) => AlertDialog(
+          title: Text('Adjust Stock: ${i['productId']['name']}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                value: type,
+                decoration: const InputDecoration(labelText: 'Adjustment Type'),
+                items: ['Restock', 'Adjustment', 'Return']
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                    .toList(),
+                onChanged: (val) => setStateDialog(() => type = val!),
+              ),
+              TextField(
+                controller: quantityController,
+                decoration: const InputDecoration(
+                    labelText:
+                        'Quantity (Positive to add, Negative to remove)'),
+                keyboardType: TextInputType.number,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  await _api.adjustStock({
+                    'productId': i['productId']['_id'],
+                    'warehouseId': i['warehouseId']['_id'],
+                    'quantity': int.parse(quantityController.text),
+                    'type': type,
+                    'notes': 'Manual Adjustment',
+                  });
+                  Navigator.pop(ctx);
+                  _loadData();
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error: $e')),
+                  );
+                }
+              },
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showInitialStockDialog() {
+    final quantityController = TextEditingController();
+    final binController = TextEditingController();
+    String? selectedProductId;
+    String? selectedWarehouseId;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setStateDialog) => AlertDialog(
+          title: const Text('Initialize Stock'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(labelText: 'Product'),
+                value: selectedProductId,
+                items: _products.map((p) {
+                  return DropdownMenuItem<String>(
+                    value: p['_id'],
+                    child: Text(p['name']),
+                  );
+                }).toList(),
+                onChanged: (val) =>
+                    setStateDialog(() => selectedProductId = val),
+              ),
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(labelText: 'Warehouse'),
+                value: selectedWarehouseId,
+                items: _warehouses.map((w) {
+                  return DropdownMenuItem<String>(
+                    value: w['_id'],
+                    child: Text(w['name']),
+                  );
+                }).toList(),
+                onChanged: (val) =>
+                    setStateDialog(() => selectedWarehouseId = val),
+              ),
+              TextField(
+                controller: quantityController,
+                decoration:
+                    const InputDecoration(labelText: 'Initial Quantity'),
+                keyboardType: TextInputType.number,
+              ),
+              TextField(
+                controller: binController,
+                decoration: const InputDecoration(labelText: 'Bin Location'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed:
+                  selectedProductId == null || selectedWarehouseId == null
+                      ? null
+                      : () async {
+                          try {
+                            await _api.adjustStock({
+                              'productId': selectedProductId,
+                              'warehouseId': selectedWarehouseId,
+                              'quantity': int.parse(quantityController.text),
+                              'type': 'Restock',
+                              'notes': 'Initial Stock Entry',
+                              'binLocation': binController.text,
+                            });
+                            Navigator.pop(ctx);
+                            _loadData();
+                          } catch (e) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Error: $e')),
+                            );
+                          }
+                        },
+              child: const Text('Add Stock'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
