@@ -1,0 +1,398 @@
+import 'package:flutter/material.dart';
+import '../constants/colors.dart';
+import '../widgets/sidebar.dart';
+import '../widgets/dashboard_header.dart';
+import '../widgets/responsive.dart';
+import '../services/api_service.dart';
+import 'package:intl/intl.dart';
+
+class WarehouseManagementScreen extends StatefulWidget {
+  const WarehouseManagementScreen({super.key});
+
+  @override
+  State<WarehouseManagementScreen> createState() =>
+      _WarehouseManagementScreenState();
+}
+
+class _WarehouseManagementScreenState extends State<WarehouseManagementScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final ApiService _api = ApiService();
+  bool _isLoading = true;
+  List<dynamic> _warehouses = [];
+  List<dynamic> _inventory = [];
+  List<dynamic> _movements = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+    try {
+      final warehouses = await _api.getWarehouses();
+      final inventory = await _api.getInventory();
+      final movements = await _api.getStockMovements();
+
+      setState(() {
+        _warehouses = warehouses;
+        _inventory = inventory;
+        _movements = movements;
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Error loading WMS data: $e');
+      setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDesktop = Responsive.isDesktop(context);
+    final bool isMobile = Responsive.isMobile(context);
+
+    return Scaffold(
+      drawer: !isDesktop
+          ? const Drawer(
+              child: Sidebar(activePage: 'Warehouse', isDrawer: true))
+          : null,
+      body: Row(
+        children: [
+          if (isDesktop)
+            const SizedBox(width: 250, child: Sidebar(activePage: 'Warehouse')),
+          Expanded(
+            child: Container(
+              color: AppColors.mainBackground,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(isMobile ? 16 : 24),
+                    child: const DashboardHeader(),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Warehouse Management',
+                                style: TextStyle(
+                                  fontSize: isMobile ? 24 : 32,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textBlack,
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                onPressed: _showAddWarehouseDialog,
+                                icon: const Icon(Icons.add, size: 20),
+                                label: const Text('Add Warehouse'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 20, vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: TabBar(
+                            controller: _tabController,
+                            labelColor: AppColors.primary,
+                            unselectedLabelColor: AppColors.textGray,
+                            indicatorColor: AppColors.primary,
+                            indicatorSize: TabBarIndicatorSize.label,
+                            tabs: const [
+                              Tab(text: 'Warehouses'),
+                              Tab(text: 'Current Stock'),
+                              Tab(text: 'Movement Logs'),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Expanded(
+                          child: _isLoading
+                              ? const Center(child: CircularProgressIndicator())
+                              : TabBarView(
+                                  controller: _tabController,
+                                  children: [
+                                    _buildWarehouseListTab(),
+                                    _buildInventoryTab(),
+                                    _buildMovementsTab(),
+                                  ],
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWarehouseListTab() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(24),
+      itemCount: _warehouses.length,
+      itemBuilder: (context, index) {
+        final w = _warehouses[index];
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.warehouse,
+                    color: AppColors.primary, size: 30),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(w['name'],
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text(w['location']?['address'] ?? 'No Address',
+                        style: const TextStyle(color: AppColors.textGray)),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('Contact: ${w['contactPerson'] ?? 'N/A'}',
+                      style: const TextStyle(fontWeight: FontWeight.w500)),
+                  Text(w['phone'] ?? '',
+                      style: const TextStyle(
+                          color: AppColors.textGray, fontSize: 13)),
+                ],
+              ),
+              const SizedBox(width: 20),
+              IconButton(
+                  onPressed: () => _showEditWarehouseDialog(w),
+                  icon: const Icon(Icons.edit_outlined,
+                      color: AppColors.textGray)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildInventoryTab() {
+    return _inventory.isEmpty
+        ? const Center(child: Text('No stock data available'))
+        : SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.grey[200]!),
+              ),
+              child: DataTable(
+                columns: const [
+                  DataColumn(label: Text('Product')),
+                  DataColumn(label: Text('Warehouse')),
+                  DataColumn(label: Text('Quantity')),
+                  DataColumn(label: Text('Bin Location')),
+                  DataColumn(label: Text('Actions')),
+                ],
+                rows: _inventory.map((i) {
+                  return DataRow(cells: [
+                    DataCell(Text(i['productId']?['name'] ?? 'Unknown')),
+                    DataCell(Text(i['warehouseId']?['name'] ?? 'Unknown')),
+                    DataCell(Text('${i['quantity']}')),
+                    DataCell(Text(i['binLocation'] ?? 'N/A')),
+                    DataCell(Row(
+                      children: [
+                        IconButton(
+                            onPressed: () => _showTransferDialog(i),
+                            icon: const Icon(Icons.swap_horiz,
+                                color: Colors.blue)),
+                        IconButton(
+                            onPressed: () => _showAdjustStockDialog(i),
+                            icon: const Icon(Icons.add_circle_outline,
+                                color: Colors.green)),
+                      ],
+                    )),
+                  ]);
+                }).toList(),
+              ),
+            ),
+          );
+  }
+
+  Widget _buildMovementsTab() {
+    return ListView.separated(
+      padding: const EdgeInsets.all(24),
+      itemCount: _movements.length,
+      separatorBuilder: (context, index) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final m = _movements[index];
+        final bool isTransfer = m['type'] == 'Transfer';
+        return ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          leading: CircleAvatar(
+            backgroundColor: _getMovementColor(m['type']).withOpacity(0.1),
+            child: Icon(_getMovementIcon(m['type']),
+                color: _getMovementColor(m['type']), size: 20),
+          ),
+          title: Text('${m['productId']?['name'] ?? 'Product'} - ${m['type']}'),
+          subtitle: Text(isTransfer
+              ? '${m['fromWarehouseId']?['name']} ➔ ${m['toWarehouseId']?['name']}'
+              : m['toWarehouseId']?['name'] ?? 'Warehouse'),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('${m['quantity'] > 0 ? '+' : ''}${m['quantity']}',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: _getMovementColor(m['type']))),
+              Text(
+                  DateFormat('MMM dd, HH:mm')
+                      .format(DateTime.parse(m['createdAt'])),
+                  style:
+                      const TextStyle(fontSize: 11, color: AppColors.textGray)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Color _getMovementColor(String type) {
+    switch (type) {
+      case 'Restock':
+        return Colors.green;
+      case 'Transfer':
+        return Colors.blue;
+      case 'Sale':
+        return Colors.orange;
+      case 'Adjustment':
+        return Colors.purple;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  IconData _getMovementIcon(String type) {
+    switch (type) {
+      case 'Restock':
+        return Icons.add_business;
+      case 'Transfer':
+        return Icons.swap_horiz;
+      case 'Sale':
+        return Icons.shopping_basket;
+      case 'Adjustment':
+        return Icons.settings;
+      default:
+        return Icons.info_outline;
+    }
+  }
+
+  // --- Dialogs ---
+
+  void _showAddWarehouseDialog() {
+    final nameController = TextEditingController();
+    final addressController = TextEditingController();
+    final contactController = TextEditingController();
+    final phoneController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add New Warehouse'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Name')),
+            TextField(
+                controller: addressController,
+                decoration: const InputDecoration(labelText: 'Address')),
+            TextField(
+                controller: contactController,
+                decoration: const InputDecoration(labelText: 'Contact Person')),
+            TextField(
+                controller: phoneController,
+                decoration: const InputDecoration(labelText: 'Phone')),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              await _api.createWarehouse({
+                'name': nameController.text,
+                'location': {'address': addressController.text},
+                'contactPerson': contactController.text,
+                'phone': phoneController.text,
+              });
+              Navigator.pop(ctx);
+              _loadData();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditWarehouseDialog(dynamic w) {
+    // Similar to add but with preset text and update call
+  }
+
+  void _showTransferDialog(dynamic i) {
+    // Implementation for transferring between warehouses
+  }
+
+  void _showAdjustStockDialog(dynamic i) {
+    // Implementation for manual stock adjustment
+  }
+}

@@ -68,6 +68,8 @@ app.use('/api/stores', require('./routes/stores'));
 app.use('/api/suppliers', require('./routes/suppliers'));
 app.use('/api/billing', require('./routes/billing'));
 app.use('/api/delivery', require('./routes/delivery'));
+app.use('/api/warehouses', require('./routes/warehouses'));
+app.use('/api/inventory', require('./routes/inventory'));
 
 // Seed Default Admin
 const Admin = require('./models/Admin');

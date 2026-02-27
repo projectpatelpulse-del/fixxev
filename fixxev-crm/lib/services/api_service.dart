@@ -347,4 +347,98 @@ class ApiService {
       throw Exception(data['error'] ?? 'Failed to update password');
     }
   }
+
+  // --- Warehouse & Inventory (WMS) ---
+  Future<List<dynamic>> getWarehouses() async {
+    final response = await http.get(Uri.parse('$baseUrl/warehouses'));
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load warehouses');
+    }
+  }
+
+  Future<dynamic> createWarehouse(Map<String, dynamic> data) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/warehouses'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(data),
+    );
+    if (response.statusCode == 201) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to create warehouse');
+    }
+  }
+
+  Future<dynamic> updateWarehouse(String id, Map<String, dynamic> data) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/warehouses/$id'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(data),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to update warehouse');
+    }
+  }
+
+  Future<List<dynamic>> getInventory(
+      {String? warehouseId, String? productId}) async {
+    String url = '$baseUrl/inventory';
+    List<String> params = [];
+    if (warehouseId != null) params.add('warehouseId=$warehouseId');
+    if (productId != null) params.add('productId=$productId');
+    if (params.isNotEmpty) url += '?${params.join('&')}';
+
+    final response = await http.get(Uri.parse(url));
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load inventory');
+    }
+  }
+
+  Future<dynamic> adjustStock(Map<String, dynamic> data) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/inventory/adjust'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(data),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to adjust stock');
+    }
+  }
+
+  Future<dynamic> transferStock(Map<String, dynamic> data) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/inventory/transfer'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode(data),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to transfer stock');
+    }
+  }
+
+  Future<List<dynamic>> getStockMovements(
+      {String? warehouseId, String? productId}) async {
+    String url = '$baseUrl/inventory/movements';
+    List<String> params = [];
+    if (warehouseId != null) params.add('warehouseId=$warehouseId');
+    if (productId != null) params.add('productId=$productId');
+    if (params.isNotEmpty) url += '?${params.join('&')}';
+
+    final response = await http.get(Uri.parse(url));
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load stock movements');
+    }
+  }
 }

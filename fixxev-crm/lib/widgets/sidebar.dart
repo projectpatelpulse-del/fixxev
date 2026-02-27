@@ -70,6 +70,13 @@ class Sidebar extends StatelessWidget {
                       Navigator.of(context).pushReplacementNamed('/orders'),
                 ),
                 _SidebarMenuItem(
+                  icon: Icons.warehouse_outlined,
+                  title: 'Warehouse',
+                  isActive: activePage == 'Warehouse',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/warehouse'),
+                ),
+                _SidebarMenuItem(
                   icon: Icons.assessment_outlined,
                   title: 'Report',
                   isActive: activePage == 'Report',

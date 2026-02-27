@@ -1,0 +1,130 @@
+const express = require('express');
+const router = express.Router();
+const Inventory = require('../models/Inventory');
+const StockMovement = require('../models/StockMovement');
+const NewProduct = require('../models/NewProduct');
+const Warehouse = require('../models/Warehouse');
+const auth = require('../middleware/auth');
+
+// Get all inventory levels
+router.get('/', async (req, res) => {
+    try {
+        const { warehouseId, productId } = req.query;
+        let query = {};
+        if (warehouseId) query.warehouseId = warehouseId;
+        if (productId) query.productId = productId;
+
+        const inventory = await Inventory.find(query)
+            .populate('productId', 'name image price')
+            .populate('warehouseId', 'name')
+            .sort({ updatedAt: -1 });
+        res.json(inventory);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Adjust stock (Increment/Decrement)
+router.post('/adjust', auth, async (req, res) => {
+    try {
+        const { productId, warehouseId, quantity, type, notes, performedBy } = req.body;
+
+        let inventory = await Inventory.findOne({ productId, warehouseId });
+
+        if (!inventory) {
+            inventory = new Inventory({ productId, warehouseId, quantity: 0 });
+        }
+
+        const oldQuantity = inventory.quantity;
+        inventory.quantity += quantity;
+
+        if (inventory.quantity < 0) {
+            return res.status(400).json({ error: 'Insufficient stock' });
+        }
+
+        await inventory.save();
+
+        // Log movement
+        const movement = new StockMovement({
+            productId,
+            toWarehouseId: warehouseId,
+            type,
+            quantity,
+            notes,
+            performedBy
+        });
+        await movement.save();
+
+        // Update global product stock count (total across all warehouses)
+        const allInventory = await Inventory.find({ productId });
+        const totalStock = allInventory.reduce((acc, curr) => acc + curr.quantity, 0);
+        await NewProduct.findByIdAndUpdate(productId, { stock: totalStock });
+
+        res.json({ inventory, movement });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+// Transfer stock between warehouses
+router.post('/transfer', auth, async (req, res) => {
+    try {
+        const { productId, fromWarehouseId, toWarehouseId, quantity, notes, performedBy } = req.body;
+
+        // 1. Deduct from source
+        let sourceInv = await Inventory.findOne({ productId, warehouseId: fromWarehouseId });
+        if (!sourceInv || sourceInv.quantity < quantity) {
+            return res.status(400).json({ error: 'Insufficient stock in source warehouse' });
+        }
+        sourceInv.quantity -= quantity;
+        await sourceInv.save();
+
+        // 2. Add to destination
+        let destInv = await Inventory.findOne({ productId, warehouseId: toWarehouseId });
+        if (!destInv) {
+            destInv = new Inventory({ productId, warehouseId: toWarehouseId, quantity: 0 });
+        }
+        destInv.quantity += quantity;
+        await destInv.save();
+
+        // 3. Log movement
+        const movement = new StockMovement({
+            productId,
+            fromWarehouseId,
+            toWarehouseId,
+            type: 'Transfer',
+            quantity,
+            notes,
+            performedBy
+        });
+        await movement.save();
+
+        res.json({ message: 'Transfer successful', movement });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+// Get movements history
+router.get('/movements', async (req, res) => {
+    try {
+        const { warehouseId, productId } = req.query;
+        let query = {};
+        if (warehouseId) {
+            query.$or = [{ fromWarehouseId: warehouseId }, { toWarehouseId: warehouseId }];
+        }
+        if (productId) query.productId = productId;
+
+        const movements = await StockMovement.find(query)
+            .populate('productId', 'name image')
+            .populate('fromWarehouseId', 'name')
+            .populate('toWarehouseId', 'name')
+            .populate('performedBy', 'name')
+            .sort({ createdAt: -1 });
+        res.json(movements);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+module.exports = router;

@@ -14,6 +14,7 @@ import 'screens/profile_screen.dart';
 import 'screens/report_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/help_screen.dart';
+import 'screens/warehouse_management_screen.dart';
 
 import 'services/notification_manager.dart';
 import 'services/profile_manager.dart';
@@ -99,6 +100,11 @@ class MyApp extends StatelessWidget {
               title: 'FIXXEV - Help',
               color: Colors.black,
               child: const HelpScreen(),
+            ),
+        '/warehouse': (context) => Title(
+              title: 'FIXXEV - Warehouse',
+              color: Colors.black,
+              child: const WarehouseManagementScreen(),
             ),
       },
     );

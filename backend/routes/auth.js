@@ -4,18 +4,7 @@ const Admin = require('../models/Admin');
 const jwt = require('jsonwebtoken');
 
 // Middleware to protect routes (optional for now as requested simple function)
-const auth = async (req, res, next) => {
-    try {
-        const token = req.header('Authorization').replace('Bearer ', '');
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fixxev_secret');
-        const admin = await Admin.findOne({ _id: decoded._id });
-        if (!admin) throw new Error();
-        req.admin = admin;
-        next();
-    } catch (e) {
-        res.status(401).send({ error: 'Please authenticate.' });
-    }
-};
+const auth = require('../middleware/auth');
 
 // Login
 router.post('/login', async (req, res) => {
