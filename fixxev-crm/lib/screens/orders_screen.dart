@@ -67,9 +67,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     // 1. Filter by Source
     if (_selectedFilter != 'All') {
-      filtered = filtered
-          .where((o) => (o['source'] ?? 'Offline') == _selectedFilter)
-          .toList();
+      filtered = filtered.where((o) {
+        final src = o['source'] ?? 'Offline';
+        if (_selectedFilter == 'Warehouse') {
+          return src == 'Warehouse' || src == 'Warehouse Request';
+        }
+        return src == _selectedFilter;
+      }).toList();
     }
 
     // 2. Filter by Order ID

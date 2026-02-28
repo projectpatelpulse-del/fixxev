@@ -81,8 +81,7 @@ router.get('/', auth, async (req, res) => {
         if (req.admin.role === 'franchise_admin') {
             query = { franchiseId: req.admin.storeId };
         } else if (req.admin.role === 'warehouse_admin') {
-            // Usually warehouse admins don't see all orders, but maybe related to their warehouse?
-            // For now, let them see all or filter if needed.
+            query = { warehouseId: req.admin.warehouseId };
         }
 
         const orders = await Order.find(query).sort({ createdAt: -1 });

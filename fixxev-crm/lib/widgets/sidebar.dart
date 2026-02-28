@@ -81,6 +81,14 @@ class _SidebarState extends State<Sidebar> {
                     onTap: () => Navigator.of(context)
                         .pushReplacementNamed('/warehouse'),
                   ),
+                if (isWarehouseAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.assignment_outlined,
+                    title: 'Stock Requests',
+                    isActive: widget.activePage == 'Stock Requests',
+                    onTap: () => Navigator.of(context)
+                        .pushReplacementNamed('/stock-requests'),
+                  ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('INVENTORY'),
                 _SidebarMenuItem(

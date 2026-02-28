@@ -80,7 +80,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
 
     final snackBar = SnackBar(
       backgroundColor: Colors.green,
-      duration: const Duration(seconds: 5),
+      duration: const Duration(seconds: 3),
       behavior: SnackBarBehavior.floating,
       dismissDirection: DismissDirection.horizontal,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -94,7 +94,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
           ),
           const SizedBox(height: 8),
           TweenAnimationBuilder<double>(
-            duration: const Duration(seconds: 5),
+            duration: const Duration(seconds: 3),
             tween: Tween<double>(begin: 1.0, end: 0.0),
             builder: (context, value, child) {
               return ClipRRect(
@@ -132,7 +132,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
 
     final controller = ScaffoldMessenger.of(context).showSnackBar(snackBar);
 
-    Timer(const Duration(milliseconds: 5200), () {
+    Timer(const Duration(milliseconds: 3200), () {
       if (mounted) {
         controller.close();
       }

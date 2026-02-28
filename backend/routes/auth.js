@@ -9,11 +9,22 @@ const auth = require('../middleware/auth');
 // Login
 router.post('/login', async (req, res) => {
     try {
+        console.log('Login request for:', req.body.email);
         const admin = await Admin.findOne({ email: req.body.email });
-        if (!admin || !(await admin.comparePassword(req.body.password))) {
+        if (!admin) {
+            console.log('Admin not found for:', req.body.email);
             return res.status(401).send({ error: 'Invalid login credentials' });
         }
-        const token = jwt.sign({ _id: admin._id.toString() }, process.env.JWT_SECRET || 'fixxev_secret');
+
+        const isMatch = await admin.comparePassword(req.body.password);
+        console.log('Password match:', isMatch);
+
+        if (!isMatch) {
+            return res.status(401).send({ error: 'Invalid login credentials' });
+        }
+
+        const token = jwt.sign({ _id: admin._id.toString() }, process.env.JWT_SECRET || 'fixxev_secret_key_2025');
+        console.log('Login successful, token generated');
         res.send({ admin, token });
     } catch (e) {
         res.status(400).send(e);

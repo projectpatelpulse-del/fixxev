@@ -9,9 +9,12 @@ const auth = require('../middleware/auth');
 // Get all stock requests
 router.get('/', auth, async (req, res) => {
     try {
+        const { warehouseId } = req.query;
         let query = {};
         if (req.role === 'warehouse_admin' && req.warehouseId) {
             query.warehouseId = req.warehouseId;
+        } else if (warehouseId) {
+            query.warehouseId = warehouseId;
         }
 
         const requests = await StockRequest.find(query)

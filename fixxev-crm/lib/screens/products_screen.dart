@@ -5,6 +5,7 @@ import '../widgets/dashboard_header.dart';
 import '../widgets/responsive.dart';
 import '../widgets/product_table.dart';
 import '../services/api_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProductsScreen extends StatefulWidget {
   final String? searchQuery;
@@ -24,17 +25,28 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final ApiService _api = ApiService();
   late String _localSearchQuery;
   String _selectedStatus = 'All';
+  String _role = 'super_admin';
 
   @override
   void initState() {
     super.initState();
     _localSearchQuery = widget.searchQuery ?? '';
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _role = prefs.getString('role') ?? 'super_admin';
+    });
     _fetchStats();
   }
 
   Future<void> _fetchStats() async {
     try {
-      final productsData = await _api.getProducts();
+      final productsData = await _api.getProducts(
+        onlyMyProducts: _role == 'warehouse_admin',
+      );
 
       int inStockCount = 0;
       int lowStockCount = 0;

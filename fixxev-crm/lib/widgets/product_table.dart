@@ -183,7 +183,6 @@ class _ProductTableState extends State<ProductTable> {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
     final bool isMobile = Responsive.isMobile(context);
     final displayedProducts = _filteredProducts;
-    final bool isWarehouseAdmin = _role == 'warehouse_admin';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -208,24 +207,7 @@ class _ProductTableState extends State<ProductTable> {
                         Text('Product (${displayedProducts.length})',
                             style: const TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 18)),
-                        if (isWarehouseAdmin)
-                          Row(
-                            children: [
-                              const Text('My Products',
-                                  style: TextStyle(fontSize: 12)),
-                              Switch(
-                                value: _onlyMyProducts,
-                                onChanged: (val) {
-                                  setState(() {
-                                    _onlyMyProducts = val;
-                                    _isLoading = true;
-                                  });
-                                  _fetchProducts();
-                                },
-                                activeColor: AppColors.primary,
-                              ),
-                            ],
-                          ),
+                        const SizedBox(),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -247,21 +229,7 @@ class _ProductTableState extends State<ProductTable> {
                     Text('Product (${displayedProducts.length})',
                         style: const TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 18)),
-                    if (isWarehouseAdmin) ...[
-                      const SizedBox(width: 24),
-                      const Text('My Products', style: TextStyle(fontSize: 14)),
-                      Switch(
-                        value: _onlyMyProducts,
-                        onChanged: (val) {
-                          setState(() {
-                            _onlyMyProducts = val;
-                            _isLoading = true;
-                          });
-                          _fetchProducts();
-                        },
-                        activeColor: AppColors.primary,
-                      ),
-                    ],
+                    const SizedBox(),
                     const Spacer(),
                     _buildSearchField(180),
                     const SizedBox(width: 8),

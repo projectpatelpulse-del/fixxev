@@ -1,5 +1,6 @@
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 class SocketService {
   late IO.Socket socket;
@@ -9,6 +10,12 @@ class SocketService {
       // API_URL usually includes /api, we need just the domain for socket
       return envUrl.replaceAll('/api', '');
     }
+
+    if (kDebugMode) {
+      // Use local backend URL for socket connection in debug mode
+      return 'http://localhost:5001';
+    }
+
     return 'https://api.fixxev.in';
   }
 

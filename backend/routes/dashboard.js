@@ -27,7 +27,7 @@ router.get('/stats', auth, async (req, res) => {
 
         if (role === 'warehouse_admin' && warehouseId) {
             inventoryFilter.warehouseId = warehouseId;
-            orderFilter = { _id: null };
+            orderFilter = { warehouseId: warehouseId };
             leadFilter = { _id: null };
             warehouseFilter = { _id: warehouseId };
             franchiseFilter = { _id: null };
@@ -43,7 +43,7 @@ router.get('/stats', auth, async (req, res) => {
             TeamMember.countDocuments(),
             Blog.countDocuments(),
             Lead.find(leadFilter).sort({ createdAt: -1 }).limit(5),
-            NewProduct.countDocuments(),
+            (role === 'warehouse_admin' && warehouseId) ? Inventory.countDocuments(inventoryFilter) : NewProduct.countDocuments(),
             Order.countDocuments(orderFilter),
             Order.aggregate([
                 { $match: { ...orderFilter, status: { $ne: 'Cancelled' } } },

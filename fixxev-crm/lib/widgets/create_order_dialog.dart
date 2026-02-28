@@ -7,12 +7,14 @@ class CreateOrderDialog extends StatefulWidget {
   final ApiService apiService;
   final List<dynamic> categories;
   final VoidCallback onOrderCreated;
+  final String? warehouseId;
 
   const CreateOrderDialog({
     super.key,
     required this.apiService,
     required this.categories,
     required this.onOrderCreated,
+    this.warehouseId,
   });
 
   @override
@@ -23,6 +25,7 @@ class CreateOrderDialog extends StatefulWidget {
     required ApiService apiService,
     required List<dynamic> categories,
     required VoidCallback onOrderCreated,
+    String? warehouseId,
   }) {
     showDialog(
       context: context,
@@ -31,6 +34,7 @@ class CreateOrderDialog extends StatefulWidget {
         apiService: apiService,
         categories: categories,
         onOrderCreated: onOrderCreated,
+        warehouseId: warehouseId,
       ),
     );
   }
@@ -47,6 +51,14 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
   String? selectedCategoryId;
   bool isFetchingInitial = true;
   final categoryScrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.warehouseId != null) {
+      selectedSource = 'Warehouse Request';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -154,13 +166,23 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                     const SizedBox(height: 8),
                                     DropdownButtonFormField<String>(
                                       value: selectedSource,
-                                      items: [
-                                        'Offline',
-                                        'Franchise',
-                                        'Warehouse'
-                                      ]
+                                      isExpanded: true,
+                                      items: (widget.warehouseId != null
+                                              ? [
+                                                  'Warehouse Request',
+                                                  'Warehouse'
+                                                ]
+                                              : [
+                                                  'Offline',
+                                                  'Franchise',
+                                                  'Warehouse'
+                                                ])
                                           .map((s) => DropdownMenuItem(
-                                              value: s, child: Text(s)))
+                                              value: s,
+                                              child: Text(
+                                                s,
+                                                overflow: TextOverflow.ellipsis,
+                                              )))
                                           .toList(),
                                       onChanged: (val) =>
                                           setState(() => selectedSource = val!),
@@ -558,7 +580,13 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                             'items': selectedItems,
                                             'totalAmount': total,
                                             'source': selectedSource,
-                                            'status': 'Processing',
+                                            'type': widget.warehouseId != null
+                                                ? 'Purchase'
+                                                : 'Customer',
+                                            'warehouseId': widget.warehouseId,
+                                            'status': widget.warehouseId != null
+                                                ? 'Pending'
+                                                : 'Processing',
                                             'paymentStatus': 'Paid',
                                           });
                                           if (mounted) {

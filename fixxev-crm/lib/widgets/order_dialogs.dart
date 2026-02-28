@@ -357,6 +357,8 @@ class OrderDialogs {
         return Icons.shopping_bag;
       case 'Warehouse':
         return Icons.warehouse_outlined;
+      case 'Warehouse Request':
+        return Icons.assignment_late_outlined;
       default:
         return Icons.shop;
     }
@@ -372,6 +374,8 @@ class OrderDialogs {
         return Colors.orange;
       case 'Warehouse':
         return Colors.teal;
+      case 'Warehouse Request':
+        return Colors.deepOrange;
       default:
         return Colors.grey;
     }

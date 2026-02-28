@@ -1,14 +1,18 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 
 class ApiService {
   static String get baseUrl {
     const envUrl = String.fromEnvironment('API_URL');
     if (envUrl.isNotEmpty) return envUrl;
 
-    // Default to local development server if no environment variable is set
-    // Port 5001 matches the backend server running in the terminal
+    if (kDebugMode) {
+      // Use localhost for local development if running backend locally
+      return 'http://localhost:5001/api';
+    }
+
     return 'https://api.fixxev.in/api';
   }
 
@@ -149,10 +153,12 @@ class ApiService {
   }
 
   // --- Stock Requests ---
-  Future<List<dynamic>> getStockRequests() async {
+  Future<List<dynamic>> getStockRequests({String? warehouseId}) async {
     final headers = await _getHeaders();
-    final response =
-        await http.get(Uri.parse('$baseUrl/stock-requests'), headers: headers);
+    String url = '$baseUrl/stock-requests';
+    if (warehouseId != null) url += '?warehouseId=$warehouseId';
+
+    final response = await http.get(Uri.parse(url), headers: headers);
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {

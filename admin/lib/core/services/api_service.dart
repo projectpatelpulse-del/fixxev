@@ -37,7 +37,7 @@ class ApiService {
     if (envUrl.isNotEmpty) return envUrl;
 
     if (kDebugMode) {
-      return 'https://api.fixxev.in/api';
+      return 'http://localhost:5001/api';
     }
 
     return 'https://api.fixxev.in/api';
