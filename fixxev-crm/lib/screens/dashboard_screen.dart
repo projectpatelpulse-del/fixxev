@@ -89,6 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     // Default values if API fails or is loading
     final totalProducts = _stats['totalProducts']?.toString() ?? '...';
+    final totalQuantity = _stats['totalQuantity']?.toString() ?? '...';
     final inStock = _stats['availableStock']?.toString() ?? '...';
     final lowStock = _stats['lowStock']?.toString() ?? '...';
     final outOfStock = _stats['outOfStock']?.toString() ?? '...';
@@ -153,6 +154,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 StatSection(
                                   role: _role,
                                   totalProducts: totalProducts,
+                                  totalQuantity: totalQuantity,
                                   inStock: inStock,
                                   lowStock: lowStock,
                                   outOfStock: outOfStock,

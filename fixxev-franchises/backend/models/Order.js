@@ -29,6 +29,19 @@ const OrderSchema = new mongoose.Schema({
         default: 'Pending'
     },
     paymentStatus: { type: String, default: 'Pending' },
+    gstNumber: { type: String },
+    billingAddress: {
+        street: String,
+        city: String,
+        state: String,
+        zipCode: String,
+    },
+    shippingAddress: {
+        street: String,
+        city: String,
+        state: String,
+        zipCode: String,
+    },
     createdAt: { type: Date, default: Date.now },
 }, { timestamps: true });
 

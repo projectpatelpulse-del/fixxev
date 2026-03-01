@@ -302,6 +302,16 @@ class ApiService {
     }
   }
 
+  Future<void> deleteOrder(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/orders/$id'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete order: ${response.body}');
+    }
+  }
+
   Future<dynamic> createOrder(Map<String, dynamic> orderData) async {
     final response = await http.post(
       Uri.parse('$baseUrl/orders'),
@@ -516,6 +526,18 @@ class ApiService {
     }
   }
 
+  Future<dynamic> deleteWarehouse(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/warehouses/$id'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to delete warehouse: ${response.statusCode}');
+    }
+  }
+
   Future<List<dynamic>> getInventory(
       {String? warehouseId,
       String? productId,
@@ -593,6 +615,31 @@ class ApiService {
       return json.decode(response.body);
     } else {
       throw Exception('Failed to load stock movements');
+    }
+  }
+
+  Future<Map<String, dynamic>> recordPurchase(Map<String, dynamic> data) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/purchases'),
+      headers: await _getHeaders(),
+      body: json.encode(data),
+    );
+    if (response.statusCode == 201 || response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to record purchase: ${response.statusCode}');
+    }
+  }
+
+  Future<List<dynamic>> getPurchases() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/purchases'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return (json.decode(response.body) as List);
+    } else {
+      throw Exception('Failed to load purchases');
     }
   }
 }

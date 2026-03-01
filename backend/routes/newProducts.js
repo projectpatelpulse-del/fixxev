@@ -3,10 +3,11 @@ const router = express.Router();
 const NewProduct = require('../models/NewProduct');
 const Category = require('../models/Category');
 const auth = require('../middleware/auth');
+const optionalAuth = require('../middleware/optionalAuth');
 const Inventory = require('../models/Inventory');
 
 // Get all new products
-router.get('/', auth, async (req, res) => {
+router.get('/', optionalAuth, async (req, res) => {
     try {
         const { categoryId, search, onlyActiveCategories, onlyMyProducts } = req.query;
         let query = {};
@@ -20,7 +21,12 @@ router.get('/', auth, async (req, res) => {
         }
 
         if (search) {
-            query.name = { $regex: search, $options: 'i' };
+            const words = search.trim().split(/\s+/).filter(w => w.length > 0);
+            if (words.length > 0) {
+                query.$and = words.map(word => ({
+                    name: { $regex: word, $options: 'i' }
+                }));
+            }
         }
 
         let products = await NewProduct.find(query).sort({ createdAt: -1 }).lean();

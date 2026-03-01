@@ -13,6 +13,7 @@ const warehouseSchema = new mongoose.Schema({
     adminPassword: { type: String },
     contactPerson: { type: String },
     phone: { type: String },
+    gstNumber: { type: String },
     capacity: { type: Number },
     description: { type: String },
     isActive: { type: Boolean, default: true }

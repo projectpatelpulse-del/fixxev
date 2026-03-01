@@ -6,7 +6,7 @@ const stockMovementSchema = new mongoose.Schema({
     toWarehouseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },
     type: {
         type: String,
-        enum: ['Restock', 'Transfer', 'Sale', 'Adjustment', 'Return'],
+        enum: ['Restock', 'Transfer', 'Sale', 'Adjustment', 'Return', 'Order Fulfillment', 'Bulk Adjustment', 'Request Fulfilled'],
         required: true
     },
     quantity: { type: Number, required: true },

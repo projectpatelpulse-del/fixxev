@@ -98,6 +98,15 @@ class _SidebarState extends State<Sidebar> {
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/products'),
                 ),
+                if (isSuperAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.add_shopping_cart_outlined,
+                    title: 'Purchases',
+                    isActive: widget.activePage == 'Inventory Purchase' ||
+                        widget.activePage == 'Inventory',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/purchase'),
+                  ),
                 if (!isWarehouseAdmin)
                   _SidebarMenuItem(
                     icon: Icons.category_outlined,

@@ -180,7 +180,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: 20,
             mainAxisSpacing: 20,
-            mainAxisExtent: 220,
+            mainAxisExtent: 240,
           ),
           itemCount: _warehouses.length,
           itemBuilder: (context, index) {
@@ -189,6 +189,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
               warehouse: w,
               role: _role,
               onEdit: () => _showEditWarehouseDialog(w),
+              onDelete: () => _showDeleteWarehouseDialog(w),
             );
           },
         );
@@ -203,6 +204,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
     final addressController = TextEditingController();
     final contactController = TextEditingController();
     final phoneController = TextEditingController();
+    final gstController = TextEditingController();
     final adminEmailController = TextEditingController();
     final adminPasswordController = TextEditingController();
     bool isPasswordVisible = false;
@@ -236,6 +238,10 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                     TextField(
                         controller: phoneController,
                         decoration: const InputDecoration(labelText: 'Phone')),
+                    TextField(
+                        controller: gstController,
+                        decoration:
+                            const InputDecoration(labelText: 'GST Number')),
                     const SizedBox(height: 24),
                     const Divider(),
                     const SizedBox(height: 16),
@@ -298,6 +304,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                         'location': {'address': addressController.text.trim()},
                         'contactPerson': contactController.text.trim(),
                         'phone': phoneController.text.trim(),
+                        'gstNumber': gstController.text.trim(),
                         'adminEmail': adminEmailController.text.trim(),
                         'adminPassword': adminPasswordController.text,
                       });
@@ -341,6 +348,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
         TextEditingController(text: w['location']?['address']);
     final contactController = TextEditingController(text: w['contactPerson']);
     final phoneController = TextEditingController(text: w['phone']);
+    final gstController = TextEditingController(text: w['gstNumber']);
 
     showDialog(
       context: context,
@@ -361,6 +369,9 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
             TextField(
                 controller: phoneController,
                 decoration: const InputDecoration(labelText: 'Phone')),
+            TextField(
+                controller: gstController,
+                decoration: const InputDecoration(labelText: 'GST Number')),
           ],
         ),
         actions: [
@@ -374,6 +385,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                   'location': {'address': addressController.text},
                   'contactPerson': contactController.text,
                   'phone': phoneController.text,
+                  'gstNumber': gstController.text,
                 });
                 Navigator.pop(ctx);
                 _loadData();
@@ -388,6 +400,50 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
               }
             },
             child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteWarehouseDialog(dynamic w) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Delete Warehouse'),
+        content: Text('Are you sure you want to deactivate ${w['name']}?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel',
+                  style: TextStyle(color: AppColors.textGray))),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                await _api.deleteWarehouse(w['_id']);
+                if (mounted) {
+                  Navigator.pop(ctx);
+                  _loadData();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Warehouse status updated')),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error: $e')),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Deactivate'),
           ),
         ],
       ),
@@ -669,11 +725,13 @@ class _WarehouseCard extends StatefulWidget {
   final dynamic warehouse;
   final String role;
   final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   const _WarehouseCard({
     required this.warehouse,
     required this.role,
     required this.onEdit,
+    required this.onDelete,
   });
 
   @override
@@ -749,17 +807,34 @@ class _WarehouseCardState extends State<_WarehouseCard> {
                         ),
                       ),
                       if (widget.role == 'super_admin')
-                        IconButton(
-                          onPressed: widget.onEdit,
-                          icon: Icon(
-                            Icons.edit_outlined,
-                            color: _isHovered
-                                ? AppColors.primary
-                                : AppColors.textGray,
-                            size: 20,
-                          ),
-                          constraints: const BoxConstraints(),
-                          padding: EdgeInsets.zero,
+                        Row(
+                          children: [
+                            IconButton(
+                              onPressed: widget.onEdit,
+                              icon: Icon(
+                                Icons.edit_outlined,
+                                color: _isHovered
+                                    ? AppColors.primary
+                                    : AppColors.textGray,
+                                size: 20,
+                              ),
+                              constraints: const BoxConstraints(),
+                              padding: EdgeInsets.zero,
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              onPressed: widget.onDelete,
+                              icon: Icon(
+                                Icons.delete_outline,
+                                color: _isHovered
+                                    ? Colors.red
+                                    : AppColors.textGray,
+                                size: 20,
+                              ),
+                              constraints: const BoxConstraints(),
+                              padding: EdgeInsets.zero,
+                            ),
+                          ],
                         ),
                     ],
                   ),
@@ -784,6 +859,18 @@ class _WarehouseCardState extends State<_WarehouseCard> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (w['gstNumber'] != null &&
+                      w['gstNumber'].toString().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'GST: ${w['gstNumber']}',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                   Divider(
                     height: 24,

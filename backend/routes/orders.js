@@ -106,7 +106,7 @@ router.get('/franchise/:franchiseId', auth, async (req, res) => {
 
 // Create new order (Centralized Inventory Logic)
 router.post('/', async (req, res) => {
-    const { orderId, customerName, source, franchiseId, type, items, totalAmount, paymentStatus } = req.body;
+    const { orderId, customerName, source, franchiseId, type, items, totalAmount, paymentStatus, gstNumber, billingAddress, shippingAddress } = req.body;
     let { warehouseId } = req.body;
 
     if (!warehouseId && req.role === 'warehouse_admin') {
@@ -129,7 +129,10 @@ router.post('/', async (req, res) => {
             type: type || 'Customer',
             items,
             totalAmount,
-            paymentStatus
+            paymentStatus,
+            gstNumber,
+            billingAddress,
+            shippingAddress
         });
 
         const savedOrder = await newOrder.save();
@@ -181,6 +184,24 @@ router.put('/:id/status', async (req, res) => {
         res.json(order);
     } catch (err) {
         res.status(400).json({ message: err.message });
+    }
+});
+
+// Delete Order
+router.delete('/:id', auth, async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        // If order was completed, reverse inventory before deleting
+        if (order.status === 'Completed') {
+            await updateInventory(order, false);
+        }
+
+        await Order.findByIdAndDelete(req.params.id);
+        res.json({ message: 'Order deleted successfully' });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
 });
 

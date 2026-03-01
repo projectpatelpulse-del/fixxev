@@ -32,14 +32,35 @@ router.post('/', async (req, res) => {
 // Update a category
 router.put('/:id', async (req, res) => {
     try {
+        const oldCategory = await Category.findById(req.params.id);
+        if (!oldCategory) {
+            return res.status(404).json({ message: 'Category not found' });
+        }
+
         const updatedCategory = await Category.findByIdAndUpdate(
             req.params.id,
             { ...req.body, updatedAt: Date.now() },
             { new: true }
         );
-        if (!updatedCategory) {
-            return res.status(404).json({ message: 'Category not found' });
+
+        if (updatedCategory && updatedCategory.name !== oldCategory.name) {
+            // Import models inside the route or at the top
+            const NewProduct = require('../models/NewProduct');
+            const Product = require('../models/Product');
+
+            // Propagate name change to NewProduct (linked by ID)
+            await NewProduct.updateMany(
+                { categoryId: req.params.id },
+                { $set: { categoryName: updatedCategory.name } }
+            );
+
+            // Propagate name change to legacy Product (linked by name string)
+            await Product.updateMany(
+                { category: oldCategory.name },
+                { $set: { category: updatedCategory.name } }
+            );
         }
+
         res.json(updatedCategory);
     } catch (err) {
         res.status(400).json({ message: err.message });

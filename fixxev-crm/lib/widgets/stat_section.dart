@@ -4,6 +4,7 @@ import '../constants/colors.dart';
 class StatSection extends StatelessWidget {
   final String role;
   final String totalProducts;
+  final String totalQuantity;
   final String inStock;
   final String lowStock;
   final String outOfStock;
@@ -14,6 +15,7 @@ class StatSection extends StatelessWidget {
     super.key,
     this.role = 'super_admin',
     this.totalProducts = '...',
+    this.totalQuantity = '...',
     this.inStock = '...',
     this.lowStock = '...',
     this.outOfStock = '...',
@@ -50,6 +52,14 @@ class StatSection extends StatelessWidget {
               percentage: '+0.51%',
               isPositive: true,
               backgroundColor: AppColors.primary,
+              isFilled: true,
+            ),
+            StatCard(
+              title: 'Total Stock Quantity',
+              value: totalQuantity,
+              percentage: '+1.2%',
+              isPositive: true,
+              backgroundColor: const Color(0xFF10B981), // Emerald
               isFilled: true,
             ),
             StatCard(

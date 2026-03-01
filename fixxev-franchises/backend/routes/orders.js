@@ -26,7 +26,7 @@ router.get('/franchise/:franchiseId', async (req, res) => {
 
 // Create new order (Centralized Inventory Logic)
 router.post('/', async (req, res) => {
-    const { orderId, customerName, source, franchiseId, type, items, totalAmount, paymentStatus } = req.body;
+    const { orderId, customerName, source, franchiseId, type, items, totalAmount, paymentStatus, gstNumber, billingAddress, shippingAddress } = req.body;
 
     // Validate request
     if (!items || items.length === 0) {
@@ -43,7 +43,10 @@ router.post('/', async (req, res) => {
             type: type || 'Customer',
             items,
             totalAmount,
-            paymentStatus
+            paymentStatus,
+            gstNumber,
+            billingAddress,
+            shippingAddress
         });
 
         const savedOrder = await newOrder.save();

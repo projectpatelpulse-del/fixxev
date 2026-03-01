@@ -11,7 +11,12 @@ router.get('/', async (req, res) => {
             query.categoryId = categoryId;
         }
         if (search) {
-            query.name = { $regex: search, $options: 'i' };
+            const words = search.trim().split(/\s+/).filter(w => w.length > 0);
+            if (words.length > 0) {
+                query.$and = words.map(word => ({
+                    name: { $regex: word, $options: 'i' }
+                }));
+            }
         }
         const products = await NewProduct.find(query).sort({ createdAt: -1 });
         res.json(products);

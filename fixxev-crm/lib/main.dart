@@ -16,6 +16,7 @@ import 'screens/settings_screen.dart';
 import 'screens/help_screen.dart';
 import 'screens/warehouse_management_screen.dart';
 import 'screens/stock_requests_screen.dart';
+import 'screens/purchase_screen.dart';
 
 import 'services/notification_manager.dart';
 import 'services/profile_manager.dart';
@@ -111,6 +112,11 @@ class MyApp extends StatelessWidget {
               title: 'FIXXEV - Stock Requests',
               color: Colors.black,
               child: const StockRequestsScreen(),
+            ),
+        '/purchase': (context) => Title(
+              title: 'FIXXEV - Purchase',
+              color: Colors.black,
+              child: const PurchaseScreen(),
             ),
       },
     );
