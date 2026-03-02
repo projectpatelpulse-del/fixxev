@@ -739,6 +739,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         text: purchase['companyName'] ?? 'No Address Provided');
     final customerGstController =
         TextEditingController(text: purchase['gstNumber'] ?? '');
+    final invoiceNumberController =
+        TextEditingController(text: purchase['purchaseId'] ?? '');
 
     final items = (purchase['items'] as List<dynamic>?) ?? [];
     final priceControllers = items.map((item) {
@@ -924,14 +926,20 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                           children: [
                             Expanded(
                               child: _buildDialogField(
+                                controller: invoiceNumberController,
+                                label: 'Invoice Number',
+                                icon: Icons.numbers,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _buildDialogField(
                                 controller: discountController,
                                 label: 'Discount Amount',
                                 icon: Icons.discount_outlined,
                                 isNumber: true,
                               ),
                             ),
-                            const SizedBox(width: 16),
-                            const Spacer(),
                           ],
                         ),
                         const SizedBox(height: 32),
@@ -1126,6 +1134,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             customHsnCodes:
                                 hsnControllers.map((c) => c.text).toList(),
                             customerGst: customerGstController.text,
+                            invoiceNumber: invoiceNumberController.text,
                           );
                         },
                         style: ElevatedButton.styleFrom(
@@ -1213,7 +1222,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
       List<double>? customPrices,
       List<int>? customQuantities,
       List<String>? customHsnCodes,
-      String? customerGst}) async {
+      String? customerGst,
+      String? invoiceNumber}) async {
     try {
       final items = (purchase['items'] as List<dynamic>?) ?? [];
       double subtotal = 0;
@@ -1252,7 +1262,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
       final total = (subtotal - discount) + totalTax;
 
       final data = {
-        'invoiceNumber': purchase['purchaseId'],
+        'invoiceNumber': invoiceNumber ?? purchase['purchaseId'],
         'date': DateFormat('dd/MM/yyyy')
             .format(DateTime.parse(purchase['purchaseDate'])),
         'customerName': name ?? purchase['supplierName'],

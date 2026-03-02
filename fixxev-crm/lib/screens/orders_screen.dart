@@ -9,6 +9,7 @@ import '../widgets/responsive.dart';
 import '../services/api_service.dart';
 import '../services/pdf_service.dart';
 import 'package:printing/printing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/order_dialogs.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -29,12 +30,25 @@ class _OrdersScreenState extends State<OrdersScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
   List<dynamic> _categories = [];
+  String _role = 'super_admin';
+  String? _myWarehouseId;
 
   @override
   void initState() {
     super.initState();
+    _loadSessionInfo();
     _fetchOrders();
     _fetchCategories();
+  }
+
+  Future<void> _loadSessionInfo() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() {
+        _role = prefs.getString('role') ?? 'super_admin';
+        _myWarehouseId = prefs.getString('warehouseId');
+      });
+    }
   }
 
   Future<void> _fetchOrders() async {
@@ -248,6 +262,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final declarationController = TextEditingController(
         text:
             'We declare that this proforma invoice shows the actual price of the goods described and that all particulars are true and correct. This is a computer-generated document and does not require a physical signature.');
+    final invoiceIdController =
+        TextEditingController(text: order['orderId'] ?? '');
 
     final items = (order['items'] as List<dynamic>?) ?? [];
     final priceControllers = items.map((item) {
@@ -529,17 +545,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             children: [
                               Expanded(
                                 child: _buildDialogField(
+                                  controller: invoiceIdController,
+                                  label: 'Invoice Number',
+                                  icon: Icons.numbers,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
                                   controller: discountController,
                                   label: 'Discount Amount',
                                   icon: Icons.discount_outlined,
                                   isNumber: true,
                                 ),
                               ),
-                              const SizedBox(width: 16),
-                              const Spacer(), // Replaced tax percentage with spacer
                             ],
                           )
                         else ...[
+                          _buildDialogField(
+                            controller: invoiceIdController,
+                            label: 'Invoice Number',
+                            icon: Icons.numbers,
+                          ),
+                          const SizedBox(height: 16),
                           _buildDialogField(
                             controller: discountController,
                             label: 'Discount Amount',
@@ -782,6 +810,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               validity: validityController.text,
                               paymentTerms: paymentTermsController.text,
                               declaration: declarationController.text,
+                              invoiceNumber: invoiceIdController.text,
                             );
                           },
                           style: ElevatedButton.styleFrom(
@@ -833,6 +862,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               validity: validityController.text,
                               paymentTerms: paymentTermsController.text,
                               declaration: declarationController.text,
+                              invoiceNumber: invoiceIdController.text,
                             );
                           },
                           style: ElevatedButton.styleFrom(
@@ -885,6 +915,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               validity: validityController.text,
                               paymentTerms: paymentTermsController.text,
                               declaration: declarationController.text,
+                              invoiceNumber: invoiceIdController.text,
                             );
                           },
                           style: ElevatedButton.styleFrom(
@@ -928,7 +959,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? placeOfSupply,
       String? validity,
       String? paymentTerms,
-      String? declaration}) async {
+      String? declaration,
+      String? invoiceNumber}) async {
     try {
       final items = (order['items'] as List<dynamic>?) ?? [];
       double subtotal = 0;
@@ -972,8 +1004,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
       final invoiceData = {
         'currency': '₹',
-        'invoiceNumber':
-            order['orderId'] ?? 'ORD-${DateTime.now().millisecondsSinceEpoch}',
+        'invoiceNumber': invoiceNumber ??
+            order['orderId'] ??
+            'ORD-${DateTime.now().millisecondsSinceEpoch}',
         'date': DateFormat('MMM dd, yyyy').format(DateTime.parse(
                 order['createdAt'] ?? DateTime.now().toIso8601String())
             .toLocal()),
@@ -1157,33 +1190,46 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Widget _buildSourceFilterTabs() {
-    final filters = [
-      {
-        'label': 'All',
-        'icon': Icons.dashboard_outlined,
-        'count': _orders.length
-      },
-      {
-        'label': 'Online',
-        'icon': Icons.language,
-        'count': _orders.where((o) => o['source'] == 'Online').length,
-      },
-      {
-        'label': 'Franchise',
-        'icon': Icons.storefront,
-        'count': _orders.where((o) => o['source'] == 'Franchise').length,
-      },
-      {
-        'label': 'Offline',
-        'icon': Icons.shopping_bag_outlined,
-        'count': _orders.where((o) => o['source'] == 'Offline').length,
-      },
-      {
-        'label': 'Warehouse',
-        'icon': Icons.warehouse_outlined,
-        'count': _orders.where((o) => o['source'] == 'Warehouse').length,
-      },
-    ];
+    final filters = _role == 'warehouse_admin'
+        ? [
+            {
+              'label': 'All',
+              'icon': Icons.dashboard_outlined,
+              'count': _orders.length
+            },
+            {
+              'label': 'Warehouse',
+              'icon': Icons.warehouse_outlined,
+              'count': _orders.where((o) => o['source'] == 'Warehouse').length,
+            },
+          ]
+        : [
+            {
+              'label': 'All',
+              'icon': Icons.dashboard_outlined,
+              'count': _orders.length
+            },
+            {
+              'label': 'Online',
+              'icon': Icons.language,
+              'count': _orders.where((o) => o['source'] == 'Online').length,
+            },
+            {
+              'label': 'Franchise',
+              'icon': Icons.storefront,
+              'count': _orders.where((o) => o['source'] == 'Franchise').length,
+            },
+            {
+              'label': 'Offline',
+              'icon': Icons.shopping_bag_outlined,
+              'count': _orders.where((o) => o['source'] == 'Offline').length,
+            },
+            {
+              'label': 'Warehouse',
+              'icon': Icons.warehouse_outlined,
+              'count': _orders.where((o) => o['source'] == 'Warehouse').length,
+            },
+          ];
 
     return Container(
       padding: const EdgeInsets.all(6),
@@ -1826,7 +1872,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final searchController = TextEditingController();
     List<dynamic> searchResults = [];
     bool isSearching = false;
-    String selectedSource = 'Offline';
+    String selectedSource =
+        _role == 'warehouse_admin' ? 'Warehouse' : 'Offline';
     String? selectedCategoryId;
     bool isFetchingInitial = true;
     final categoryScrollController = ScrollController();
@@ -1958,16 +2005,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                               const SizedBox(height: 8),
                                               DropdownButtonFormField<String>(
                                                 value: selectedSource,
-                                                items: [
-                                                  'Offline',
-                                                  'Franchise',
-                                                  'Warehouse'
-                                                ]
-                                                    .map((s) =>
-                                                        DropdownMenuItem(
-                                                            value: s,
-                                                            child: Text(s)))
-                                                    .toList(),
+                                                items:
+                                                    (_role == 'warehouse_admin'
+                                                            ? ['Warehouse']
+                                                            : [
+                                                                'Offline',
+                                                                'Franchise',
+                                                                'Warehouse'
+                                                              ])
+                                                        .map((s) =>
+                                                            DropdownMenuItem(
+                                                                value: s,
+                                                                child: Text(s)))
+                                                        .toList(),
                                                 onChanged: (val) =>
                                                     setStateDialog(() =>
                                                         selectedSource = val!),
@@ -2704,8 +2754,20 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                     'totalAmount':
                                                         calculatedTotalAmount,
                                                     'source': selectedSource,
-                                                    'status': 'Processing',
+                                                    'type': _role ==
+                                                            'warehouse_admin'
+                                                        ? 'Purchase'
+                                                        : 'Customer',
+                                                    'status': _role ==
+                                                            'warehouse_admin'
+                                                        ? 'Completed'
+                                                        : 'Processing',
                                                     'paymentStatus': 'Paid',
+                                                    if (_role ==
+                                                            'warehouse_admin' &&
+                                                        _myWarehouseId != null)
+                                                      'warehouseId':
+                                                          _myWarehouseId,
                                                   });
                                                   Navigator.pop(ctx);
                                                   _fetchOrders();

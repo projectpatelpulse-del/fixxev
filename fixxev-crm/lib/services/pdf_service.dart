@@ -112,8 +112,8 @@ class PdfService {
         // Right: Logo
         if (logo != null)
           pw.Container(
-            width: 80,
-            height: 40,
+            width: 200,
+            height: 100,
             child: pw.Image(logo, fit: pw.BoxFit.contain),
           ),
       ],

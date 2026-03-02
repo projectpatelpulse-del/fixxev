@@ -585,7 +585,7 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                                 : 'Customer',
                                             'warehouseId': widget.warehouseId,
                                             'status': widget.warehouseId != null
-                                                ? 'Pending'
+                                                ? 'Completed'
                                                 : 'Processing',
                                             'paymentStatus': 'Paid',
                                           });
