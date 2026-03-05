@@ -43,7 +43,9 @@ router.get('/stats', auth, async (req, res) => {
             TeamMember.countDocuments(),
             Blog.countDocuments(),
             Lead.find(leadFilter).sort({ createdAt: -1 }).limit(5),
-            (role === 'warehouse_admin' && warehouseId) ? Inventory.countDocuments(inventoryFilter) : NewProduct.countDocuments(),
+            (role === 'warehouse_admin' && warehouseId) ? Inventory.countDocuments(inventoryFilter) :
+                (role === 'franchise_admin' && storeId) ? Franchise.findById(storeId).then(f => f ? f.inventory.length : 0) :
+                    NewProduct.countDocuments(),
             Order.countDocuments(orderFilter),
             Order.aggregate([
                 { $match: { ...orderFilter, status: { $ne: 'Cancelled' } } },
@@ -74,6 +76,18 @@ router.get('/stats', auth, async (req, res) => {
                 Inventory.countDocuments({ ...inventoryFilter, quantity: { $gt: 30 } }), // inStockCount
                 Inventory.find({ ...inventoryFilter, quantity: { $lte: 30, $gt: 0 } }).populate('productId', 'name').limit(3), // lowStockItems
                 Inventory.find(inventoryFilter).populate('productId', 'name').sort({ quantity: 1 }).limit(4) // stockLevelItems
+            );
+        } else if (role === 'franchise_admin' && storeId) {
+            statsPromises.push(
+                Franchise.findById(storeId).then(f => f ? f.inventory.filter(i => i.stock <= 30 && i.stock > 0).length : 0),
+                Franchise.findById(storeId).then(f => f ? f.inventory.filter(i => i.stock <= 0).length : 0),
+                Franchise.findById(storeId).then(f => {
+                    const total = f ? f.inventory.reduce((sum, item) => sum + (item.stock || 0), 0) : 0;
+                    return [{ total }];
+                }),
+                Franchise.findById(storeId).then(f => f ? f.inventory.filter(i => i.stock > 30).length : 0),
+                Franchise.findById(storeId).populate('inventory.product').then(f => f ? f.inventory.filter(i => i.stock <= 30 && i.stock > 0).map(i => ({ ...i.toObject(), productId: i.product })).slice(0, 3) : []),
+                Franchise.findById(storeId).populate('inventory.product').then(f => f ? [...f.inventory].sort((a, b) => a.stock - b.stock).map(i => ({ ...i.toObject(), productId: i.product })).slice(0, 4) : [])
             );
         } else {
             statsPromises.push(

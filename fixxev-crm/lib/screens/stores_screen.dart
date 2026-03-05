@@ -7,6 +7,8 @@ import '../services/api_service.dart';
 import 'franchise_detail_screen.dart';
 import '../widgets/franchise_dialogs.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 class StoresScreen extends StatefulWidget {
   const StoresScreen({super.key});
 
@@ -19,12 +21,27 @@ class _StoresScreenState extends State<StoresScreen> {
   List<dynamic> _stores = [];
   bool _isLoading = true;
   String _searchQuery = '';
+  String _role = 'super_admin';
+  String? _myStoreId;
   final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _fetchStores();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _loadSessionInfo();
+    await _fetchStores();
+  }
+
+  Future<void> _loadSessionInfo() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _role = prefs.getString('role') ?? 'super_admin';
+      _myStoreId = prefs.getString('storeId');
+    });
   }
 
   @override
@@ -103,8 +120,12 @@ class _StoresScreenState extends State<StoresScreen> {
   }
 
   List<dynamic> get _filteredStores {
-    if (_searchQuery.isEmpty) return _stores;
-    return _stores.where((store) {
+    List<dynamic> filtered = _stores;
+    if (_role == 'franchise_admin' && _myStoreId != null) {
+      filtered = filtered.where((s) => s['_id'] == _myStoreId).toList();
+    }
+    if (_searchQuery.isEmpty) return filtered;
+    return filtered.where((store) {
       final name = (store['name'] ?? '').toString().toLowerCase();
       final owner = (store['ownerName'] ?? '').toString().toLowerCase();
       final location = (store['location'] ?? '').toString().toLowerCase();
@@ -116,6 +137,7 @@ class _StoresScreenState extends State<StoresScreen> {
   }
 
   Widget _buildPageHeader(bool isMobile) {
+    bool isFranchiseAdmin = _role == 'franchise_admin';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -127,7 +149,7 @@ class _StoresScreenState extends State<StoresScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Our Franchises',
+                  isFranchiseAdmin ? 'My Franchise' : 'Our Franchises',
                   style: TextStyle(
                     fontSize: isMobile ? 24 : 32,
                     fontWeight: FontWeight.bold,
@@ -137,7 +159,9 @@ class _StoresScreenState extends State<StoresScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Manage and monitor all ${_stores.length} active franchise locations',
+                  isFranchiseAdmin
+                      ? 'View and manage your franchise details'
+                      : 'Manage and monitor all ${_stores.length} active franchise locations',
                   style: const TextStyle(
                     color: AppColors.textGray,
                     fontSize: 14,
@@ -145,7 +169,7 @@ class _StoresScreenState extends State<StoresScreen> {
                 ),
               ],
             ),
-            if (!isMobile)
+            if (!isMobile && !isFranchiseAdmin)
               ElevatedButton.icon(
                 onPressed: () {
                   FranchiseDialogs.showFranchiseDialog(context,

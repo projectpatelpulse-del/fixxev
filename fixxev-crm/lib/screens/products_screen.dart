@@ -26,6 +26,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   late String _localSearchQuery;
   String _selectedStatus = 'All';
   String _role = 'super_admin';
+  bool _onlyMyProducts = false;
 
   @override
   void initState() {
@@ -38,6 +39,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _role = prefs.getString('role') ?? 'super_admin';
+      if (_role == 'warehouse_admin' || _role == 'franchise_admin') {
+        _onlyMyProducts = true;
+      } else {
+        _onlyMyProducts = false;
+      }
     });
     _fetchStats();
   }
@@ -45,7 +51,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _fetchStats() async {
     try {
       final productsData = await _api.getProducts(
-        onlyMyProducts: _role == 'warehouse_admin',
+        onlyMyProducts: _onlyMyProducts, // Use the new _onlyMyProducts variable
       );
 
       int inStockCount = 0;
@@ -179,12 +185,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 onTap: () =>
                                     setState(() => _selectedStatus = 'All')),
                             _MiniStatCard(
-                                title: 'Available Stock',
+                                title: 'Available Products',
                                 value: inStock,
                                 color: AppColors.secondary,
-                                isActive: _selectedStatus == 'Available Stock',
-                                onTap: () => setState(
-                                    () => _selectedStatus = 'Available Stock')),
+                                isActive:
+                                    _selectedStatus == 'Available Products',
+                                onTap: () => setState(() =>
+                                    _selectedStatus = 'Available Products')),
                             _MiniStatCard(
                                 title: 'Low Stock',
                                 value: lowStock,
@@ -217,12 +224,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           const SizedBox(width: 16),
                           Expanded(
                             child: _MiniStatCard(
-                                title: 'Available Stock',
+                                title: 'Available Products',
                                 value: inStock,
                                 color: AppColors.secondary,
-                                isActive: _selectedStatus == 'Available Stock',
-                                onTap: () => setState(
-                                    () => _selectedStatus = 'Available Stock')),
+                                isActive:
+                                    _selectedStatus == 'Available Products',
+                                onTap: () => setState(() =>
+                                    _selectedStatus = 'Available Products')),
                           ),
                           const SizedBox(width: 16),
                           Expanded(

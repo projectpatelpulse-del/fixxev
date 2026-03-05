@@ -115,10 +115,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
     });
     try {
       final cats = await _apiService.getCategories();
-      // Load a larger batch initially to support jump-to-section across categories
-      const initialLimit = 200;
+      // Increased limit to 1000 to ensure the full catalog structure is available for scrolling
+      const initialLimit = 1000;
       final prods = await _apiService.getNewProducts(
-        categoryId: null,
+        categoryId: _currentFilterId,
         page: _currentPage,
         limit: initialLimit,
       );
@@ -196,21 +196,44 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
       final key = _categoryKeys[categoryId];
       if (key != null && key.currentContext != null) {
-        // Item is rendered, use standard focus
+        // Calculate precise landing point: exactly below the pinned header
         final isMobile = MediaQuery.of(context).size.width < 1024;
-        Scrollable.ensureVisible(
-          key.currentContext!,
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeInOut,
-          alignment: isMobile ? 0.15 : 0.08,
-        ).then((_) {
-          Future.delayed(const Duration(milliseconds: 150), () {
-            if (mounted) setState(() => _isAutoScrolling = false);
-          });
-        });
+        final stickyHeaderHeight = isMobile ? 125.0 : 160.0;
+
+        final RenderBox? screenBox = context.findRenderObject() as RenderBox?;
+        final RenderBox? itemBox =
+            key.currentContext!.findRenderObject() as RenderBox?;
+
+        if (screenBox != null && itemBox != null) {
+          final screenTopValue = screenBox.localToGlobal(Offset.zero).dy;
+          final itemTopValue = itemBox.localToGlobal(Offset.zero).dy;
+
+          // Target: the item's top should meet the sticky header's bottom
+          final currentScroll = _scrollController.offset;
+          final targetScroll =
+              currentScroll +
+              (itemTopValue - screenTopValue) -
+              stickyHeaderHeight;
+
+          _scrollController
+              .animateTo(
+                targetScroll.clamp(
+                  0.0,
+                  _scrollController.position.maxScrollExtent,
+                ),
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeInOut,
+              )
+              .then((_) {
+                Future.delayed(const Duration(milliseconds: 150), () {
+                  if (mounted) setState(() => _isAutoScrolling = false);
+                });
+              });
+        } else {
+          setState(() => _isAutoScrolling = false);
+        }
       } else {
         // Item is off-screen, estimate offset and jump
-        // This prevents the "not working" feeling for lazy lists
         _jumpToCategoryOffset(categoryId);
       }
       return;
@@ -235,12 +258,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void _jumpToCategoryOffset(String categoryId) {
     final isMobile = MediaQuery.of(context).size.width < 1024;
 
-    // Initial space for the pinned header
-    // In CustomScrollView, the pinned header takes up space,
-    // but the scroll position is relative to its start.
-    // However, we want the item to appear BELOW the header.
-    final stickyHeaderHeight = isMobile ? 125.0 : 160.0;
-
     // Find index of targeted category
     int foundIndex = -1;
     final List<dynamic> items = _getFlatItemList();
@@ -252,11 +269,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
 
     if (foundIndex != -1) {
-      // Approximate heights (matches _buildSliverProductList logic)
-      final headerH = isMobile ? 48 : 72;
-      final productH = isMobile ? 80 : 100;
-      final dividerH = isMobile ? 24 : 48;
-      final spacerH = isMobile ? 16 : 30;
+      // Refined height estimates for pixel-perfect landing
+      final headerH = isMobile ? 48 : 80; // matching AppTextStyles + padding
+      final productH = isMobile ? 56 : 80; // matching imgSize
+      final dividerH = isMobile ? 24 : 48; // matching Divider widget
+      final spacerH = isMobile ? 16 : 30; // matching group_spacer
+      final emptyH = isMobile ? 24 : 33; // matching empty placeholder
 
       double calculatedScrollOffset = 0;
       for (int i = 0; i < foundIndex; i++) {
@@ -269,10 +287,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
           calculatedScrollOffset += dividerH;
         else if (itm['type'] == 'group_spacer')
           calculatedScrollOffset += spacerH;
+        else if (itm['type'] == 'empty_category')
+          calculatedScrollOffset += emptyH;
       }
 
-      // Adjust the target scroll position so the category header appears below the sticky header
-      final targetScrollPosition = calculatedScrollOffset - stickyHeaderHeight;
+      // Formula: SliverPaddingTop + OffsetInItems
+      // (items start at SliverPaddingTop offset within the product list sliver)
+      final sliverPaddingTop = isMobile ? 12.0 : 24.0;
+      final targetScrollPosition = sliverPaddingTop + calculatedScrollOffset;
 
       _scrollController
           .animateTo(
@@ -281,7 +303,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               _scrollController.position.maxScrollExtent,
             ),
             duration: const Duration(milliseconds: 500),
-            curve: Curves.easeOut,
+            curve: Curves.easeInOut,
           )
           .then((_) {
             if (mounted) setState(() => _isAutoScrolling = false);
@@ -315,14 +337,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
         return prodCatId?.trim() == catId.trim();
       }).toList();
 
-      if (catProds.isNotEmpty) {
-        itemsToRender.add({'type': 'header', 'id': catId});
+      // Always include the category header
+      itemsToRender.add({'type': 'header', 'id': catId});
+      if (catProds.isEmpty) {
+        itemsToRender.add({'type': 'empty_category'});
+      } else {
         for (int i = 0; i < catProds.length; i++) {
           itemsToRender.add({'type': 'product'});
           if (i < catProds.length - 1) itemsToRender.add({'type': 'divider'});
         }
-        itemsToRender.add({'type': 'group_spacer'});
       }
+      itemsToRender.add({'type': 'group_spacer'});
     }
     return itemsToRender;
   }
@@ -810,17 +835,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
       );
     }).toList();
 
-    if (filteredProds.isEmpty) {
-      return const SliverToBoxAdapter(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 100),
-            child: Text('No products found.'),
-          ),
-        ),
-      );
-    }
-
     // 2. Prepare a flat list of items (headers and products) for the SliverList
     final List<dynamic> itemsToRender = [];
     final List<dynamic> unassignedProds = List.from(filteredProds);
@@ -843,22 +857,27 @@ class _ProductsScreenState extends State<ProductsScreen> {
         return prodCatId.trim() == catId.trim();
       }).toList();
 
+      // Remove matched products from unassigned
       if (catProds.isNotEmpty) {
-        // Remove from unassigned using ID comparison for precision
         final catProdIds = catProds
             .map((cp) => (cp['_id'] ?? cp['id']).toString())
             .toSet();
         unassignedProds.removeWhere(
           (up) => catProdIds.contains((up['_id'] ?? up['id']).toString()),
         );
+      }
 
-        // Add Category Header
-        itemsToRender.add({
-          'type': 'header',
-          'id': catId,
-          'name': (cat['name'] ?? 'CATEGORY').toString().toUpperCase(),
-        });
+      // Always add Category Header
+      itemsToRender.add({
+        'type': 'header',
+        'id': catId,
+        'name': (cat['name'] ?? 'CATEGORY').toString().toUpperCase(),
+      });
 
+      if (catProds.isEmpty) {
+        // Show empty placeholder for this category
+        itemsToRender.add({'type': 'empty_category'});
+      } else {
         // Add Products for this category
         for (int i = 0; i < catProds.length; i++) {
           itemsToRender.add({'type': 'product', 'data': catProds[i]});
@@ -866,8 +885,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             itemsToRender.add({'type': 'divider'});
           }
         }
-        itemsToRender.add({'type': 'group_spacer'});
       }
+      itemsToRender.add({'type': 'group_spacer'});
     }
 
     // Add Uncategorized products if any remain
@@ -884,6 +903,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
         }
       }
       itemsToRender.add({'type': 'group_spacer'});
+    }
+
+    if (itemsToRender.isEmpty) {
+      return const SliverToBoxAdapter(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 100),
+            child: Text('No products found.'),
+          ),
+        ),
+      );
     }
 
     return SliverPadding(
@@ -905,6 +935,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   color: AppColors.textDark,
                   fontSize: isMobile ? 16 : 22,
                   fontWeight: FontWeight.w900,
+                ),
+              ),
+            );
+          } else if (item['type'] == 'empty_category') {
+            return Padding(
+              padding: EdgeInsets.only(bottom: isMobile ? 8.0 : 12.0, left: 4),
+              child: Text(
+                'No products in this category.',
+                style: TextStyle(
+                  color: Colors.grey.shade500,
+                  fontSize: isMobile ? 13 : 14,
+                  fontStyle: FontStyle.italic,
                 ),
               ),
             );

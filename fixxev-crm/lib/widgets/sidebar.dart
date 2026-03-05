@@ -73,6 +73,14 @@ class _SidebarState extends State<Sidebar> {
                     onTap: () =>
                         Navigator.of(context).pushReplacementNamed('/stores'),
                   ),
+                if (isFranchiseAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.business_center_outlined,
+                    title: 'Franchise',
+                    isActive: widget.activePage == 'Franchises',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/stores'),
+                  ),
                 if (isSuperAdmin || isWarehouseAdmin)
                   _SidebarMenuItem(
                     icon: Icons.warehouse_outlined,
@@ -107,7 +115,7 @@ class _SidebarState extends State<Sidebar> {
                     onTap: () =>
                         Navigator.of(context).pushReplacementNamed('/purchase'),
                   ),
-                if (!isWarehouseAdmin)
+                if (isSuperAdmin || isFranchiseAdmin)
                   _SidebarMenuItem(
                     icon: Icons.category_outlined,
                     title: 'Category',

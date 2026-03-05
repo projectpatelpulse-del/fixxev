@@ -44,6 +44,7 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
   final List<Map<String, dynamic>> selectedItems = [];
   final customerNameController = TextEditingController();
   final customerPhoneController = TextEditingController();
+  final gstController = TextEditingController();
   final searchController = TextEditingController();
   List<dynamic> searchResults = [];
   bool isSearching = false;
@@ -57,6 +58,31 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
     super.initState();
     if (widget.warehouseId != null) {
       selectedSource = 'Warehouse Request';
+    }
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await widget.apiService.getProfile();
+      if (profile != null) {
+        final role = profile['role'];
+        if (role == 'warehouse_admin' && profile['warehouseId'] != null) {
+          final wh = profile['warehouseId'];
+          if (mounted)
+            setState(() {
+              gstController.text = wh['gstNumber'] ?? '';
+            });
+        } else if (role == 'franchise_admin' && profile['storeId'] != null) {
+          final store = profile['storeId'];
+          if (mounted)
+            setState(() {
+              gstController.text = store['gstNumber'] ?? '';
+            });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading profile for GST autofill: $e');
     }
   }
 
@@ -221,6 +247,22 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                   onChanged: (val) => setState(() {}),
                                 ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 1,
+                                child: _buildField(
+                                  controller: gstController,
+                                  label: 'GST Number (Optional)',
+                                  icon: Icons.assignment_outlined,
+                                  onChanged: (val) => setState(() {}),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              const Spacer(flex: 2),
                             ],
                           ),
                           const SizedBox(height: 32),
@@ -577,6 +619,8 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                                     .trim(),
                                             'customerPhone':
                                                 '+91 ${customerPhoneController.text.trim()}',
+                                            'gstNumber':
+                                                gstController.text.trim(),
                                             'items': selectedItems,
                                             'totalAmount': total,
                                             'source': selectedSource,

@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const Admin = require('../models/Admin');
 const Franchise = require('../models/Franchise');
 const auth = require('../middleware/auth');
 
@@ -54,9 +55,41 @@ router.get('/:id', auth, async (req, res) => {
 
 // Create store (Franchise)
 router.post('/', async (req, res) => {
-    const franchise = new Franchise(req.body);
     try {
+        const { adminEmail, adminPassword, ...franchiseData } = req.body;
+
+        // Ensure email/password are set for Franchise/Franchiser compatibility
+        const email = adminEmail || req.body.email;
+        const password = adminPassword || req.body.password;
+
+        if (!email || !password) {
+            return res.status(400).json({ error: 'Admin email and password are required' });
+        }
+
+        // Check if admin email already exists in Admin collection
+        const existingAdmin = await Admin.findOne({ email });
+        if (existingAdmin) {
+            return res.status(400).json({ error: 'Admin email already in use' });
+        }
+
+        const franchise = new Franchise({
+            ...franchiseData,
+            email,
+            password
+        });
+
         const newFranchise = await franchise.save();
+
+        // Create franchise admin (This is what allows CRM login)
+        const admin = new Admin({
+            name: (franchiseData.ownerName || franchiseData.name || 'Franchise') + ' Admin',
+            email: email,
+            password: password,
+            role: 'franchise_admin',
+            storeId: newFranchise._id
+        });
+        await admin.save();
+
         res.status(201).json(newFranchise);
     } catch (err) {
         res.status(400).json({ message: err.message });

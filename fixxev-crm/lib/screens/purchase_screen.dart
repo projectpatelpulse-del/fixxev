@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../services/pdf_service.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
+import 'package:dropdown_search/dropdown_search.dart';
 
 class PurchaseScreen extends StatefulWidget {
   const PurchaseScreen({super.key});
@@ -81,6 +82,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         String? selectedCategoryName;
 
         final nameController = TextEditingController();
+        final productSearchController = TextEditingController();
+        List<dynamic> filteredProducts = [];
         final newCategoryController = TextEditingController();
         final qtyController = TextEditingController(text: '1');
         final costController = TextEditingController(text: '0');
@@ -88,183 +91,394 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         final mrpController = TextEditingController(text: '0');
 
         return StatefulBuilder(builder: (context, setStateDialog) {
-          return AlertDialog(
-            title: Text(
-                isNewProduct ? 'Purchase New Product' : 'Add Existing Product'),
-            content: SingleChildScrollView(
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            child: Container(
+              width: 600,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
+                  )
+                ],
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      const Text('New Product?'),
-                      Switch(
-                          value: isNewProduct,
-                          onChanged: (val) =>
-                              setStateDialog(() => isNewProduct = val)),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (!isNewProduct)
-                    DropdownButtonFormField<String>(
-                      decoration: const InputDecoration(
-                          labelText: 'Select Product',
-                          border: OutlineInputBorder()),
-                      items: _allProducts.map((p) {
-                        return DropdownMenuItem<String>(
-                          value: p['_id'],
-                          child: Text(p['name'] ?? 'Unknown'),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        setStateDialog(() {
-                          selectedProductId = val;
-                          final prod = _allProducts
-                              .firstWhere((element) => element['_id'] == val);
-                          costController.text = (prod['price'] ?? 0).toString();
-                        });
-                      },
-                    )
-                  else ...[
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                          labelText: 'Product Name',
-                          border: OutlineInputBorder()),
+                  // Custom Header
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 20),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(24),
+                        topRight: Radius.circular(24),
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
+                    child: Row(
                       children: [
-                        const Text('New Category?'),
-                        Switch(
-                            value: isNewCategory,
-                            onChanged: (val) =>
-                                setStateDialog(() => isNewCategory = val)),
+                        const Icon(Icons.add_shopping_cart,
+                            color: Colors.white, size: 24),
+                        const SizedBox(width: 12),
+                        Text(
+                          isNewProduct
+                              ? 'Purchase New Product'
+                              : 'Add Existing Product',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close, color: Colors.white),
+                        ),
                       ],
                     ),
-                    if (isNewCategory)
-                      TextField(
-                        controller: newCategoryController,
-                        decoration: const InputDecoration(
-                            labelText: 'Category Name',
-                            border: OutlineInputBorder()),
-                      )
-                    else
-                      DropdownButtonFormField<String>(
-                        decoration: const InputDecoration(
-                            labelText: 'Category',
-                            border: OutlineInputBorder()),
-                        items: _categories.map((c) {
-                          return DropdownMenuItem<String>(
-                            value: c['_id'],
-                            child: Text(c['name'] ?? 'Unknown'),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          setStateDialog(() {
-                            selectedCategoryId = val;
-                            selectedCategoryName = _categories
-                                .firstWhere((c) => c['_id'] == val)['name'];
-                          });
-                        },
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('New Product?',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.bold)),
+                              Switch(
+                                  value: isNewProduct,
+                                  activeColor: AppColors.primary,
+                                  onChanged: (val) =>
+                                      setStateDialog(() => isNewProduct = val)),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          if (!isNewProduct) ...[
+                            TextField(
+                              controller: productSearchController,
+                              onChanged: (val) {
+                                setStateDialog(() {
+                                  filteredProducts = _allProducts
+                                      .where((p) => (p['name'] ?? '')
+                                          .toString()
+                                          .toLowerCase()
+                                          .contains(val.toLowerCase()))
+                                      .toList();
+                                });
+                              },
+                              decoration: InputDecoration(
+                                labelText: 'Search Product',
+                                hintText: 'Type product name...',
+                                border: const OutlineInputBorder(),
+                                prefixIcon: const Icon(Icons.search),
+                                suffixIcon:
+                                    productSearchController.text.isNotEmpty
+                                        ? IconButton(
+                                            icon: const Icon(Icons.clear),
+                                            onPressed: () {
+                                              setStateDialog(() {
+                                                productSearchController.clear();
+                                                filteredProducts = [];
+                                                selectedProductId = null;
+                                              });
+                                            },
+                                          )
+                                        : null,
+                              ),
+                            ),
+                            if (filteredProducts.isNotEmpty)
+                              Container(
+                                margin: const EdgeInsets.only(top: 8),
+                                constraints:
+                                    const BoxConstraints(maxHeight: 200),
+                                decoration: BoxDecoration(
+                                  border:
+                                      Border.all(color: Colors.grey.shade300),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: ListView.builder(
+                                  shrinkWrap: true,
+                                  itemCount: filteredProducts.length,
+                                  itemBuilder: (context, index) {
+                                    final p = filteredProducts[index];
+                                    return ListTile(
+                                      title: Text(p['name'] ?? 'Unknown'),
+                                      subtitle: Text('Rate: ₹${p['price']}'),
+                                      onTap: () {
+                                        setStateDialog(() {
+                                          selectedProductId = p['_id'];
+                                          costController.text =
+                                              (p['price'] ?? 0).toString();
+                                          productSearchController.text =
+                                              p['name'] ?? '';
+                                          filteredProducts = [];
+                                        });
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                            const SizedBox(height: 20),
+                            DropdownSearch<dynamic>(
+                              items: (String filter, LoadProps? loadProps) =>
+                                  _allProducts,
+                              itemAsString: (item) => item['name'] ?? 'Unknown',
+                              selectedItem: selectedProductId != null
+                                  ? _allProducts.cast<dynamic>().firstWhere(
+                                      (p) => p['_id'] == selectedProductId,
+                                      orElse: () => null)
+                                  : null,
+                              filterFn: (item, filter) => (item['name'] ?? '')
+                                  .toString()
+                                  .toLowerCase()
+                                  .contains(filter.toLowerCase()),
+                              compareFn: (item, selectedItem) =>
+                                  item?['_id'] == selectedItem?['_id'],
+                              decoratorProps: const DropDownDecoratorProps(
+                                decoration: InputDecoration(
+                                  labelText: 'Select Product',
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 12),
+                                ),
+                              ),
+                              popupProps: const PopupProps.menu(
+                                showSearchBox: false,
+                              ),
+                              onChanged: (val) {
+                                setStateDialog(() {
+                                  selectedProductId = val?['_id'];
+                                  if (val != null) {
+                                    costController.text =
+                                        (val['price'] ?? 0).toString();
+                                    productSearchController.text =
+                                        val['name'] ?? '';
+                                  }
+                                });
+                              },
+                            ),
+                          ] else ...[
+                            TextField(
+                              controller: nameController,
+                              decoration: const InputDecoration(
+                                  labelText: 'Product Name',
+                                  border: OutlineInputBorder(),
+                                  prefixIcon:
+                                      Icon(Icons.shopping_bag_outlined)),
+                            ),
+                            const SizedBox(height: 20),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('New Category?',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.bold)),
+                                Switch(
+                                    value: isNewCategory,
+                                    activeColor: AppColors.primary,
+                                    onChanged: (val) => setStateDialog(
+                                        () => isNewCategory = val)),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            if (isNewCategory)
+                              TextField(
+                                controller: newCategoryController,
+                                decoration: const InputDecoration(
+                                    labelText: 'Category Name',
+                                    border: OutlineInputBorder(),
+                                    prefixIcon: Icon(Icons.category_outlined)),
+                              )
+                            else
+                              DropdownSearch<dynamic>(
+                                items: (String filter, LoadProps? loadProps) =>
+                                    _categories,
+                                itemAsString: (item) =>
+                                    item['name'] ?? 'Unknown',
+                                filterFn: (item, filter) => (item['name'] ?? '')
+                                    .toString()
+                                    .toLowerCase()
+                                    .contains(filter.toLowerCase()),
+                                compareFn: (item, selectedItem) =>
+                                    item?['_id'] == selectedItem?['_id'],
+                                decoratorProps: const DropDownDecoratorProps(
+                                  decoration: InputDecoration(
+                                    labelText: 'Category',
+                                    border: OutlineInputBorder(),
+                                    contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 12),
+                                  ),
+                                ),
+                                popupProps: PopupProps.menu(
+                                  showSearchBox: true,
+                                  searchFieldProps: TextFieldProps(
+                                    decoration: InputDecoration(
+                                      hintText: 'Search category...',
+                                      prefixIcon: const Icon(Icons.search),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                onChanged: (val) {
+                                  setStateDialog(() {
+                                    selectedCategoryId = val?['_id'];
+                                    selectedCategoryName = val?['name'];
+                                  });
+                                },
+                              ),
+                            const SizedBox(height: 20),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: sellingPriceController,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Selling Price (Rate)',
+                                        border: OutlineInputBorder(),
+                                        prefixIcon: Icon(
+                                            Icons.currency_rupee_outlined)),
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: TextField(
+                                    controller: mrpController,
+                                    decoration: const InputDecoration(
+                                        labelText: 'MRP',
+                                        border: OutlineInputBorder(),
+                                        prefixIcon: Icon(
+                                            Icons.currency_rupee_outlined)),
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: qtyController,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Quantity',
+                                      border: OutlineInputBorder(),
+                                      prefixIcon: Icon(Icons.numbers_outlined)),
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: TextField(
+                                  controller: costController,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Price',
+                                      border: OutlineInputBorder(),
+                                      prefixIcon:
+                                          Icon(Icons.currency_rupee_outlined)),
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: sellingPriceController,
-                      decoration: const InputDecoration(
-                          labelText: 'Selling Price (Rate)',
-                          border: OutlineInputBorder()),
-                      keyboardType: TextInputType.number,
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: mrpController,
-                      decoration: const InputDecoration(
-                          labelText: 'MRP', border: OutlineInputBorder()),
-                      keyboardType: TextInputType.number,
+                  ),
+                  // Footer Actions
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Cancel',
+                              style: TextStyle(color: AppColors.textGray)),
+                        ),
+                        const SizedBox(width: 16),
+                        ElevatedButton(
+                          onPressed: () {
+                            final qty = int.tryParse(qtyController.text) ?? 0;
+                            final cost =
+                                double.tryParse(costController.text) ?? 0.0;
+
+                            if (isNewProduct) {
+                              if (nameController.text.isEmpty) return;
+                              if (!isNewCategory && selectedCategoryId == null)
+                                return;
+                              if (isNewCategory &&
+                                  newCategoryController.text.isEmpty) return;
+
+                              setState(() {
+                                _selectedItems.add({
+                                  'isNew': true,
+                                  'name': nameController.text,
+                                  'isNewCategory': isNewCategory,
+                                  'newCategoryName': isNewCategory
+                                      ? newCategoryController.text
+                                      : null,
+                                  'categoryId': selectedCategoryId,
+                                  'categoryName': isNewCategory
+                                      ? newCategoryController.text
+                                      : selectedCategoryName,
+                                  'price': double.tryParse(
+                                          sellingPriceController.text) ??
+                                      cost * 1.2,
+                                  'mrp': double.tryParse(mrpController.text) ??
+                                      cost * 1.5,
+                                  'quantity': qty,
+                                  'unitCost': cost,
+                                  'totalCost': qty * cost,
+                                });
+                              });
+                            } else {
+                              if (selectedProductId == null) return;
+                              final product = _allProducts.firstWhere(
+                                  (p) => p['_id'] == selectedProductId);
+                              setState(() {
+                                _selectedItems.add({
+                                  'productId': selectedProductId,
+                                  'name': product['name'],
+                                  'quantity': qty,
+                                  'unitCost': cost,
+                                  'totalCost': qty * cost,
+                                });
+                              });
+                            }
+                            Navigator.pop(context);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 32, vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text('Add Product',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      ],
                     ),
-                  ],
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: qtyController,
-                          decoration: const InputDecoration(
-                              labelText: 'Quantity',
-                              border: OutlineInputBorder()),
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: costController,
-                          decoration: const InputDecoration(
-                              labelText: 'Unit Cost',
-                              border: OutlineInputBorder()),
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel')),
-              ElevatedButton(
-                onPressed: () {
-                  final qty = int.tryParse(qtyController.text) ?? 0;
-                  final cost = double.tryParse(costController.text) ?? 0.0;
-
-                  if (isNewProduct) {
-                    if (nameController.text.isEmpty) return;
-                    if (!isNewCategory && selectedCategoryId == null) return;
-                    if (isNewCategory && newCategoryController.text.isEmpty)
-                      return;
-
-                    setState(() {
-                      _selectedItems.add({
-                        'isNew': true,
-                        'name': nameController.text,
-                        'isNewCategory': isNewCategory,
-                        'newCategoryName':
-                            isNewCategory ? newCategoryController.text : null,
-                        'categoryId': selectedCategoryId,
-                        'categoryName': isNewCategory
-                            ? newCategoryController.text
-                            : selectedCategoryName,
-                        'price': double.tryParse(sellingPriceController.text) ??
-                            cost * 1.2,
-                        'mrp':
-                            double.tryParse(mrpController.text) ?? cost * 1.5,
-                        'quantity': qty,
-                        'unitCost': cost,
-                        'totalCost': qty * cost,
-                      });
-                    });
-                  } else {
-                    if (selectedProductId == null) return;
-                    final product = _allProducts
-                        .firstWhere((p) => p['_id'] == selectedProductId);
-                    setState(() {
-                      _selectedItems.add({
-                        'productId': selectedProductId,
-                        'name': product['name'],
-                        'quantity': qty,
-                        'unitCost': cost,
-                        'totalCost': qty * cost,
-                      });
-                    });
-                  }
-                  Navigator.pop(context);
-                },
-                child: const Text('Add'),
-              ),
-            ],
           );
         });
       },
@@ -499,7 +713,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             style: TextStyle(fontWeight: FontWeight.bold))),
                     Padding(
                         padding: EdgeInsets.all(12),
-                        child: Text('Unit Cost',
+                        child: Text('Price',
                             style: TextStyle(fontWeight: FontWeight.bold))),
                     Padding(
                         padding: EdgeInsets.all(12),

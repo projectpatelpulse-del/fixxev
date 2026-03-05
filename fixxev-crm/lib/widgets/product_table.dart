@@ -44,7 +44,7 @@ class _ProductTableState extends State<ProductTable> {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _role = prefs.getString('role') ?? 'super_admin';
-      if (_role == 'warehouse_admin') {
+      if (_role == 'warehouse_admin' || _role == 'franchise_admin') {
         _onlyMyProducts = true;
       }
     });
@@ -141,7 +141,7 @@ class _ProductTableState extends State<ProductTable> {
           return stock < 30 && stock > 0;
         } else if (_localStatusFilter == 'Out of Stock') {
           return stock <= 0;
-        } else if (_localStatusFilter == 'Available Stock') {
+        } else if (_localStatusFilter == 'Available Products') {
           return stock >= 30;
         }
         return (p['status'] ?? '') == _localStatusFilter;
@@ -431,7 +431,7 @@ class _ProductTableState extends State<ProductTable> {
     } else if (stockVal < 30) {
       displayStatus = 'Low Stock';
     } else {
-      displayStatus = 'Available Stock';
+      displayStatus = 'Available Products';
     }
 
     final category = product['categoryName'] ?? 'Gen';
@@ -485,7 +485,7 @@ class _ProductTableState extends State<ProductTable> {
 
   Widget _buildStatusChip(String status) {
     Color color = Colors.grey;
-    if (status == 'Available Stock')
+    if (status == 'Available Products')
       color = AppColors.secondary; // Green
     else if (status == 'Low Stock')
       color = Colors.orange;

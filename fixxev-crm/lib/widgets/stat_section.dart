@@ -10,6 +10,8 @@ class StatSection extends StatelessWidget {
   final String outOfStock;
   final String activeFranchise;
   final String warehouseCount;
+  final String techniciansCount;
+  final String earnings;
 
   const StatSection({
     super.key,
@@ -21,6 +23,8 @@ class StatSection extends StatelessWidget {
     this.outOfStock = '...',
     this.activeFranchise = '...',
     this.warehouseCount = '...',
+    this.techniciansCount = '0',
+    this.earnings = '0',
   });
 
   @override
@@ -46,6 +50,24 @@ class StatSection extends StatelessWidget {
           mainAxisSpacing: 16,
           childAspectRatio: crossAxisCount == 1 ? 2.5 : 2.4,
           children: [
+            if (isFranchiseAdmin) ...[
+              StatCard(
+                title: 'Technicians',
+                value: techniciansCount,
+                percentage: '+0.0%',
+                isPositive: true,
+                backgroundColor: const Color(0xFF6366F1), // Modern Indigo
+                isFilled: true,
+              ),
+              StatCard(
+                title: 'Stock Valuation',
+                value: '₹$earnings',
+                percentage: '+0.0%',
+                isPositive: true,
+                backgroundColor: const Color(0xFF8B5CF6), // Modern Violet
+                isFilled: true,
+              ),
+            ],
             StatCard(
               title: 'Total Products',
               value: totalProducts,
@@ -63,14 +85,14 @@ class StatSection extends StatelessWidget {
               isFilled: true,
             ),
             StatCard(
-              title: 'Available Stock',
+              title: 'Available Products',
               value: inStock,
               percentage: '-4.24%',
               isPositive: false,
               backgroundColor: AppColors.secondary,
               isFilled: true,
             ),
-            if (isSuperAdmin)
+            if (isSuperAdmin) ...[
               StatCard(
                 title: 'Active Franchise',
                 value: activeFranchise,
@@ -79,7 +101,6 @@ class StatSection extends StatelessWidget {
                 backgroundColor: const Color(0xFF6366F1), // Modern Indigo
                 isFilled: true,
               ),
-            if (isSuperAdmin)
               StatCard(
                 title: 'Warehouse',
                 value: warehouseCount,
@@ -88,6 +109,7 @@ class StatSection extends StatelessWidget {
                 backgroundColor: const Color(0xFF8B5CF6), // Modern Violet
                 isFilled: true,
               ),
+            ],
             StatCard(
               title: 'Low Stock',
               value: lowStock,

@@ -165,8 +165,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   warehouseCount:
                                       _stats['warehouseCount']?.toString() ??
                                           '0',
+                                  techniciansCount:
+                                      _stats['techniciansCount']?.toString() ??
+                                          '0',
+                                  earnings: _stats['earnings']?.toString() ??
+                                      _stats['totalEarnings']?.toString() ??
+                                      '0',
                                 ),
-                                if (_role == 'warehouse_admin') ...[
+                                if (_role == 'warehouse_admin' ||
+                                    _role == 'franchise_admin') ...[
                                   const SizedBox(height: 24),
                                   const Text(
                                     'Quick Actions',

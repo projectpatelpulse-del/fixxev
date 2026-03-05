@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dropdown_search/dropdown_search.dart';
 import '../constants/colors.dart';
 import '../services/api_service.dart';
 
@@ -398,33 +399,50 @@ class ProductDialogs {
                 fontSize: 13,
                 color: AppColors.textGray)),
         const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: Colors.grey[50],
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey[200]!),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: selectedId,
-              hint: const Text('Select Category'),
-              isExpanded: true,
-              items: categories
-                  .map((e) => DropdownMenuItem(
-                        value: e['_id'].toString(),
-                        child: Text(e['name'].toString()),
-                      ))
-                  .toList(),
-              onChanged: (val) {
-                if (val != null) {
-                  final cat =
-                      categories.firstWhere((element) => element['_id'] == val);
-                  onSelected(val, cat['name']);
-                }
-              },
+        DropdownSearch<dynamic>(
+          items: (filter, loadProps) => categories,
+          itemAsString: (item) => item['name']?.toString() ?? 'Unknown',
+          selectedItem: selectedId != null
+              ? categories.cast<dynamic>().firstWhere(
+                  (element) => element['_id'] == selectedId,
+                  orElse: () => null)
+              : null,
+          filterFn: (item, filter) => (item['name'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(filter.toLowerCase()),
+          compareFn: (item, selectedItem) =>
+              item?['_id'] == selectedItem?['_id'],
+          decoratorProps: DropDownDecoratorProps(
+            decoration: InputDecoration(
+              hintText: 'Select Category',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: Colors.grey[200]!),
+              ),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              filled: true,
+              fillColor: Colors.grey[50],
             ),
           ),
+          popupProps: PopupProps.menu(
+            showSearchBox: true,
+            searchFieldProps: TextFieldProps(
+              decoration: InputDecoration(
+                hintText: 'Search categories...',
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+          onChanged: (val) {
+            if (val != null) {
+              onSelected(val['_id'].toString(), val['name'].toString());
+            }
+          },
         ),
       ],
     );

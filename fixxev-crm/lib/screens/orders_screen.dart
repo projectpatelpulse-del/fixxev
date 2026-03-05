@@ -32,6 +32,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   List<dynamic> _categories = [];
   String _role = 'super_admin';
   String? _myWarehouseId;
+  String? _myStoreId;
 
   @override
   void initState() {
@@ -47,6 +48,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
       setState(() {
         _role = prefs.getString('role') ?? 'super_admin';
         _myWarehouseId = prefs.getString('warehouseId');
+        _myStoreId = prefs.getString('storeId');
+
+        if (_role == 'franchise_admin') {
+          _selectedFilter = 'Franchise';
+        } else if (_role == 'warehouse_admin') {
+          _selectedFilter = 'Warehouse';
+        }
       });
     }
   }
@@ -81,6 +89,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   List<dynamic> get _baseFilteredOrders {
     List<dynamic> filtered = _orders;
+
+    // 0. Role based filtering (Pre-filter)
+    if (_role == 'warehouse_admin' && _myWarehouseId != null) {
+      filtered = filtered
+          .where((o) =>
+              o['warehouseId'] == _myWarehouseId ||
+              o['toWarehouseId'] == _myWarehouseId)
+          .toList();
+    } else if (_role == 'franchise_admin' && _myStoreId != null) {
+      filtered = filtered
+          .where((o) =>
+              o['storeId']?.toString() == _myStoreId ||
+              o['franchiseId']?.toString() == _myStoreId)
+          .toList();
+    }
 
     // 1. Filter by Source
     if (_selectedFilter != 'All') {
@@ -1850,7 +1873,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  void _showCreateOrderDialog() {
+  void _showCreateOrderDialog() async {
     List<Map<String, dynamic>> selectedItems = [];
     final customerNameController = TextEditingController();
     final customerPhoneController = TextEditingController();
@@ -1868,6 +1891,31 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final shippingStateController = TextEditingController();
     final shippingZipController = TextEditingController();
 
+    // Auto-fill GST and Billing based on profile
+    try {
+      final profile = await _apiService.getProfile();
+      if (profile != null) {
+        if (_role == 'warehouse_admin' && profile['warehouseId'] != null) {
+          final wh = profile['warehouseId'];
+          gstController.text = wh['gstNumber'] ?? '';
+          if (wh['location'] != null) {
+            billingStreetController.text = wh['location']['address'] ?? '';
+            billingCityController.text = wh['location']['city'] ?? '';
+            billingStateController.text = wh['location']['state'] ?? '';
+            billingZipController.text = wh['location']['zipCode'] ?? '';
+          }
+        } else if (_role == 'franchise_admin' && profile['storeId'] != null) {
+          final store = profile['storeId'];
+          gstController.text = store['gstNumber'] ?? '';
+          billingStreetController.text = store['address'] ?? '';
+          billingCityController.text = store['city'] ?? '';
+          billingZipController.text = store['pincode'] ?? '';
+        }
+      }
+    } catch (e) {
+      debugPrint('Error auto-filling order details: $e');
+    }
+
     bool sameAsBilling = true;
     final searchController = TextEditingController();
     List<dynamic> searchResults = [];
@@ -1884,6 +1932,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final manualPriceController = TextEditingController();
     final manualQtyController = TextEditingController(text: '1');
 
+    if (!mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,

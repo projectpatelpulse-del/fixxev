@@ -249,7 +249,7 @@ class ApiService {
   Future<dynamic> createProduct(Map<String, dynamic> productData) async {
     final response = await http.post(
       Uri.parse('$baseUrl/new-products'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(productData),
     );
 
@@ -264,7 +264,7 @@ class ApiService {
       String id, Map<String, dynamic> productData) async {
     final response = await http.put(
       Uri.parse('$baseUrl/new-products/$id'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(productData),
     );
 
@@ -291,7 +291,7 @@ class ApiService {
   Future<dynamic> updateOrderStatus(String id, String status) async {
     final response = await http.put(
       Uri.parse('$baseUrl/orders/$id/status'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode({'status': status}),
     );
 
@@ -315,7 +315,7 @@ class ApiService {
   Future<dynamic> createOrder(Map<String, dynamic> orderData) async {
     final response = await http.post(
       Uri.parse('$baseUrl/orders'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(orderData),
     );
 
@@ -365,9 +365,25 @@ class ApiService {
   }
 
   Future<dynamic> createStore(Map<String, dynamic> storeData) async {
+    // Bidirectional mirroring to ensure backend compatibility
+    // 1. Mirror from top-level to admin fields
+    if (storeData['adminEmail'] == null && storeData['email'] != null) {
+      storeData['adminEmail'] = storeData['email'];
+    }
+    if (storeData['adminPassword'] == null && storeData['password'] != null) {
+      storeData['adminPassword'] = storeData['password'];
+    }
+    // 2. Mirror from admin fields back to top-level if missing
+    if (storeData['email'] == null && storeData['adminEmail'] != null) {
+      storeData['email'] = storeData['adminEmail'];
+    }
+    if (storeData['password'] == null && storeData['adminPassword'] != null) {
+      storeData['password'] = storeData['adminPassword'];
+    }
+
     final response = await http.post(
       Uri.parse('$baseUrl/stores'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(storeData),
     );
     if (response.statusCode == 201) {
@@ -380,7 +396,7 @@ class ApiService {
   Future<dynamic> updateStore(String id, Map<String, dynamic> storeData) async {
     final response = await http.put(
       Uri.parse('$baseUrl/stores/$id'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(storeData),
     );
     if (response.statusCode == 200) {
@@ -409,7 +425,7 @@ class ApiService {
   Future<dynamic> createCategory(Map<String, dynamic> categoryData) async {
     final response = await http.post(
       Uri.parse('$baseUrl/categories'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(categoryData),
     );
     if (response.statusCode == 201) {
@@ -423,7 +439,7 @@ class ApiService {
       String id, Map<String, dynamic> categoryData) async {
     final response = await http.put(
       Uri.parse('$baseUrl/categories/$id'),
-      headers: {'Content-Type': 'application/json'},
+      headers: await _getHeaders(),
       body: json.encode(categoryData),
     );
     if (response.statusCode == 200) {

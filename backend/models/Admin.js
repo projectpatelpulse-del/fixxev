@@ -12,7 +12,7 @@ const AdminSchema = new mongoose.Schema({
         default: 'super_admin'
     },
     warehouseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },
-    storeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Store' }
+    storeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' }
 }, { timestamps: true });
 
 // Hash password before saving

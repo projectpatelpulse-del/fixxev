@@ -47,6 +47,28 @@ router.get('/', optionalAuth, async (req, res) => {
             if (onlyMyProducts === 'true') {
                 products = products.filter(p => p.stock > 0);
             }
+        } else if (req.role === 'franchise_admin' && req.storeId) {
+            const Franchise = require('../models/Franchise');
+            const franchise = await Franchise.findById(req.storeId);
+            if (franchise && franchise.inventory) {
+                const invMap = {};
+                franchise.inventory.forEach(item => {
+                    if (item.product) {
+                        invMap[item.product.toString()] = item.stock;
+                    }
+                });
+
+                products = products.map(p => ({
+                    ...p,
+                    stock: invMap[p._id.toString()] || 0
+                }));
+            } else {
+                products = products.map(p => ({ ...p, stock: 0 }));
+            }
+
+            if (onlyMyProducts === 'true') {
+                products = products.filter(p => p.stock > 0);
+            }
         }
 
         res.json(products);

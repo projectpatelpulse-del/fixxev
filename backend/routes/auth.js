@@ -33,7 +33,15 @@ router.post('/login', async (req, res) => {
 
 // Get Profile
 router.get('/profile', auth, async (req, res) => {
-    res.send(req.admin);
+    try {
+        const admin = await Admin.findById(req.admin._id)
+            .populate('warehouseId')
+            .populate('storeId')
+            .select('-password');
+        res.send(admin);
+    } catch (e) {
+        res.status(500).send(e);
+    }
 });
 
 // Update Profile (Name & Image)
