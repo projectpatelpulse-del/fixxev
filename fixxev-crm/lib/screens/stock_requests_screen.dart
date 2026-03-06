@@ -436,88 +436,239 @@ class _StockRequestsScreenState extends State<StockRequestsScreen> {
 
   void _showCreateRequestDialog() {
     String? selectedProductId;
+    String? selectedProductName;
+    String searchQuery = '';
     final quantityController = TextEditingController();
     final notesController = TextEditingController();
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setStateDialog) => AlertDialog(
-          title: const Text('Create Stock Request'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Select Product'),
-                isExpanded: true,
-                value: selectedProductId,
-                items: _products.map((p) {
-                  return DropdownMenuItem<String>(
-                    value: p['_id'],
-                    child: Text(
-                      p['name'] ?? 'Unknown',
-                      overflow: TextOverflow.ellipsis,
+        builder: (context, setStateDialog) {
+          final filteredProducts = _products.where((p) {
+            final name = p['name']?.toString().toLowerCase() ?? '';
+            return name.contains(searchQuery.toLowerCase());
+          }).toList();
+
+          return AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            title: const Text('Create Stock Request',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            content: SizedBox(
+              width: 500,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selectedProductId == null) ...[
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('Select Product',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textGray)),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        onChanged: (val) =>
+                            setStateDialog(() => searchQuery = val),
+                        decoration: InputDecoration(
+                          hintText: 'Search or select from list...',
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        decoration: BoxDecoration(
+                          color: Colors.grey[50],
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.grey[200]!),
+                        ),
+                        child: filteredProducts.isEmpty
+                            ? const Center(
+                                child: Padding(
+                                padding: EdgeInsets.all(16.0),
+                                child: Text('No products found'),
+                              ))
+                            : ListView.builder(
+                                shrinkWrap: true,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                itemCount: filteredProducts.length,
+                                itemBuilder: (context, index) {
+                                  final p = filteredProducts[index];
+                                  return ListTile(
+                                    dense: true,
+                                    leading: p['image'] != null
+                                        ? ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                            child: Image.network(
+                                              ApiService.getImageUrl(
+                                                  p['image']),
+                                              width: 32,
+                                              height: 32,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) =>
+                                                  const Icon(Icons.image,
+                                                      size: 20),
+                                            ),
+                                          )
+                                        : const Icon(Icons.image, size: 20),
+                                    title: Text(p['name'] ?? '',
+                                        style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w500)),
+                                    subtitle: Text('Price: ₹${p['price'] ?? 0}',
+                                        style: const TextStyle(fontSize: 12)),
+                                    trailing: const Icon(
+                                        Icons.add_circle_outline,
+                                        size: 20,
+                                        color: AppColors.primary),
+                                    onTap: () {
+                                      setStateDialog(() {
+                                        selectedProductId = p['_id'];
+                                        selectedProductName = p['name'];
+                                        searchQuery = ''; // Clear search
+                                      });
+                                    },
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    if (selectedProductId != null)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withOpacity(0.05),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: AppColors.primary.withOpacity(0.1)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.check_circle,
+                                color: AppColors.primary, size: 24),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Selected Product',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textGray)),
+                                  Text(selectedProductName ?? '',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15)),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () => setStateDialog(() {
+                                selectedProductId = null;
+                                selectedProductName = null;
+                              }),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (searchQuery.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8.0),
+                        child: Text('Search and select a product above',
+                            style: TextStyle(
+                                color: AppColors.textGray, fontSize: 13)),
+                      ),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: quantityController,
+                      decoration: InputDecoration(
+                        labelText: 'Quantity',
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                        prefixIcon:
+                            const Icon(Icons.numbers_outlined, size: 20),
+                      ),
+                      keyboardType: TextInputType.number,
                     ),
-                  );
-                }).toList(),
-                onChanged: (val) =>
-                    setStateDialog(() => selectedProductId = val),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: notesController,
+                      decoration: InputDecoration(
+                        labelText: 'Notes (Optional)',
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                        prefixIcon:
+                            const Icon(Icons.note_alt_outlined, size: 20),
+                      ),
+                      maxLines: 2,
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: quantityController,
-                decoration: const InputDecoration(labelText: 'Quantity'),
-                keyboardType: TextInputType.number,
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: notesController,
-                decoration:
-                    const InputDecoration(labelText: 'Notes (Optional)'),
-                maxLines: 2,
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel',
+                      style: TextStyle(color: AppColors.textGray))),
+              ElevatedButton(
+                onPressed: selectedProductId == null
+                    ? null
+                    : () async {
+                        try {
+                          if (quantityController.text.isEmpty) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              const SnackBar(
+                                  content: Text('Please enter quantity')),
+                            );
+                            return;
+                          }
+                          await _api.createStockRequest(
+                            selectedProductId!,
+                            int.parse(quantityController.text),
+                            notesController.text,
+                          );
+                          Navigator.pop(ctx);
+                          _loadData();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      'Stock request created successfully')),
+                            );
+                          }
+                        } catch (e) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(content: Text('Error: $e')),
+                          );
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                ),
+                child: const Text('Submit Request'),
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: selectedProductId == null
-                  ? null
-                  : () async {
-                      try {
-                        if (quantityController.text.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text('Please enter quantity')),
-                          );
-                          return;
-                        }
-                        await _api.createStockRequest(
-                          selectedProductId!,
-                          int.parse(quantityController.text),
-                          notesController.text,
-                        );
-                        Navigator.pop(ctx);
-                        _loadData();
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content:
-                                    Text('Stock request created successfully')),
-                          );
-                        }
-                      } catch (e) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error: $e')),
-                        );
-                      }
-                    },
-              child: const Text('Submit Request'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

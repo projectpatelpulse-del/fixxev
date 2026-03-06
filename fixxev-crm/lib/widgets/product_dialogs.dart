@@ -141,7 +141,8 @@ class ProductDialogs {
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
                                   child: Image.network(
-                                    imageController.text,
+                                    ApiService.getImageUrl(
+                                        imageController.text),
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => const Icon(
                                         Icons.broken_image,

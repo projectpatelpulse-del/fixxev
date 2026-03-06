@@ -16,6 +16,20 @@ class ApiService {
     return 'https://api.fixxev.in/api';
   }
 
+  static String getImageUrl(String? imagePath) {
+    if (imagePath == null || imagePath.isEmpty) return '';
+    if (imagePath.startsWith('http')) return imagePath;
+
+    // Remove /api from baseUrl to get the server root
+    final root = baseUrl.replaceAll('/api', '');
+
+    // Ensure relative paths work correctly
+    if (imagePath.startsWith('/')) {
+      return '$root$imagePath';
+    }
+    return '$root/$imagePath';
+  }
+
   Future<Map<String, String>> _getHeaders() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('token');
@@ -656,6 +670,55 @@ class ApiService {
       return (json.decode(response.body) as List);
     } else {
       throw Exception('Failed to load purchases');
+    }
+  }
+
+  // --- Parties ---
+  Future<List<dynamic>> getParties() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/parties'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load parties');
+    }
+  }
+
+  Future<dynamic> createParty(Map<String, dynamic> partyData) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/parties'),
+      headers: await _getHeaders(),
+      body: json.encode(partyData),
+    );
+    if (response.statusCode == 201) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to create party: ${response.body}');
+    }
+  }
+
+  Future<dynamic> updateParty(String id, Map<String, dynamic> partyData) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/parties/$id'),
+      headers: await _getHeaders(),
+      body: json.encode(partyData),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to update party: ${response.body}');
+    }
+  }
+
+  Future<void> deleteParty(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/parties/$id'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete party: ${response.body}');
     }
   }
 }

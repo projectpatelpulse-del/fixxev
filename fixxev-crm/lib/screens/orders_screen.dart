@@ -262,22 +262,103 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Future<void> _showDownloadDialog(Map<String, dynamic> order,
       {String invoiceType = 'All'}) async {
-    final nameController =
-        TextEditingController(text: order['customerName'] ?? '');
-    final emailController = TextEditingController(text: 'customer@email.com');
-    final phoneController =
-        TextEditingController(text: order['customerPhone'] ?? '');
+    // Extract franchise/warehouse data for auto-fill
+    final franchise = order['franchiseId'] is Map
+        ? order['franchiseId'] as Map<String, dynamic>
+        : null;
+    final warehouse = order['warehouseId'] is Map
+        ? order['warehouseId'] as Map<String, dynamic>
+        : null;
+
+    // Auto-fill customer name
+    String autoName = order['customerName'] ?? '';
+    if (autoName.isEmpty) {
+      if (franchise != null)
+        autoName = franchise['ownerName'] ?? franchise['name'] ?? '';
+      else if (warehouse != null)
+        autoName = warehouse['contactPerson'] ?? warehouse['name'] ?? '';
+    }
+
+    // Auto-fill email
+    String autoEmail = '';
+    if (franchise != null)
+      autoEmail = franchise['email'] ?? '';
+    else if (warehouse != null) autoEmail = warehouse['adminEmail'] ?? '';
+    if (autoEmail.isEmpty) autoEmail = 'customer@email.com';
+
+    // Auto-fill phone
+    String autoPhone = order['customerPhone'] ?? '';
+    if (autoPhone.isEmpty) {
+      if (franchise != null)
+        autoPhone = franchise['mobile'] ?? '';
+      else if (warehouse != null) autoPhone = warehouse['phone'] ?? '';
+    }
+
+    // Auto-fill GST
+    String autoGst = order['gstNumber'] ?? '';
+    if (autoGst.isEmpty) {
+      if (franchise != null)
+        autoGst = franchise['gstNumber'] ?? '';
+      else if (warehouse != null) autoGst = warehouse['gstNumber'] ?? '';
+    }
+
+    // Auto-fill address
+    String autoAddress = '';
+    if (order['billingAddress'] != null) {
+      final ba = order['billingAddress'];
+      final parts = <String>[];
+      if ((ba['street'] ?? '').toString().isNotEmpty) parts.add(ba['street']);
+      if ((ba['city'] ?? '').toString().isNotEmpty) parts.add(ba['city']);
+      if ((ba['state'] ?? '').toString().isNotEmpty) parts.add(ba['state']);
+      if ((ba['zipCode'] ?? '').toString().isNotEmpty) parts.add(ba['zipCode']);
+      autoAddress = parts.join(', ');
+    } else if (order['customerAddress']?.toString().isNotEmpty == true) {
+      autoAddress = order['customerAddress'];
+    }
+    if (autoAddress.isEmpty) {
+      if (franchise != null) {
+        final parts = <String>[];
+        if ((franchise['address'] ?? '').toString().isNotEmpty)
+          parts.add(franchise['address']);
+        if ((franchise['city'] ?? '').toString().isNotEmpty)
+          parts.add(franchise['city']);
+        if ((franchise['pincode'] ?? '').toString().isNotEmpty)
+          parts.add(franchise['pincode']);
+        autoAddress = parts.join(', ');
+      } else if (warehouse != null && warehouse['location'] is Map) {
+        final loc = warehouse['location'] as Map<String, dynamic>;
+        final parts = <String>[];
+        if ((loc['address'] ?? '').toString().isNotEmpty)
+          parts.add(loc['address']);
+        if ((loc['city'] ?? '').toString().isNotEmpty) parts.add(loc['city']);
+        if ((loc['state'] ?? '').toString().isNotEmpty) parts.add(loc['state']);
+        if ((loc['zipCode'] ?? '').toString().isNotEmpty)
+          parts.add(loc['zipCode']);
+        autoAddress = parts.join(', ');
+      }
+    }
+
+    // Auto-fill Place of Supply from franchise/warehouse state
+    String autoPlaceOfSupply = 'Haryana (06)';
+    if (franchise != null && (franchise['city'] ?? '').toString().isNotEmpty) {
+      autoPlaceOfSupply = franchise['city'];
+    } else if (warehouse != null && warehouse['location'] is Map) {
+      final loc = warehouse['location'] as Map<String, dynamic>;
+      if ((loc['state'] ?? '').toString().isNotEmpty) {
+        autoPlaceOfSupply = loc['state'];
+      }
+    }
+
+    final nameController = TextEditingController(text: autoName);
+    final emailController = TextEditingController(text: autoEmail);
+    final phoneController = TextEditingController(text: autoPhone);
     final discountController = TextEditingController(text: '0');
     final designationController =
         TextEditingController(text: 'Managing Director');
-    final addressController = TextEditingController(
-        text: order['billingAddress'] != null
-            ? "${order['billingAddress']['street'] ?? ''}, ${order['billingAddress']['city'] ?? ''}, ${order['billingAddress']['state'] ?? ''} - ${order['billingAddress']['zipCode'] ?? ''}"
-            : (order['customerAddress']?.toString().isNotEmpty == true
-                ? order['customerAddress']
-                : ''));
-    final customerGstController = TextEditingController();
-    final placeOfSupplyController = TextEditingController(text: 'Haryana (06)');
+    final addressController = TextEditingController(text: autoAddress);
+    final customerGstController = TextEditingController(text: autoGst);
+    final placeOfSupplyController =
+        TextEditingController(text: autoPlaceOfSupply);
     final validityController = TextEditingController(text: '15 Days');
     final paymentTermsController = TextEditingController(
         text:
@@ -301,7 +382,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }).toList();
     final hsnControllers = items.map((item) {
       return TextEditingController(
-          text: '8512'); // Default to 8512 as suggested
+          text: item['hsn'] ?? '8512'); // Use product HSN if available
     }).toList();
 
     return showDialog(
@@ -323,7 +404,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.1),
+                  color: Colors.black.withOpacity(0.1),
                   blurRadius: 30,
                   offset: const Offset(0, 10),
                 ),
@@ -340,7 +421,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     gradient: LinearGradient(
                       colors: [
                         AppColors.primary,
-                        AppColors.primary.withValues(alpha: 0.85),
+                        AppColors.primary.withOpacity(0.85),
                       ],
                     ),
                     borderRadius: const BorderRadius.only(
@@ -353,7 +434,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: Colors.white.withOpacity(0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(Icons.receipt_long,
@@ -3257,7 +3338,7 @@ class _ActionIconButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.08),
+            color: color.withOpacity(0.08),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, size: 16, color: color),
@@ -3283,7 +3364,7 @@ class _SourceIndicator extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
+            color: color.withOpacity(0.1),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Icon(icon, size: 12, color: color),
@@ -3424,7 +3505,7 @@ class _StatBox extends StatelessWidget {
           boxShadow: isActive
               ? [
                   BoxShadow(
-                    color: color.withValues(alpha: 0.1),
+                    color: color.withOpacity(0.1),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   )
@@ -3436,7 +3517,7 @@ class _StatBox extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
+                color: color.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, color: color, size: 20),
@@ -3481,7 +3562,7 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(

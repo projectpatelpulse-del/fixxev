@@ -144,23 +144,32 @@ class _FooterWidgetState extends State<FooterWidget> {
   }
 
   Widget _buildCompanyInfo() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _AnimatedLogo(logoUrl: _footerData['logo']),
-        const SizedBox(height: 16),
-        Text(
-          _footerData['tagline'] ??
-              'Fixx EV Technologies Pvt. Ltd. is building India’s largest, nationwide standardized EV after-sales service and spares network.',
-          style: AppTextStyles.footerText.copyWith(
-            height: 1.5,
-            color: Colors.white70,
-            fontSize: 13,
+    return Transform.translate(
+      offset: const Offset(0, -70.0), // Shifts logo and text upwards
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _AnimatedLogo(logoUrl: _footerData['logo']),
+          const SizedBox(height: 16),
+          Transform.translate(
+            offset: const Offset(0, -50), // Shifts text higher up
+            child: Text(
+              _footerData['tagline'] ??
+                  'Fixx EV Technologies Pvt. Ltd. is building India’s largest, nationwide standardized EV after-sales service and spares network.',
+              style: AppTextStyles.footerText.copyWith(
+                height: 1.5,
+                color: Colors.white70,
+                fontSize: 13,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
-        _buildSocialLinks(),
-      ],
+          const SizedBox(height: 16),
+          Transform.translate(
+            offset: const Offset(0, -50),
+            child: _buildSocialLinks(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -313,11 +322,13 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
       child: widget.logoUrl != null && widget.logoUrl!.isNotEmpty
           ? AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              height: 60,
+              height: 200,
+              alignment: Alignment.topLeft,
               transform: Matrix4.identity()..scale(_isHovered ? 1.05 : 1.0),
               child: Image.network(
                 widget.logoUrl!,
                 fit: BoxFit.contain,
+                alignment: Alignment.topLeft,
                 errorBuilder: (context, error, stackTrace) =>
                     _buildDefaultLogo(),
               ),

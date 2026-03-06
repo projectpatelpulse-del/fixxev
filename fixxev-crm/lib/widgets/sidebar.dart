@@ -108,6 +108,14 @@ class _SidebarState extends State<Sidebar> {
                 ),
                 if (isSuperAdmin)
                   _SidebarMenuItem(
+                    icon: Icons.add_box_outlined,
+                    title: 'New Products',
+                    isActive: widget.activePage == 'New Products',
+                    onTap: () => Navigator.of(context)
+                        .pushReplacementNamed('/new-products'),
+                  ),
+                if (isSuperAdmin)
+                  _SidebarMenuItem(
                     icon: Icons.add_shopping_cart_outlined,
                     title: 'Purchases',
                     isActive: widget.activePage == 'Inventory Purchase' ||
@@ -130,6 +138,24 @@ class _SidebarState extends State<Sidebar> {
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/orders'),
                 ),
+                if (isSuperAdmin) ...[
+                  const SizedBox(height: 20),
+                  _buildSectionHeader('PARTIES'),
+                  _SidebarMenuItem(
+                    icon: Icons.people_outline,
+                    title: 'Party Details',
+                    isActive: widget.activePage == 'Parties',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/parties'),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.add, size: 18),
+                      onPressed: () {
+                        Navigator.of(context)
+                            .pushReplacementNamed('/parties', arguments: 'add');
+                      },
+                    ),
+                  ),
+                ],
                 if (isSuperAdmin)
                   _SidebarMenuItem(
                     icon: Icons.assessment_outlined,
@@ -199,6 +225,7 @@ class _SidebarMenuItem extends StatefulWidget {
   final bool isActive;
   final bool isLogout;
   final VoidCallback onTap;
+  final Widget? trailing;
 
   const _SidebarMenuItem({
     required this.icon,
@@ -206,6 +233,7 @@ class _SidebarMenuItem extends StatefulWidget {
     this.isActive = false,
     this.isLogout = false,
     required this.onTap,
+    this.trailing,
   });
 
   @override
@@ -255,6 +283,7 @@ class _SidebarMenuItemState extends State<_SidebarMenuItem> {
               fontWeight: widget.isActive ? FontWeight.w600 : FontWeight.normal,
             ),
           ),
+          trailing: widget.trailing,
           dense: true,
         ),
       ),

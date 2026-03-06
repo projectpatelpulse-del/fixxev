@@ -3,6 +3,7 @@ const router = express.Router();
 const Order = require('../models/Order');
 const NewProduct = require('../models/NewProduct');
 const Franchise = require('../models/Franchise');
+const Warehouse = require('../models/Warehouse');
 const auth = require('../middleware/auth');
 
 // Update inventory logic
@@ -84,7 +85,10 @@ router.get('/', auth, async (req, res) => {
             query = { warehouseId: req.admin.warehouseId };
         }
 
-        const orders = await Order.find(query).sort({ createdAt: -1 });
+        const orders = await Order.find(query)
+            .populate('franchiseId', 'name ownerName email mobile address city pincode gstNumber')
+            .populate('warehouseId', 'name adminEmail phone contactPerson gstNumber location')
+            .sort({ createdAt: -1 });
         res.json(orders);
     } catch (err) {
         res.status(500).json({ message: err.message });
@@ -97,7 +101,10 @@ router.get('/franchise/:franchiseId', auth, async (req, res) => {
         if (req.admin.role === 'franchise_admin' && req.admin.storeId !== req.params.franchiseId) {
             return res.status(403).json({ message: 'Unauthorized: Access restricted to assigned franchise' });
         }
-        const orders = await Order.find({ franchiseId: req.params.franchiseId }).sort({ createdAt: -1 });
+        const orders = await Order.find({ franchiseId: req.params.franchiseId })
+            .populate('franchiseId', 'name ownerName email mobile address city pincode gstNumber')
+            .populate('warehouseId', 'name adminEmail phone contactPerson gstNumber location')
+            .sort({ createdAt: -1 });
         res.json(orders);
     } catch (err) {
         res.status(500).json({ message: err.message });

@@ -25,6 +25,8 @@ class ProfileManager extends ChangeNotifier {
     String? name,
     String? role,
     String? profileImage,
+    String? phone,
+    String? address,
   }) async {
     if (_profile == null) _profile = {};
 
@@ -40,6 +42,14 @@ class ProfileManager extends ChangeNotifier {
     if (profileImage != null) {
       _profile!['profileImage'] = profileImage;
       updates['profileImage'] = profileImage;
+    }
+    if (phone != null) {
+      _profile!['phone'] = phone;
+      updates['phone'] = phone;
+    }
+    if (address != null) {
+      _profile!['address'] = address;
+      updates['address'] = address;
     }
 
     // Persist locally

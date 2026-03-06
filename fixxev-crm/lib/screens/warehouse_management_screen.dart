@@ -412,7 +412,8 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Delete Warehouse'),
-        content: Text('Are you sure you want to deactivate ${w['name']}?'),
+        content: Text(
+            'Are you sure you want to delete ${w['name']}? This action is permanent.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -426,7 +427,8 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                   Navigator.pop(ctx);
                   _loadData();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Warehouse status updated')),
+                    const SnackBar(
+                        content: Text('Warehouse deleted successfully')),
                   );
                 }
               } catch (e) {
@@ -443,7 +445,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10)),
             ),
-            child: const Text('Deactivate'),
+            child: const Text('Delete'),
           ),
         ],
       ),

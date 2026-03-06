@@ -944,13 +944,19 @@ class _PurchaseScreenState extends State<PurchaseScreen>
       {String invoiceType = 'All'}) async {
     final nameController =
         TextEditingController(text: purchase['supplierName'] ?? '');
-    final emailController = TextEditingController(text: 'supplier@email.com');
-    final phoneController = TextEditingController(text: '');
+    final emailController = TextEditingController(
+        text: purchase['supplierEmail'] ??
+            purchase['companyName'] ??
+            'supplier@email.com');
+    final phoneController =
+        TextEditingController(text: purchase['supplierPhone'] ?? '');
     final discountController = TextEditingController(text: '0');
     final designationController =
         TextEditingController(text: 'Managing Director');
     final addressController = TextEditingController(
-        text: purchase['companyName'] ?? 'No Address Provided');
+        text: purchase['supplierAddress'] ??
+            purchase['companyName'] ??
+            'No Address Provided');
     final customerGstController =
         TextEditingController(text: purchase['gstNumber'] ?? '');
     final invoiceNumberController =
@@ -967,7 +973,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
       return TextEditingController(text: item['quantity']?.toString() ?? '1');
     }).toList();
     final hsnControllers = items.map((item) {
-      return TextEditingController(text: '8512');
+      return TextEditingController(text: item['hsn'] ?? '8512');
     }).toList();
 
     return showDialog(

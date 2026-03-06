@@ -452,7 +452,7 @@ class _ProductTableState extends State<ProductTable> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: image != null
-                ? Image.network(image,
+                ? Image.network(ApiService.getImageUrl(image),
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const Icon(
                         Icons.image_not_supported,

@@ -256,7 +256,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           children: [
             Positioned.fill(
               child: Image.network(
-                imageUrl ?? '',
+                ApiService.getImageUrl(imageUrl),
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Center(
                   child: Icon(
@@ -341,7 +341,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     p['_id'],
                     p['name'],
                     (p['price'] as num).toDouble(),
-                    p['image'] ?? '',
+                    ApiService.getImageUrl(p['image']),
                   );
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -446,7 +446,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Image.network(
-                  p['image'] ?? '',
+                  ApiService.getImageUrl(p['image']),
                   fit: BoxFit.cover,
                   width: double.infinity,
                   errorBuilder: (_, __, ___) => const Icon(Icons.broken_image),

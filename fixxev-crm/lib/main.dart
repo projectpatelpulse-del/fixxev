@@ -17,6 +17,8 @@ import 'screens/help_screen.dart';
 import 'screens/warehouse_management_screen.dart';
 import 'screens/stock_requests_screen.dart';
 import 'screens/purchase_screen.dart';
+import 'screens/new_products_screen.dart';
+import 'screens/parties_screen.dart';
 
 import 'services/notification_manager.dart';
 import 'services/profile_manager.dart';
@@ -117,6 +119,16 @@ class MyApp extends StatelessWidget {
               title: 'FIXXEV - Purchase',
               color: Colors.black,
               child: const PurchaseScreen(),
+            ),
+        '/new-products': (context) => Title(
+              title: 'FIXXEV - New Products',
+              color: Colors.black,
+              child: const NewProductsScreen(),
+            ),
+        '/parties': (context) => Title(
+              title: 'FIXXEV - Parties',
+              color: Colors.black,
+              child: const PartiesScreen(),
             ),
       },
     );

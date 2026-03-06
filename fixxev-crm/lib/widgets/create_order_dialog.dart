@@ -115,7 +115,7 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
+              color: Colors.black.withOpacity(0.1),
               blurRadius: 30,
               offset: const Offset(0, 10),
             ),
@@ -130,7 +130,7 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                 gradient: LinearGradient(
                   colors: [
                     AppColors.primary,
-                    AppColors.primary.withValues(alpha: 0.9)
+                    AppColors.primary.withOpacity(0.9)
                   ],
                 ),
                 borderRadius: const BorderRadius.only(

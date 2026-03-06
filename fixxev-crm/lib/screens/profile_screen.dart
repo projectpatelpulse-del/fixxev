@@ -24,6 +24,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late TextEditingController _roleController;
   late TextEditingController _phoneController;
   late TextEditingController _addressController;
+  late TextEditingController _gstController;
 
   // Password Controllers
   late TextEditingController _oldPasswordController;
@@ -52,6 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _roleController = TextEditingController();
     _phoneController = TextEditingController();
     _addressController = TextEditingController();
+    _gstController = TextEditingController();
 
     _oldPasswordController = TextEditingController();
     _newPasswordController = TextEditingController();
@@ -66,6 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _roleController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
+    _gstController.dispose();
 
     _oldPasswordController.dispose();
     _newPasswordController.dispose();
@@ -80,10 +83,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (profile != null) {
           _profileManager.setProfile(profile);
           _nameController.text = profile['name'] ?? '';
-          _roleController.text = profile['role'] ?? 'Super Admin';
-          _phoneController.text = profile['phone'] ?? '+91 98765 43210';
-          _addressController.text =
-              profile['address'] ?? 'Sector 44, Gurugram, Haryana, India';
+          final String rawRole = profile['role'] ?? 'super_admin';
+          _roleController.text = rawRole.replaceAll('_', ' ').toUpperCase();
+
+          // Handle Role-based details
+          if (rawRole == 'warehouse_admin' && profile['warehouseId'] != null) {
+            final w = profile['warehouseId'];
+            _phoneController.text = w['phone'] ?? '';
+            _addressController.text = w['location']?['address'] ?? '';
+            _gstController.text = w['gstNumber'] ?? '';
+          } else if (rawRole == 'franchise_admin' &&
+              profile['storeId'] != null) {
+            final f = profile['storeId'];
+            _phoneController.text = f['mobile'] ?? '';
+            _addressController.text = f['address'] ?? f['location'] ?? '';
+            _gstController.text = f['gstNumber'] ?? '';
+          } else {
+            _phoneController.text = profile['phone'] ?? '+91 98765 43210';
+            _addressController.text =
+                profile['address'] ?? 'Sector 44, Gurugram, Haryana, India';
+            _gstController.text = profile['gstNumber'] ?? '';
+          }
         }
         setState(() => _isLoading = false);
       }
@@ -140,15 +160,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _saveProfile() async {
     setState(() => _isSaving = true);
     try {
+      // Get the raw role from original profile to avoid issues with capitalized display text
+      final rawRole = _profileManager.profile?['role'] ?? 'super_admin';
+
       await _profileManager.updateProfile(
         name: _nameController.text,
-        role: _roleController.text,
+        role: rawRole,
+        phone: _phoneController.text,
+        address: _addressController.text,
       );
-
-      final profile = Map<String, dynamic>.from(_profileManager.profile ?? {});
-      profile['phone'] = _phoneController.text;
-      profile['address'] = _addressController.text;
-      _profileManager.setProfile(profile);
 
       setState(() {
         _isEditingName = false;
@@ -367,12 +387,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: isActive
-              ? AppColors.primary.withValues(alpha: 0.05)
+              ? AppColors.primary.withOpacity(0.05)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isActive
-                ? AppColors.primary.withValues(alpha: 0.1)
+                ? AppColors.primary.withOpacity(0.1)
                 : Colors.transparent,
           ),
         ),
@@ -383,7 +403,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               decoration: BoxDecoration(
                 color: isActive
                     ? AppColors.primary
-                    : AppColors.primary.withValues(alpha: 0.1),
+                    : AppColors.primary.withOpacity(0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -455,7 +475,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.3),
+            color: AppColors.primary.withOpacity(0.3),
             blurRadius: 30,
             offset: const Offset(0, 15),
           ),
@@ -476,7 +496,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     border: Border.all(color: Colors.white, width: 4),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
+                        color: Colors.black.withOpacity(0.15),
                         blurRadius: 15,
                         offset: const Offset(0, 5),
                       ),
@@ -565,7 +585,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: Colors.white.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
@@ -593,7 +613,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     autofocus: true,
                     style: TextStyle(
                       fontSize: 22,
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: Colors.white.withOpacity(0.9),
                     ),
                     decoration: const InputDecoration(
                       border: InputBorder.none,
@@ -610,7 +630,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       : _roleController.text,
                   style: TextStyle(
                     fontSize: 22,
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: Colors.white.withOpacity(0.9),
                   ),
                 ),
               const SizedBox(width: 12),
@@ -619,7 +639,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
+                    color: Colors.white.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Icon(
@@ -667,9 +687,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Divider(height: 32),
           _buildEditableInfoRow(
               Icons.map_outlined, 'Location', _addressController),
+          if (_gstController.text.isNotEmpty) ...[
+            const Divider(height: 32),
+            _buildStaticInfoRow(Icons.assignment_ind_outlined, 'GST Number',
+                _gstController.text),
+          ],
           const Divider(height: 32),
-          _buildStaticInfoRow(
-              Icons.verified_user_outlined, 'Account Type', 'Administrator'),
+          _buildStaticInfoRow(Icons.verified_user_outlined, 'Account Type',
+              _roleController.text),
         ],
       ),
     );
@@ -822,7 +847,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.1),
+            color: AppColors.primary.withOpacity(0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: AppColors.primary, size: 24),
@@ -864,7 +889,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.1),
+            color: AppColors.primary.withOpacity(0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: AppColors.primary, size: 24),

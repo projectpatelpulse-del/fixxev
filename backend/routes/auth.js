@@ -44,10 +44,10 @@ router.get('/profile', auth, async (req, res) => {
     }
 });
 
-// Update Profile (Name & Image)
+// Update Profile (Name, Image, Phone, Address)
 router.patch('/profile', auth, async (req, res) => {
     const updates = Object.keys(req.body);
-    const allowedUpdates = ['name', 'profileImage', 'role'];
+    const allowedUpdates = ['name', 'profileImage', 'role', 'phone', 'address'];
     const isValidOperation = updates.every((update) => allowedUpdates.includes(update));
 
     if (!isValidOperation) {
@@ -55,10 +55,40 @@ router.patch('/profile', auth, async (req, res) => {
     }
 
     try {
-        updates.forEach((update) => req.admin[update] = req.body[update]);
+        // Update Admin fields
+        const adminFields = ['name', 'profileImage', 'role'];
+        updates.forEach((update) => {
+            if (adminFields.includes(update)) {
+                req.admin[update] = req.body[update];
+            }
+        });
         await req.admin.save();
-        res.send(req.admin);
+
+        // Update associated Model if phone/address provided
+        if (req.body.phone || req.body.address) {
+            if (req.admin.role === 'warehouse_admin' && req.admin.warehouseId) {
+                const Warehouse = require('../models/Warehouse');
+                await Warehouse.findByIdAndUpdate(req.admin.warehouseId, {
+                    phone: req.body.phone,
+                    'location.address': req.body.address
+                });
+            } else if (req.admin.role === 'franchise_admin' && req.admin.storeId) {
+                const Franchise = require('../models/Franchise');
+                await Franchise.findByIdAndUpdate(req.admin.storeId, {
+                    mobile: req.body.phone,
+                    address: req.body.address
+                });
+            }
+        }
+
+        const updatedAdmin = await Admin.findById(req.admin._id)
+            .populate('warehouseId')
+            .populate('storeId')
+            .select('-password');
+
+        res.send(updatedAdmin);
     } catch (e) {
+        console.error('Profile update error:', e);
         res.status(400).send(e);
     }
 });

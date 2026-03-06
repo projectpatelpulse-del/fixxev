@@ -21,7 +21,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   final ScrollController _scrollController = ScrollController();
-  final ScrollController _carouselScrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
   List<dynamic> _categories = [];
@@ -39,8 +38,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   // Scroll Spy Logic
   final Map<String, GlobalKey> _categoryKeys = {};
-  final Map<String, GlobalKey> _carouselItemKeys =
-      {}; // Keys for carousel chips
   bool _isAutoScrolling = false;
 
   @override
@@ -53,7 +50,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
-    _carouselScrollController.dispose();
     super.dispose();
   }
 
@@ -86,14 +82,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
           setState(() {
             _selectedCategoryId = null;
           });
-          _scrollCarouselToSelected(null);
         }
       } else if (foundCategoryId != null &&
           foundCategoryId != _selectedCategoryId) {
         setState(() {
           _selectedCategoryId = foundCategoryId;
         });
-        _scrollCarouselToSelected(foundCategoryId);
       }
     }
 
@@ -191,8 +185,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
         _searchQuery = '';
         _searchController.clear();
       });
-
-      _scrollCarouselToSelected(categoryId);
 
       final key = _categoryKeys[categoryId];
       if (key != null && key.currentContext != null) {
@@ -407,16 +399,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   horizontal: 40,
                   vertical: 16,
                 ),
-                child: Column(
-                  children: [
-                    _buildHeaderSection(),
-                    const SizedBox(height: 16),
-                    _buildCategoryCarousel(),
-                  ],
-                ),
+                child: Column(children: [_buildHeaderSection()]),
               ),
-              minHeight: 160,
-              maxHeight: 160,
+              minHeight: 100,
+              maxHeight: 100,
             ),
           ),
         if (isMobile)
@@ -430,18 +416,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     bottom: BorderSide(color: Colors.grey.withOpacity(0.1)),
                   ),
                 ),
-                child: Column(
-                  children: [
-                    _buildMobileHeader(),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: _buildCategoryCarousel(),
-                    ),
-                  ],
-                ),
+                child: Column(children: [_buildMobileHeader()]),
               ),
-              minHeight: 125, // Search Bar + Carousel + Padding
-              maxHeight: 125,
+              minHeight: 80, // Reduced from 125
+              maxHeight: 80,
             ),
           ),
         _buildSliverProductList(context, isMobile),
@@ -676,89 +654,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
-  // Auto-scroll the carousel to bring the selected chip into view
-  void _scrollCarouselToSelected(String? categoryId) {
-    final key = _carouselItemKeys[categoryId ?? '__all__'];
-    if (key == null || key.currentContext == null) return;
-
-    Scrollable.ensureVisible(
-      key.currentContext!,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-      alignment: 0.3, // Position at ~30% from left edge
-    );
-  }
-
-  Widget _buildCategoryCarousel() {
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        controller: _carouselScrollController,
-        scrollDirection: Axis.horizontal,
-        physics: const ClampingScrollPhysics(),
-        children: [
-          // Grid Icon to open drawer
-          InkWell(
-            onTap: () => _scaffoldKey.currentState?.openDrawer(),
-            child: Container(
-              width: 44,
-              margin: const EdgeInsets.only(right: 12),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade200),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.grid_view_rounded,
-                size: 20,
-                color: Colors.grey,
-              ),
-            ),
-          ),
-          _buildCarouselItem(null, 'All Spare Parts'),
-          ..._categories.map(
-            (cat) => _buildCarouselItem(cat['_id'], cat['name']),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCarouselItem(String? id, String name) {
-    final isSelected = _selectedCategoryId == id;
-    final itemKey = _carouselItemKeys.putIfAbsent(
-      id ?? '__all__',
-      () => GlobalKey(),
-    );
-    return InkWell(
-      key: itemKey,
-      onTap: () => _filterByCategory(id),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.only(right: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.electricBlue.withOpacity(0.08)
-              : Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? AppColors.electricBlue : Colors.grey.shade200,
-            width: 1,
-          ),
-        ),
-        child: Text(
-          name,
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: isSelected ? AppColors.electricBlue : AppColors.textDark,
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildCartSidebar() {
     final cart = Provider.of<CartProvider>(context);
     return Container(
@@ -917,9 +812,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
 
     return SliverPadding(
-      padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 12 : 40,
-        vertical: isMobile ? 12 : 24,
+      padding: EdgeInsets.only(
+        left: isMobile ? 12 : 40,
+        right: isMobile ? 12 : 40,
+        top: isMobile ? 32 : 56, // Added extra top margin
+        bottom: isMobile ? 12 : 24,
       ),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, index) {
@@ -981,7 +878,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Image.network(
-                    p['image'] ?? '',
+                    ApiService.getImageUrl(p['image']),
                     width: imgSize,
                     height: imgSize,
                     fit: BoxFit.cover,
@@ -1024,7 +921,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 p['_id'],
                 p['name'],
                 (p['price'] as num).toDouble(),
-                p['image'] ?? '',
+                ApiService.getImageUrl(p['image']),
               );
             },
             style: OutlinedButton.styleFrom(
@@ -1101,7 +998,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     p['_id'],
                     p['name'],
                     (p['price'] as num).toDouble(),
-                    p['image'] ?? '',
+                    ApiService.getImageUrl(p['image']),
                   ),
                   icon: const Icon(
                     Icons.add,

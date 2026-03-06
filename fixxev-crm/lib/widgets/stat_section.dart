@@ -156,7 +156,7 @@ class StatCard extends StatelessWidget {
     final bgColor = backgroundColor ?? AppColors.cardBackground;
     final contentColor = isFilled ? Colors.white : AppColors.textBlack;
     final labelColor =
-        isFilled ? Colors.white.withValues(alpha: 0.8) : AppColors.textGray;
+        isFilled ? Colors.white.withOpacity(0.8) : AppColors.textGray;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -166,7 +166,7 @@ class StatCard extends StatelessWidget {
         boxShadow: isFilled
             ? [
                 BoxShadow(
-                  color: bgColor.withValues(alpha: 0.3),
+                  color: bgColor.withOpacity(0.3),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),

@@ -67,15 +67,16 @@ router.put('/:id', auth, async (req, res) => {
     }
 });
 
-// Delete warehouse (toggle active status)
+// Delete warehouse
 router.delete('/:id', auth, async (req, res) => {
     try {
-        const warehouse = await Warehouse.findById(req.params.id);
+        const warehouse = await Warehouse.findByIdAndDelete(req.params.id);
         if (!warehouse) return res.status(404).json({ error: 'Warehouse not found' });
 
-        warehouse.isActive = !warehouse.isActive;
-        await warehouse.save();
-        res.json({ message: `Warehouse ${warehouse.isActive ? 'activated' : 'deactivated'}` });
+        // Delete associated admin
+        await Admin.deleteMany({ warehouseId: req.params.id });
+
+        res.json({ message: 'Warehouse deleted successfully' });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

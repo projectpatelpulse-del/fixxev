@@ -7,13 +7,13 @@ import 'package:mime/mime.dart';
 class ApiService {
   final Dio _dio = Dio(
     BaseOptions(
-      baseUrl: _getBaseUrl(),
+      baseUrl: getBaseUrl(),
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
     ),
   );
 
-  static String _getBaseUrl() {
+  static String getBaseUrl() {
     // Priority 1: Environment variable if provided via --dart-define
     const envUrl = String.fromEnvironment('API_URL');
     if (envUrl.isNotEmpty) return envUrl;
@@ -26,6 +26,22 @@ class ApiService {
 
     // Priority 3: Production fallback
     return 'https://api.fixxev.in/api';
+  }
+
+  static String get baseUrl => getBaseUrl();
+
+  static String getImageUrl(String? imagePath) {
+    if (imagePath == null || imagePath.isEmpty) return '';
+    if (imagePath.startsWith('http')) return imagePath;
+
+    // Remove /api from baseUrl to get the server root
+    final root = baseUrl.replaceAll('/api', '');
+
+    // Ensure relative paths work correctly
+    if (imagePath.startsWith('/')) {
+      return '$root$imagePath';
+    }
+    return '$root/$imagePath';
   }
 
   // --- Services ---

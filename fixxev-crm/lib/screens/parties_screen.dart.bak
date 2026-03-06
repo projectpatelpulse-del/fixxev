@@ -1,0 +1,746 @@
+import 'package:flutter/material.dart';
+import '../constants/colors.dart';
+import '../widgets/responsive.dart';
+import '../widgets/sidebar.dart';
+import '../widgets/dashboard_header.dart';
+import '../services/api_service.dart';
+// import 'package:intl/intl.dart';
+
+class PartiesScreen extends StatefulWidget {
+  const PartiesScreen({super.key});
+
+  @override
+  State<PartiesScreen> createState() => _PartiesScreenState();
+}
+
+class _PartiesScreenState extends State<PartiesScreen> {
+  final ApiService _apiService = ApiService();
+  final TextEditingController _searchController = TextEditingController();
+
+  List<dynamic> _allParties = [];
+  List<dynamic> _filteredParties = [];
+  dynamic _selectedParty;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchParties();
+
+    // Check if we should open the "Add Party" dialog immediately
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args == 'add') {
+        _showAddPartyDialog();
+      }
+    });
+  }
+
+  Future<void> _fetchParties({dynamic selectId}) async {
+    final bool isInitial = _allParties.isEmpty;
+    if (isInitial) setState(() => _isLoading = true);
+
+    try {
+      final parties = await _apiService.getParties();
+      if (!mounted) return;
+
+      setState(() {
+        _allParties = parties;
+        _filteredParties = parties;
+
+        final targetId = selectId?.toString();
+
+        if (targetId != null) {
+          _selectedParty = _allParties.firstWhere(
+              (p) => p['_id']?.toString() == targetId,
+              orElse: () => _allParties.isNotEmpty ? _allParties.first : null);
+        } else if (_allParties.isNotEmpty &&
+            (_selectedParty == null ||
+                !_allParties.any((p) =>
+                    p['_id']?.toString() ==
+                    _selectedParty?['_id']?.toString()))) {
+          _selectedParty = _allParties.first;
+        }
+        if (isInitial) _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Error fetching parties: $e');
+      if (isInitial && mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _filterParties(String query) {
+    setState(() {
+      _filteredParties = _allParties
+          .where((p) =>
+              p['name'].toString().toLowerCase().contains(query.toLowerCase()))
+          .toList();
+    });
+  }
+
+  void _showAddPartyDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AddPartyDialog(
+        onSuccess: (newParty) => _fetchParties(selectId: newParty?['_id']),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDesktop = Responsive.isDesktop(context);
+
+    return Scaffold(
+      drawer: !isDesktop
+          ? const Drawer(child: Sidebar(activePage: 'Parties'))
+          : null,
+      body: Row(
+        children: [
+          if (isDesktop) const Sidebar(activePage: 'Parties'),
+          Expanded(
+            child: Column(
+              children: [
+                DashboardHeader(
+                  showSearch: false,
+                  onRefresh: () => _fetchParties(),
+                ),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'Parties',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textBlack,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.keyboard_arrow_down,
+                          size: 20, color: AppColors.primary),
+                      const Spacer(),
+                      ElevatedButton.icon(
+                        onPressed: _showAddPartyDialog,
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Add Party'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.redAccent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(Icons.settings_outlined,
+                            color: AppColors.textGray),
+                      ),
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(Icons.more_vert,
+                            color: AppColors.textGray),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: _isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Left Panel
+                            _buildPartiesListPanel(),
+                            // Right Panel
+                            Expanded(
+                              child: _selectedParty == null
+                                  ? const Center(
+                                      child: Text(
+                                          'Add or select a party to see details'))
+                                  : _buildPartyDetailPanel(),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPartiesListPanel() {
+    return Container(
+      width: 320,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(right: BorderSide(color: Colors.grey.shade200)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _filterParties,
+              decoration: InputDecoration(
+                hintText: 'Search Party Name',
+                prefixIcon: const Icon(Icons.search,
+                    size: 20, color: AppColors.textGray),
+                hintStyle: const TextStyle(fontSize: 14),
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Party Name',
+                    style: TextStyle(fontSize: 12, color: AppColors.textGray)),
+                Row(
+                  children: [
+                    const Icon(Icons.filter_alt_outlined,
+                        size: 14, color: Colors.red),
+                    const SizedBox(width: 20),
+                    const Text('Amount',
+                        style:
+                            TextStyle(fontSize: 12, color: AppColors.textGray)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _filteredParties.length,
+              itemBuilder: (context, index) {
+                final party = _filteredParties[index];
+                final isSelected = _selectedParty?['_id']?.toString() ==
+                    party['_id']?.toString();
+
+                return InkWell(
+                  key: ValueKey(party['_id']?.toString() ?? 'party_$index'),
+                  onTap: () => setState(() => _selectedParty = party),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    color: isSelected
+                        ? AppColors.primary.withOpacity(0.05)
+                        : Colors.transparent,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${party['name'] ?? ''}',
+                            style: TextStyle(
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              fontSize: 14,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          '${party['openingBalance'] ?? '0.00'}',
+                          style: TextStyle(
+                            color: isSelected
+                                ? AppColors.primary
+                                : AppColors.textBlack,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(12),
+            color: Colors.green.shade50,
+            child: Row(
+              children: [
+                const Icon(Icons.contact_phone_outlined,
+                    size: 18, color: Colors.green),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Use contacts from your Phone or Gmail to quickly create parties.',
+                    style: TextStyle(fontSize: 11, color: Colors.green),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, size: 18, color: Colors.green),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPartyDetailPanel() {
+    return const Center(child: Text('hiii'));
+  }
+
+  Widget _buildInfoItem(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label,
+            style: const TextStyle(fontSize: 11, color: AppColors.textGray)),
+        const SizedBox(height: 4),
+        Text(value,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+}
+
+class AddPartyDialog extends StatefulWidget {
+  final Function(Map<String, dynamic>?) onSuccess;
+  const AddPartyDialog({super.key, required this.onSuccess});
+
+  @override
+  State<AddPartyDialog> createState() => _AddPartyDialogState();
+}
+
+class _AddPartyDialogState extends State<AddPartyDialog>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final ApiService _apiService = ApiService();
+  bool _isLoading = false;
+
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _designationController = TextEditingController();
+  final _gstinController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _billingAddressController = TextEditingController();
+  final _shippingAddressController = TextEditingController();
+  final _openingBalanceController = TextEditingController(text: '0');
+
+  String _gstType = 'Unregistered/Consumer';
+  String _state = 'None';
+  String _balanceType = 'To Receive';
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveParty({bool andNew = false}) async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    try {
+      final newParty = await _apiService.createParty({
+        'name': _nameController.text,
+        'designation': _designationController.text,
+        'gstin': _gstinController.text,
+        'phone': _phoneController.text,
+        'email': _emailController.text,
+        'gstType': _gstType,
+        'state': _state,
+        'billingAddress': _billingAddressController.text,
+        'shippingAddress': _shippingAddressController.text,
+        'openingBalance': double.tryParse(_openingBalanceController.text) ?? 0,
+        'balanceType': _balanceType,
+      });
+
+      if (mounted) {
+        if (andNew) {
+          _formKey.currentState!.reset();
+          _nameController.clear();
+          _designationController.clear();
+          _gstinController.clear();
+          _phoneController.clear();
+          _emailController.clear();
+          _billingAddressController.clear();
+          _shippingAddressController.clear();
+          _openingBalanceController.text = '0';
+          setState(() => _isLoading = false);
+
+          widget.onSuccess(newParty);
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Party added successfully!')),
+          );
+        } else {
+          Navigator.pop(context);
+          widget.onSuccess(newParty);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error saving party: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Container(
+        width: 900,
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const Text('Add Party',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const Spacer(),
+                  IconButton(
+                      onPressed: () {},
+                      icon: const Icon(Icons.settings_outlined, size: 20)),
+                  IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, size: 20)),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            // Form
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 16,
+                        children: [
+                          _buildFieldWrapper(
+                              3,
+                              _buildTextField('Party Name *', _nameController,
+                                  isRequired: true)),
+                          _buildFieldWrapper(
+                              2,
+                              _buildTextField(
+                                  'Designation', _designationController)),
+                          _buildFieldWrapper(
+                              2,
+                              _buildTextField('GSTIN', _gstinController,
+                                  suffixIcon: Icons.info_outline)),
+                          _buildFieldWrapper(
+                              2,
+                              _buildTextField(
+                                  'Phone Number', _phoneController)),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      // Tabs
+                      TabBar(
+                        controller: _tabController,
+                        labelColor: Colors.blue,
+                        unselectedLabelColor: Colors.grey,
+                        indicatorColor: Colors.blue,
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        tabs: [
+                          const Tab(text: 'GST & Address'),
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text('Credit & Balance'),
+                                const SizedBox(width: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4, vertical: 2),
+                                  decoration: BoxDecoration(
+                                      color: Colors.red,
+                                      borderRadius: BorderRadius.circular(4)),
+                                  child: const Text('New',
+                                      style: TextStyle(
+                                          color: Colors.white, fontSize: 8)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Tab(text: 'Additional Fields'),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        height: 350,
+                        child: TabBarView(
+                          controller: _tabController,
+                          children: [
+                            _buildGstAndAddressTab(),
+                            _buildCreditAndBalanceTab(),
+                            const Center(child: Text('Additional Fields')),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            // Footer
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed:
+                        _isLoading ? null : () => _saveParty(andNew: true),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Colors.blue),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 16),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Text('Save & New',
+                        style: TextStyle(color: Colors.blue)),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : () => _saveParty(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 40, vertical: 16),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2))
+                        : const Text('Save'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFieldWrapper(int flex, Widget child) {
+    return SizedBox(
+      width: flex == 3 ? 300 : 180,
+      child: child,
+    );
+  }
+
+  Widget _buildGstAndAddressTab() {
+    return SingleChildScrollView(
+      child: Wrap(
+        spacing: 32,
+        runSpacing: 24,
+        children: [
+          SizedBox(
+            width: 250,
+            child: Column(
+              children: [
+                _buildDropdownField(
+                    'GST Type',
+                    _gstType,
+                    [
+                      'Unregistered/Consumer',
+                      'Registered-Regular',
+                      'Registered-Composition'
+                    ],
+                    (val) => setState(() => _gstType = val!)),
+                const SizedBox(height: 16),
+                _buildDropdownField(
+                    'State',
+                    _state,
+                    ['None', 'Delhi', 'Haryana', 'Punjab', 'UP'],
+                    (val) => setState(() => _state = val!)),
+                const SizedBox(height: 16),
+                _buildTextField('Email ID', _emailController),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 300,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Billing Address',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _billingAddressController,
+                  maxLines: 4,
+                  decoration: InputDecoration(
+                    hintText: 'Billing Address',
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () {},
+                    icon: const Icon(Icons.visibility_outlined, size: 14),
+                    label: const Text('Show Detailed Address',
+                        style: TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 200,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Shipping Address',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Add New Address'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCreditAndBalanceTab() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _buildTextField(
+                  'Opening Balance', _openingBalanceController,
+                  isNumber: true),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildDropdownField(
+                  'Balance Type',
+                  _balanceType,
+                  ['To Pay', 'To Receive'],
+                  (val) => setState(() => _balanceType = val!)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTextField(String label, TextEditingController controller,
+      {bool isRequired = false, bool isNumber = false, IconData? suffixIcon}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style:
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.normal)),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+          validator: isRequired
+              ? (val) => val == null || val.isEmpty ? 'Field required' : null
+              : null,
+          decoration: InputDecoration(
+            isDense: true,
+            suffixIcon: suffixIcon != null ? Icon(suffixIcon, size: 18) : null,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDropdownField(String label, String value, List<String> items,
+      Function(String?) onChanged) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style:
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.normal)),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: value,
+          onChanged: onChanged,
+          isDense: true,
+          decoration: InputDecoration(
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+          items: items
+              .map((e) => DropdownMenuItem(
+                  value: e,
+                  child: Text(e, style: const TextStyle(fontSize: 14))))
+              .toList(),
+        ),
+      ],
+    );
+  }
+}
