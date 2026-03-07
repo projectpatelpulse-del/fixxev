@@ -108,6 +108,12 @@ app.get('/', (req, res) => {
 // Socket.io Connection
 io.on('connection', (socket) => {
     console.log('A user connected:', socket.id);
+
+    socket.on('join', (room) => {
+        socket.join(room);
+        console.log(`Socket ${socket.id} joined room: ${room}`);
+    });
+
     socket.on('disconnect', () => {
         console.log('User disconnected:', socket.id);
     });

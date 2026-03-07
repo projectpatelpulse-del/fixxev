@@ -97,6 +97,29 @@ class _SidebarState extends State<Sidebar> {
                     onTap: () => Navigator.of(context)
                         .pushReplacementNamed('/stock-requests'),
                   ),
+                if (isSuperAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.people_outline,
+                    title: 'Party Details',
+                    isActive: widget.activePage == 'Parties',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/parties'),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.add, size: 18),
+                      onPressed: () {
+                        Navigator.of(context)
+                            .pushReplacementNamed('/parties', arguments: 'add');
+                      },
+                    ),
+                  ),
+                if (isSuperAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.assessment_outlined,
+                    title: 'Report',
+                    isActive: widget.activePage == 'Report',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/report'),
+                  ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('INVENTORY'),
                 _SidebarMenuItem(
@@ -138,33 +161,6 @@ class _SidebarState extends State<Sidebar> {
                   onTap: () =>
                       Navigator.of(context).pushReplacementNamed('/orders'),
                 ),
-                if (isSuperAdmin) ...[
-                  const SizedBox(height: 20),
-                  _buildSectionHeader('PARTIES'),
-                  _SidebarMenuItem(
-                    icon: Icons.people_outline,
-                    title: 'Party Details',
-                    isActive: widget.activePage == 'Parties',
-                    onTap: () =>
-                        Navigator.of(context).pushReplacementNamed('/parties'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.add, size: 18),
-                      onPressed: () {
-                        Navigator.of(context)
-                            .pushReplacementNamed('/parties', arguments: 'add');
-                      },
-                    ),
-                  ),
-                ],
-                if (isSuperAdmin)
-                  _SidebarMenuItem(
-                    icon: Icons.assessment_outlined,
-                    title: 'Report',
-                    isActive: widget.activePage == 'Report',
-                    onTap: () =>
-                        Navigator.of(context).pushReplacementNamed('/report'),
-                  ),
-                const SizedBox(height: 20),
                 _buildSectionHeader('SETTINGS'),
                 _SidebarMenuItem(
                   icon: Icons.settings_outlined,

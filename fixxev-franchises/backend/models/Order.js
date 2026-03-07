@@ -5,7 +5,7 @@ const OrderSchema = new mongoose.Schema({
     customerName: { type: String, required: true },
     source: {
         type: String,
-        enum: ['Online', 'Franchise', 'Offline', 'Warehouse'],
+        enum: ['Online', 'Franchise', 'Offline', 'Warehouse', 'Warehouse Request'],
         required: true
     },
     franchiseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' },
@@ -25,7 +25,7 @@ const OrderSchema = new mongoose.Schema({
     totalAmount: { type: Number, required: true },
     status: {
         type: String,
-        enum: ['Pending', 'Processing', 'Shipped', 'Completed', 'Cancelled'],
+        enum: ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Completed', 'Cancelled'],
         default: 'Pending'
     },
     paymentStatus: { type: String, default: 'Pending' },

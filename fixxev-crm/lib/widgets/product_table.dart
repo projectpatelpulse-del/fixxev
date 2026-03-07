@@ -19,6 +19,7 @@ class ProductTable extends StatefulWidget {
 class _ProductTableState extends State<ProductTable> {
   final ApiService _apiService = ApiService();
   List<dynamic> _products = [];
+  List<dynamic> _realCategories = [];
   bool _isLoading = true;
   String _role = 'super_admin';
 
@@ -29,6 +30,13 @@ class _ProductTableState extends State<ProductTable> {
   String _localStatusFilter = 'All';
   bool _onlyMyProducts = false;
   late TextEditingController _searchController;
+
+  // Pagination state
+  int _currentPage = 1;
+  int _totalProducts = 0;
+  bool _hasMore = false;
+  final int _limit = 20;
+  bool _isLoadingMore = false;
 
   @override
   void initState() {
@@ -48,6 +56,15 @@ class _ProductTableState extends State<ProductTable> {
         _onlyMyProducts = true;
       }
     });
+
+    _apiService.getCategories(limit: 100).then((resp) {
+      if (mounted) {
+        setState(() {
+          _realCategories = (resp['categories'] as List?) ?? [];
+        });
+      }
+    });
+
     _fetchProducts();
   }
 
@@ -58,11 +75,13 @@ class _ProductTableState extends State<ProductTable> {
       setState(() {
         _localSearchQuery = widget.searchQuery ?? '';
         _searchController.text = _localSearchQuery;
+        _fetchProducts(); // Refetch on search
       });
     }
     if (widget.statusFilter != oldWidget.statusFilter) {
       setState(() {
         _localStatusFilter = widget.statusFilter ?? 'All';
+        _fetchProducts(); // Refetch on status filter change
       });
     }
   }
@@ -73,20 +92,59 @@ class _ProductTableState extends State<ProductTable> {
     super.dispose();
   }
 
-  Future<void> _fetchProducts() async {
+  Future<void> _fetchProducts({bool loadMore = false}) async {
+    if (loadMore) {
+      if (_isLoadingMore) return;
+      setState(() => _isLoadingMore = true);
+    } else {
+      setState(() {
+        _isLoading = true;
+        _currentPage = 1;
+        _products = [];
+      });
+    }
+
     try {
-      final data = await _apiService.getProducts(
+      final response = await _apiService.getProducts(
         onlyMyProducts: _onlyMyProducts,
+        search: _localSearchQuery,
+        categoryName:
+            _selectedCategory == 'All Categories' ? null : _selectedCategory,
+        page: _currentPage,
+        limit: _limit,
       );
+
+      final List<dynamic> newProducts = response['products'] ?? [];
+      final int total = response['total'] ?? 0;
+
       if (mounted) {
         setState(() {
-          _products = data;
+          if (loadMore) {
+            _products.addAll(newProducts);
+          } else {
+            _products = newProducts;
+          }
+          _totalProducts = total;
+          _hasMore = _products.length < _totalProducts;
           _isLoading = false;
+          _isLoadingMore = false;
         });
       }
     } catch (e) {
       debugPrint('Error fetching products: $e');
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
+      }
+    }
+  }
+
+  void _loadMore() {
+    if (_hasMore && !_isLoadingMore) {
+      _currentPage++;
+      _fetchProducts(loadMore: true);
     }
   }
 
@@ -115,25 +173,7 @@ class _ProductTableState extends State<ProductTable> {
   List<dynamic> get _filteredProducts {
     List<dynamic> filtered = List.from(_products);
 
-    // 1. Filter by Search
-    if (_localSearchQuery.isNotEmpty) {
-      final query = _localSearchQuery.toLowerCase();
-      filtered = filtered.where((p) {
-        final name = (p['name'] ?? '').toString().toLowerCase();
-        final category = (p['categoryName'] ?? '').toString().toLowerCase();
-        return name.contains(query) || category.contains(query);
-      }).toList();
-    }
-
-    // 2. Filter by Category
-    if (_selectedCategory != 'All Categories') {
-      filtered = filtered
-          .where((p) =>
-              (p['categoryName'] ?? 'Uncategorized') == _selectedCategory)
-          .toList();
-    }
-
-    // 3. Filter by Status
+    // Filter by Status (Local overlay for now, but backend handles basic search)
     if (_localStatusFilter != 'All') {
       filtered = filtered.where((p) {
         final stock = p['stock'] ?? 0;
@@ -148,7 +188,15 @@ class _ProductTableState extends State<ProductTable> {
       }).toList();
     }
 
-    // 4. Sort
+    // Filter by Category
+    if (_selectedCategory != 'All Categories') {
+      filtered = filtered
+          .where((p) =>
+              (p['categoryName'] ?? 'Uncategorized') == _selectedCategory)
+          .toList();
+    }
+
+    // Sort
     filtered.sort((a, b) {
       switch (_sortBy) {
         case 'Newest':
@@ -169,9 +217,9 @@ class _ProductTableState extends State<ProductTable> {
     return filtered;
   }
 
-  List<String> get _categories {
-    final cats = _products
-        .map((e) => (e['categoryName'] ?? 'Uncategorized').toString())
+  List<String> get _categoriesList {
+    final cats = _realCategories
+        .map((e) => (e['name'] ?? 'Uncategorized').toString())
         .toSet()
         .toList();
     cats.sort();
@@ -180,7 +228,8 @@ class _ProductTableState extends State<ProductTable> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) return const Center(child: CircularProgressIndicator());
+    if (_isLoading && _products.isEmpty)
+      return const Center(child: CircularProgressIndicator());
     final bool isMobile = Responsive.isMobile(context);
     final displayedProducts = _filteredProducts;
 
@@ -204,7 +253,7 @@ class _ProductTableState extends State<ProductTable> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Product (${displayedProducts.length})',
+                        Text('Product (${_totalProducts})',
                             style: const TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 18)),
                         const SizedBox(),
@@ -226,7 +275,7 @@ class _ProductTableState extends State<ProductTable> {
               else
                 Row(
                   children: [
-                    Text('Product (${displayedProducts.length})',
+                    Text('Product (${_totalProducts})',
                         style: const TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 18)),
                     const SizedBox(),
@@ -266,6 +315,29 @@ class _ProductTableState extends State<ProductTable> {
                   ),
                 ),
               ),
+              if (_hasMore)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: _isLoadingMore
+                        ? const CircularProgressIndicator()
+                        : ElevatedButton(
+                            onPressed: _loadMore,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 32, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            child: const Text('Load More',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold)),
+                          ),
+                  ),
+                ),
             ],
           );
         },
@@ -292,9 +364,10 @@ class _ProductTableState extends State<ProductTable> {
       height: 36,
       child: TextField(
         controller: _searchController,
-        onChanged: (value) {
+        onSubmitted: (value) {
           setState(() {
             _localSearchQuery = value;
+            _fetchProducts();
           });
         },
         decoration: InputDecoration(
@@ -357,10 +430,9 @@ class _ProductTableState extends State<ProductTable> {
 
   Widget _buildCategoryDropdown() {
     String currentValue = _selectedCategory;
-    final cats = _categories; // Use getter once
+    final cats = _categoriesList; // Use getter once
     if (!cats.contains(currentValue)) {
       currentValue = 'All Categories';
-      // Note: we don't setState here to avoid loop, just use valid value for display
     }
 
     return Container(
@@ -380,6 +452,7 @@ class _ProductTableState extends State<ProductTable> {
             if (newValue != null) {
               setState(() {
                 _selectedCategory = newValue;
+                _fetchProducts();
               });
             }
           },
@@ -511,6 +584,7 @@ class _ProductTableState extends State<ProductTable> {
     if (id == null) return const SizedBox();
     final bool isSuperAdmin = _role == 'super_admin';
     final bool isWarehouseAdmin = _role == 'warehouse_admin';
+    final bool isFranchiseAdmin = _role == 'franchise_admin';
 
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_horiz, size: 18, color: AppColors.textGray),
@@ -541,7 +615,7 @@ class _ProductTableState extends State<ProductTable> {
               ],
             ),
           ),
-        if (isWarehouseAdmin)
+        if (isWarehouseAdmin || isFranchiseAdmin)
           const PopupMenuItem(
             value: 'request',
             child: Row(

@@ -48,7 +48,7 @@ router.get('/stats', auth, async (req, res) => {
                     NewProduct.countDocuments(),
             Order.countDocuments(orderFilter),
             Order.aggregate([
-                { $match: { ...orderFilter, status: { $ne: 'Cancelled' } } },
+                { $match: { ...orderFilter, status: 'Completed' } },
                 { $group: { _id: null, total: { $sum: '$totalAmount' } } }
             ]),
             Order.find(orderFilter).sort({ createdAt: -1, _id: -1 }).limit(10),
@@ -187,7 +187,7 @@ router.get('/stats', auth, async (req, res) => {
                     {
                         $match: {
                             createdAt: { $gte: date, $lt: nextDate },
-                            status: { $ne: 'Cancelled' },
+                            status: 'Completed',
                             ...orderFilter
                         }
                     },

@@ -9,12 +9,19 @@ const Inventory = require('../models/Inventory');
 // Get all new products
 router.get('/', optionalAuth, async (req, res) => {
     try {
-        const { categoryId, search, onlyActiveCategories, onlyMyProducts } = req.query;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 20;
+        const skip = (page - 1) * limit;
+
+        const { categoryId, categoryName, search, onlyActiveCategories, onlyMyProducts } = req.query;
         let query = {};
 
         if (categoryId) {
             query.categoryId = categoryId;
-        } else if (onlyActiveCategories === 'true') {
+        } else if (categoryName) {
+            query.categoryName = categoryName;
+        }
+        else if (onlyActiveCategories === 'true') {
             const activeCategories = await Category.find({ isActive: true }).select('_id');
             const activeCategoryIds = activeCategories.map(c => c._id);
             query.categoryId = { $in: activeCategoryIds };
@@ -29,49 +36,80 @@ router.get('/', optionalAuth, async (req, res) => {
             }
         }
 
-        let products = await NewProduct.find(query).sort({ createdAt: -1 }).lean();
+        // Inventory mapping and filtering for Admins
+        let invMap = {};
+        let isAdmin = false;
 
-        // If warehouse admin, overlay their specific stock levels
         if (req.role === 'warehouse_admin' && req.warehouseId) {
-            const inventory = await Inventory.find({ warehouseId: req.warehouseId });
-            const invMap = {};
-            inventory.forEach(item => {
+            isAdmin = true;
+            const allInv = await Inventory.find({ warehouseId: req.warehouseId });
+            allInv.forEach(item => {
                 invMap[item.productId.toString()] = item.quantity;
             });
+            if (onlyMyProducts === 'true') {
+                query._id = { $in: allInv.map(i => i.productId) };
+            }
+        } else if (req.role === 'franchise_admin' && req.storeId) {
+            isAdmin = true;
+            const Franchise = require('../models/Franchise');
+            const franchise = await Franchise.findById(req.storeId);
+            if (franchise && franchise.inventory) {
+                franchise.inventory.forEach(item => {
+                    if (item.product) {
+                        invMap[item.product.toString()] = item.stock || 0;
+                    }
+                });
+                if (onlyMyProducts === 'true') {
+                    query._id = { $in: franchise.inventory.map(i => i.product) };
+                }
+            } else if (onlyMyProducts === 'true') {
+                query._id = { $in: [] };
+            }
+        }
 
+        let products = await NewProduct.find(query)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean();
+
+        const total = await NewProduct.countDocuments(query);
+
+        // Stats calculation
+        let availableCount = 0;
+        let lowStockCount = 0;
+        let outOfStockCount = 0;
+
+        if (isAdmin) {
+            // Apply inventory stock to products
             products = products.map(p => ({
                 ...p,
                 stock: invMap[p._id.toString()] || 0
             }));
 
-            if (onlyMyProducts === 'true') {
-                products = products.filter(p => p.stock > 0);
-            }
-        } else if (req.role === 'franchise_admin' && req.storeId) {
-            const Franchise = require('../models/Franchise');
-            const franchise = await Franchise.findById(req.storeId);
-            if (franchise && franchise.inventory) {
-                const invMap = {};
-                franchise.inventory.forEach(item => {
-                    if (item.product) {
-                        invMap[item.product.toString()] = item.stock;
-                    }
-                });
-
-                products = products.map(p => ({
-                    ...p,
-                    stock: invMap[p._id.toString()] || 0
-                }));
-            } else {
-                products = products.map(p => ({ ...p, stock: 0 }));
-            }
-
-            if (onlyMyProducts === 'true') {
-                products = products.filter(p => p.stock > 0);
-            }
+            // Stats from WHOLE inventory (consistent with existing behavior)
+            Object.values(invMap).forEach(q => {
+                if (q >= 30) availableCount++;
+                else if (q > 0) lowStockCount++;
+                else outOfStockCount++;
+            });
+        } else {
+            // Super admin / User counts based on query
+            availableCount = await NewProduct.countDocuments({ ...query, stock: { $gte: 30 } });
+            lowStockCount = await NewProduct.countDocuments({ ...query, stock: { $gt: 0, $lt: 30 } });
+            outOfStockCount = await NewProduct.countDocuments({ ...query, stock: { $lte: 0 } });
         }
 
-        res.json(products);
+        res.json({
+            products,
+            total,
+            availableProducts: availableCount,
+            lowStockProducts: lowStockCount,
+            outOfStockProducts: outOfStockCount,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit)
+        });
     } catch (err) {
         res.status(500).json({ message: err.message });
     }

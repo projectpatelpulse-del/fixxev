@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:audioplayers/audioplayers.dart';
@@ -12,6 +13,9 @@ class SocketService {
   IO.Socket? socket;
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _isRinging = false;
+
+  final _inventoryUpdateController = StreamController<void>.broadcast();
+  Stream<void> get inventoryUpdateStream => _inventoryUpdateController.stream;
 
   void init(String franchiseId) {
     if (socket != null && socket!.connected) return;
@@ -32,6 +36,8 @@ class SocketService {
     socket!.on('notification', (data) {
       if (data['type'] == 'booking_created') {
         _handleNewBooking(data);
+      } else if (data['type'] == 'inventory_updated') {
+        _handleInventoryUpdate(data);
       }
     });
 
@@ -47,6 +53,21 @@ class SocketService {
       _showBookingPopup(context, data);
     } else {
       print('Error: No context available to show popup');
+    }
+  }
+
+  void _handleInventoryUpdate(dynamic data) {
+    _inventoryUpdateController.add(null);
+
+    final context = rootNavigatorKey.currentContext;
+    if (context != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(data['message'] ?? 'Inventory updated by admin'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF1A532A),
+        ),
+      );
     }
   }
 
@@ -188,5 +209,6 @@ class SocketService {
   void dispose() {
     socket?.dispose();
     _audioPlayer.dispose();
+    _inventoryUpdateController.close();
   }
 }

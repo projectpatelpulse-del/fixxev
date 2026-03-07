@@ -46,12 +46,12 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
     setState(() => _isLoading = true);
     try {
       final warehouses = await _api.getWarehouses();
-      final products = await _api.getProducts();
+      final productsResponse = await _api.getProducts();
 
       if (!mounted) return;
       setState(() {
         _warehouses = warehouses;
-        _products = products;
+        _products = productsResponse['products'] ?? [];
         _isLoading = false;
       });
     } catch (e) {

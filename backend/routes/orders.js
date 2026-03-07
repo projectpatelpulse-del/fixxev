@@ -78,6 +78,10 @@ const updateInventory = async (order, isCompleted) => {
 // Get all orders
 router.get('/', auth, async (req, res) => {
     try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 20;
+        const skip = (page - 1) * limit;
+
         let query = {};
         if (req.admin.role === 'franchise_admin') {
             query = { franchiseId: req.admin.storeId };
@@ -88,8 +92,29 @@ router.get('/', auth, async (req, res) => {
         const orders = await Order.find(query)
             .populate('franchiseId', 'name ownerName email mobile address city pincode gstNumber')
             .populate('warehouseId', 'name adminEmail phone contactPerson gstNumber location')
-            .sort({ createdAt: -1 });
-        res.json(orders);
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        const total = await Order.countDocuments(query);
+        const confirmedCount = await Order.countDocuments({ ...query, status: 'Confirmed' });
+        const processingCount = await Order.countDocuments({ ...query, status: { $in: ['Processing', 'Pending'] } });
+        const shippedCount = await Order.countDocuments({ ...query, status: 'Shipped' });
+        const completedCount = await Order.countDocuments({ ...query, status: 'Completed' });
+        const cancelledCount = await Order.countDocuments({ ...query, status: 'Cancelled' });
+
+        res.json({
+            orders,
+            total,
+            confirmedCount,
+            processingCount,
+            shippedCount,
+            completedCount,
+            cancelledCount,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit)
+        });
     } catch (err) {
         res.status(500).json({ message: err.message });
     }
@@ -189,6 +214,31 @@ router.put('/:id/status', async (req, res) => {
 
 
         res.json(order);
+    } catch (err) {
+        res.status(400).json({ message: err.message });
+    }
+});
+
+// Save Invoice Details
+router.put('/:id/invoice-details', async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        const { invoiceType, details } = req.body;
+        // Use updateOne instead of save() to avoid triggering validation on all fields
+        // which might contain enum values no longer in our strict schema (e.g. 'Confirmed' or 'Warehouse')
+        if (!order.invoiceDetails) {
+            order.invoiceDetails = new Map();
+        }
+        order.invoiceDetails.set(invoiceType, details);
+
+        await Order.updateOne(
+            { _id: req.params.id },
+            { $set: { [`invoiceDetails.${invoiceType}`]: details } }
+        );
+
+        res.json({ message: 'Invoice details updated successfully', invoiceType });
     } catch (err) {
         res.status(400).json({ message: err.message });
     }

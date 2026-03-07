@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:franchise_app/core/api_service.dart';
 import 'package:franchise_app/core/app_colors.dart';
 import 'package:franchise_app/core/app_text_styles.dart';
+import 'package:franchise_app/core/socket_service.dart';
 import 'package:franchise_app/models/inventory_model.dart';
 import 'package:franchise_app/screens/inventory/widgets/inventory_card.dart';
 import 'package:franchise_app/widgets/common/dark_stat_card.dart';
@@ -17,6 +19,7 @@ class InventoryScreen extends StatefulWidget {
 
 class _InventoryScreenState extends State<InventoryScreen> {
   final ApiService _apiService = ApiService();
+  StreamSubscription? _inventorySubscription;
   bool _isLoading = true;
   List<InventoryItem> _items = [];
   double _totalValue = 0;
@@ -27,6 +30,15 @@ class _InventoryScreenState extends State<InventoryScreen> {
   void initState() {
     super.initState();
     _fetchInventory();
+    _inventorySubscription = SocketService().inventoryUpdateStream.listen(
+      (_) => _fetchInventory(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _inventorySubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _fetchInventory() async {

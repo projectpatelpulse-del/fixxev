@@ -5,8 +5,31 @@ const Category = require('../models/Category');
 // Get all categories
 router.get('/', async (req, res) => {
     try {
-        const categories = await Category.find().sort({ order: 1, createdAt: -1 });
-        res.json(categories);
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 20;
+        const skip = (page - 1) * limit;
+
+        const categories = await Category.find()
+            .sort({ order: 1, createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean();
+
+        const NewProduct = require('../models/NewProduct');
+        const categoriesWithCount = await Promise.all(categories.map(async (cat) => {
+            const count = await NewProduct.countDocuments({ categoryId: cat._id });
+            return { ...cat, count };
+        }));
+
+        const total = await Category.countDocuments();
+
+        res.json({
+            categories: categoriesWithCount,
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit)
+        });
     } catch (err) {
         res.status(500).json({ message: err.message });
     }

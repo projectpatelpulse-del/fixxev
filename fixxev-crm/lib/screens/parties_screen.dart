@@ -288,8 +288,14 @@ class _PartiesScreenState extends State<PartiesScreen> {
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(width: 8),
-                    const Icon(Icons.edit_outlined,
-                        size: 18, color: Colors.blue),
+                    IconButton(
+                      onPressed: () => _showEditPartyDialog(_selectedParty),
+                      icon: const Icon(Icons.edit_outlined,
+                          size: 18, color: Colors.blue),
+                      tooltip: 'Edit Party',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
                     const SizedBox(width: 8),
                     IconButton(
                       onPressed: () =>
@@ -403,11 +409,25 @@ class _PartiesScreenState extends State<PartiesScreen> {
       ),
     );
   }
+
+  void _showEditPartyDialog(dynamic party) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AddPartyDialog(
+        party: party,
+        onSuccess: (updatedParty) {
+          _fetchParties(selectId: updatedParty['_id']);
+        },
+      ),
+    );
+  }
 }
 
 class AddPartyDialog extends StatefulWidget {
   final Function(dynamic) onSuccess;
-  const AddPartyDialog({super.key, required this.onSuccess});
+  final dynamic party;
+  const AddPartyDialog({super.key, required this.onSuccess, this.party});
 
   @override
   State<AddPartyDialog> createState() => _AddPartyDialogState();
@@ -425,9 +445,49 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
   final _designationController = TextEditingController();
   final _billingAddressController = TextEditingController();
   final _shippingAddressController = TextEditingController();
-  final _openingBalanceController = TextEditingController(text: '0');
 
   String _gstType = 'Unregistered/Consumer';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.party != null) {
+      _nameController.text = widget.party['name']?.toString() ?? '';
+      _phoneController.text = widget.party['phone']?.toString() ?? '';
+      _emailController.text = widget.party['email']?.toString() ?? '';
+      _gstinController.text = widget.party['gstin']?.toString() ?? '';
+      _designationController.text =
+          widget.party['designation']?.toString() ?? '';
+      _billingAddressController.text =
+          widget.party['billingAddress']?.toString() ?? '';
+      _shippingAddressController.text =
+          widget.party['shippingAddress']?.toString() ?? '';
+
+      final rawSavedGstType =
+          widget.party['gstType']?.toString() ?? 'Unregistered/Consumer';
+      final savedGstType = rawSavedGstType.trim();
+
+      // Safety check to ensure the value exists in the dropdown items list
+      if (_gstTypes.contains(savedGstType)) {
+        _gstType = savedGstType;
+      } else if (savedGstType
+              .replaceAll(' ', '')
+              .replaceAll('-', '')
+              .toLowerCase() ==
+          'registeredregular') {
+        _gstType = 'Registered Business - Regular';
+      } else if (savedGstType
+              .replaceAll(' ', '')
+              .replaceAll('-', '')
+              .toLowerCase() ==
+          'registeredcomposition') {
+        _gstType = 'Registered Business - Composition';
+      } else {
+        _gstType = 'Unregistered/Consumer';
+      }
+    }
+  }
+
   final List<String> _gstTypes = [
     'Registered Business - Regular',
     'Registered Business - Composition',
@@ -459,9 +519,9 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Add Party',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(widget.party != null ? 'Edit Party' : 'Add Party',
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold)),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
@@ -559,21 +619,6 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
                         hint: 'Same as billing if empty',
                         maxLines: 2,
                       ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildTextField(
-                              label: 'Opening Balance',
-                              controller: _openingBalanceController,
-                              hint: '0',
-                              isNumber: true,
-                            ),
-                          ),
-                          const SizedBox(width: 20),
-                          const Spacer(),
-                        ],
-                      ),
                     ],
                   ),
                 ),
@@ -611,7 +656,9 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
                             child: CircularProgressIndicator(
                                 strokeWidth: 2, color: Colors.white),
                           )
-                        : const Text('Save Party'),
+                        : Text(widget.party != null
+                            ? 'Update Party'
+                            : 'Save Party'),
                   ),
                 ],
               ),
@@ -726,15 +773,20 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
         'gstin': _gstinController.text,
         'designation': _designationController.text,
         'gstType': _gstType,
-        'billingAddress': _billingAddressController.text,
         'shippingAddress': _shippingAddressController.text.isEmpty
             ? _billingAddressController.text
             : _shippingAddressController.text,
-        'openingBalance':
-            double.tryParse(_openingBalanceController.text) ?? 0.0,
+        'openingBalance': 0.0,
       };
 
-      final result = await _apiService.createParty(partyData);
+      dynamic result;
+      if (widget.party != null) {
+        result = await _apiService.updateParty(
+            widget.party['_id'].toString(), partyData);
+      } else {
+        result = await _apiService.createParty(partyData);
+      }
+
       if (mounted) {
         widget.onSuccess(result);
         Navigator.pop(context);

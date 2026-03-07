@@ -25,22 +25,25 @@ const OrderSchema = new mongoose.Schema({
     totalAmount: { type: Number, required: true },
     status: {
         type: String,
-        enum: ['Pending', 'Processing', 'Shipped', 'Completed', 'Cancelled'],
+        enum: ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Completed', 'Cancelled'],
         default: 'Pending'
     },
     paymentStatus: { type: String, default: 'Pending' },
+    customerPhone: { type: String },
     gstNumber: { type: String },
-    billingAddress: {
-        street: String,
-        city: String,
-        state: String,
-        zipCode: String,
-    },
-    shippingAddress: {
-        street: String,
-        city: String,
-        state: String,
-        zipCode: String,
+    billingAddress: { type: String },
+    billingCity: { type: String },
+    billingZip: { type: String },
+    shippingAddress: { type: String },
+    shippingCity: { type: String },
+    shippingZip: { type: String },
+    state: { type: String },
+    partyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Party' },
+    // New fields to store invoice/proforma custom details
+    invoiceDetails: {
+        type: Map,
+        of: mongoose.Schema.Types.Mixed,
+        default: {}
     },
     createdAt: { type: Date, default: Date.now },
 }, { timestamps: true });

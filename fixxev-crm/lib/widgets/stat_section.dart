@@ -69,6 +69,14 @@ class StatSection extends StatelessWidget {
               ),
             ],
             StatCard(
+              title: 'Total Revenue',
+              value: '₹$earnings',
+              percentage: '+12.5%',
+              isPositive: true,
+              backgroundColor: const Color(0xFF0D9488), // Teal 600
+              isFilled: true,
+            ),
+            StatCard(
               title: 'Total Products',
               value: totalProducts,
               percentage: '+0.51%',
@@ -151,6 +159,39 @@ class StatCard extends StatelessWidget {
     this.isFilled = false,
   });
 
+  String _formatValue(String val) {
+    if (val == '...' || val == '0') return val;
+
+    // Check if it has a currency symbol
+    bool hasCurrency = val.startsWith('₹');
+    String numericOnly = val.replaceAll(RegExp(r'[^0-9.]'), '');
+
+    double? number = double.tryParse(numericOnly);
+    if (number == null) return val;
+
+    String formatted = '';
+    if (number >= 10000000) {
+      // 1 Crore = 10 Million
+      formatted = '${(number / 10000000).toStringAsFixed(1)}Cr';
+    } else if (number >= 1000000) {
+      // Million
+      formatted = '${(number / 1000000).toStringAsFixed(1)}M';
+    } else if (number >= 100000) {
+      // Lakh
+      formatted = '${(number / 100000).toStringAsFixed(1)}L';
+    } else if (number >= 1000) {
+      // K
+      formatted = '${(number / 1000).toStringAsFixed(1)}k';
+    } else {
+      formatted = number.toStringAsFixed(0);
+    }
+
+    // Remove trailing .0 for cleaner looks
+    formatted = formatted.replaceAll('.0', '');
+
+    return hasCurrency ? '₹$formatted' : formatted;
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = backgroundColor ?? AppColors.cardBackground;
@@ -196,7 +237,7 @@ class StatCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  value,
+                  _formatValue(value),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: contentColor,

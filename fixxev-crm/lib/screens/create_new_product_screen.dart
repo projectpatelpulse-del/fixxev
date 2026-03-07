@@ -63,12 +63,12 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
 
   Future<void> _loadCategories() async {
     try {
-      final cats = await _apiService.getCategories();
+      final response = await _apiService.getCategories();
       setState(() {
-        _categories = cats;
-        if (_selectedCategoryId == null && cats.isNotEmpty) {
-          _selectedCategoryId = cats[0]['_id'];
-          _selectedCategoryName = cats[0]['name'];
+        _categories = response['categories'] ?? [];
+        if (_selectedCategoryId == null && _categories.isNotEmpty) {
+          _selectedCategoryId = _categories[0]['_id'];
+          _selectedCategoryName = _categories[0]['name'];
         }
       });
     } catch (e) {

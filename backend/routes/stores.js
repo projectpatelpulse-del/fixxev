@@ -107,6 +107,20 @@ router.put('/:id', async (req, res) => {
         if (!updatedFranchise) {
             return res.status(404).json({ message: 'Franchise not found' });
         }
+
+        // Notify franchise app via socket if inventory was updated
+        if (req.body.inventory) {
+            const io = req.app.get('io');
+            if (io) {
+                io.to(`franchise_${req.params.id}`).emit('notification', {
+                    type: 'inventory_updated',
+                    message: 'Your inventory has been updated by admin.',
+                    timestamp: new Date()
+                });
+                console.log(`Inventory update notification sent to franchise_${req.params.id}`);
+            }
+        }
+
         res.json(updatedFranchise);
     } catch (err) {
         res.status(400).json({ message: err.message });

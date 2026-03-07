@@ -11,6 +11,7 @@ import '../services/pdf_service.dart';
 import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/order_dialogs.dart';
+import '../widgets/create_order_dialog.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -34,6 +35,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String? _myWarehouseId;
   String? _myStoreId;
 
+  // Pagination state
+  int _currentPage = 1;
+  int _totalOrders = 0;
+  int _confirmedCount = 0;
+  int _processingCount = 0;
+  int _shippedCount = 0;
+  int _completedCount = 0;
+  int _cancelledCount = 0;
+  bool _hasMore = false;
+  final int _limit = 20;
+  bool _isLoadingMore = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,36 +63,79 @@ class _OrdersScreenState extends State<OrdersScreen> {
         _myWarehouseId = prefs.getString('warehouseId');
         _myStoreId = prefs.getString('storeId');
 
-        if (_role == 'franchise_admin') {
-          _selectedFilter = 'Franchise';
-        } else if (_role == 'warehouse_admin') {
-          _selectedFilter = 'Warehouse';
+        if (_role == 'franchise_admin' || _role == 'warehouse_admin') {
+          _selectedFilter = 'All';
         }
       });
     }
   }
 
-  Future<void> _fetchOrders() async {
-    try {
-      final data = await _apiService.getOrders();
+  Future<void> _fetchOrders({bool loadMore = false}) async {
+    if (loadMore) {
+      if (_isLoadingMore) return;
+      setState(() => _isLoadingMore = true);
+    } else {
       if (mounted) {
         setState(() {
-          _orders = data;
+          _isLoading = true;
+          _currentPage = 1;
+          _orders = [];
+        });
+      }
+    }
+
+    try {
+      final response = await _apiService.getOrders(
+        page: _currentPage,
+        limit: _limit,
+      );
+
+      final List<dynamic> newOrders = response['orders'] ?? [];
+      final int total = response['total'] ?? 0;
+
+      if (mounted) {
+        setState(() {
+          if (loadMore) {
+            _orders.addAll(newOrders);
+          } else {
+            _orders = newOrders;
+          }
+          _totalOrders = total;
+          _confirmedCount = response['confirmedCount'] ?? 0;
+          _processingCount = response['processingCount'] ?? 0;
+          _shippedCount = response['shippedCount'] ?? 0;
+          _completedCount = response['completedCount'] ?? 0;
+          _cancelledCount = response['cancelledCount'] ?? 0;
+          _hasMore = _orders.length < total;
           _isLoading = false;
+          _isLoadingMore = false;
         });
       }
     } catch (e) {
       debugPrint('Error fetching orders: $e');
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
+      }
+    }
+  }
+
+  void _loadMore() {
+    if (_hasMore && !_isLoadingMore) {
+      _currentPage++;
+      _fetchOrders(loadMore: true);
     }
   }
 
   Future<void> _fetchCategories() async {
     try {
-      final categories = await _apiService.getCategories();
+      final response = await _apiService.getCategories(
+          limit: 100); // Fetch more categories for filter
       if (mounted) {
         setState(() {
-          _categories = categories;
+          _categories = response['categories'] ?? [];
         });
       }
     } catch (e) {
@@ -98,11 +154,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               o['toWarehouseId'] == _myWarehouseId)
           .toList();
     } else if (_role == 'franchise_admin' && _myStoreId != null) {
-      filtered = filtered
-          .where((o) =>
-              o['storeId']?.toString() == _myStoreId ||
-              o['franchiseId']?.toString() == _myStoreId)
-          .toList();
+      // Backend already filters by franchiseId for franchise admins.
     }
 
     // 1. Filter by Source
@@ -273,33 +325,42 @@ class _OrdersScreenState extends State<OrdersScreen> {
     // Auto-fill customer name
     String autoName = order['customerName'] ?? '';
     if (autoName.isEmpty) {
-      if (franchise != null)
+      if (franchise != null) {
         autoName = franchise['ownerName'] ?? franchise['name'] ?? '';
-      else if (warehouse != null)
+      } else if (warehouse != null) {
         autoName = warehouse['contactPerson'] ?? warehouse['name'] ?? '';
+      }
     }
 
     // Auto-fill email
     String autoEmail = '';
-    if (franchise != null)
+    if (franchise != null) {
       autoEmail = franchise['email'] ?? '';
-    else if (warehouse != null) autoEmail = warehouse['adminEmail'] ?? '';
-    if (autoEmail.isEmpty) autoEmail = 'customer@email.com';
+    } else if (warehouse != null) {
+      autoEmail = warehouse['adminEmail'] ?? '';
+    }
+    if (autoEmail.isEmpty) {
+      autoEmail = 'customer@email.com';
+    }
 
     // Auto-fill phone
     String autoPhone = order['customerPhone'] ?? '';
     if (autoPhone.isEmpty) {
-      if (franchise != null)
+      if (franchise != null) {
         autoPhone = franchise['mobile'] ?? '';
-      else if (warehouse != null) autoPhone = warehouse['phone'] ?? '';
+      } else if (warehouse != null) {
+        autoPhone = warehouse['phone'] ?? '';
+      }
     }
 
     // Auto-fill GST
     String autoGst = order['gstNumber'] ?? '';
     if (autoGst.isEmpty) {
-      if (franchise != null)
+      if (franchise != null) {
         autoGst = franchise['gstNumber'] ?? '';
-      else if (warehouse != null) autoGst = warehouse['gstNumber'] ?? '';
+      } else if (warehouse != null) {
+        autoGst = warehouse['gstNumber'] ?? '';
+      }
     }
 
     // Auto-fill address
@@ -307,11 +368,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (order['billingAddress'] != null) {
       final ba = order['billingAddress'];
       final parts = <String>[];
-      if ((ba['street'] ?? '').toString().isNotEmpty) parts.add(ba['street']);
-      if ((ba['city'] ?? '').toString().isNotEmpty) parts.add(ba['city']);
-      if ((ba['state'] ?? '').toString().isNotEmpty) parts.add(ba['state']);
-      if ((ba['zipCode'] ?? '').toString().isNotEmpty) parts.add(ba['zipCode']);
-      autoAddress = parts.join(', ');
+      if (ba != null && ba is Map) {
+        final street = ba['street'];
+        final city = ba['city'];
+        final state = ba['state'];
+        final zipCode = ba['zipCode'];
+        if ((street ?? '').toString().isNotEmpty) parts.add(street.toString());
+        if ((city ?? '').toString().isNotEmpty) parts.add(city.toString());
+        if ((state ?? '').toString().isNotEmpty) parts.add(state.toString());
+        if ((zipCode ?? '').toString().isNotEmpty) {
+          parts.add(zipCode.toString());
+        }
+        autoAddress = parts.join(', ');
+      } else if (ba != null) {
+        autoAddress = ba.toString();
+      }
     } else if (order['customerAddress']?.toString().isNotEmpty == true) {
       autoAddress = order['customerAddress'];
     }
@@ -338,51 +409,127 @@ class _OrdersScreenState extends State<OrdersScreen> {
       }
     }
 
-    // Auto-fill Place of Supply from franchise/warehouse state
-    String autoPlaceOfSupply = 'Haryana (06)';
-    if (franchise != null && (franchise['city'] ?? '').toString().isNotEmpty) {
-      autoPlaceOfSupply = franchise['city'];
-    } else if (warehouse != null && warehouse['location'] is Map) {
-      final loc = warehouse['location'] as Map<String, dynamic>;
-      if ((loc['state'] ?? '').toString().isNotEmpty) {
-        autoPlaceOfSupply = loc['state'];
+    // 1. Initial detection for Place of Supply (ONLY from Pincode in address)
+    String autoPlaceOfSupply = '';
+    String addressForDetection = '';
+
+    if (order['billingAddress'] != null) {
+      if (order['billingAddress'] is Map) {
+        addressForDetection =
+            (order['billingAddress']['street'] ?? '').toString();
+      } else {
+        addressForDetection = order['billingAddress'].toString();
       }
+    } else if (order['customerAddress'] != null) {
+      addressForDetection = order['customerAddress'].toString();
     }
 
-    final nameController = TextEditingController(text: autoName);
-    final emailController = TextEditingController(text: autoEmail);
-    final phoneController = TextEditingController(text: autoPhone);
-    final discountController = TextEditingController(text: '0');
-    final designationController =
-        TextEditingController(text: 'Managing Director');
-    final addressController = TextEditingController(text: autoAddress);
-    final customerGstController = TextEditingController(text: autoGst);
+    if (addressForDetection.isNotEmpty) {
+      autoPlaceOfSupply = _getStateFromAddress(addressForDetection);
+    }
+
+    // Default to empty for Proforma if no clear customer state is found
+    if (invoiceType == 'Proforma Invoice' && autoPlaceOfSupply.isEmpty) {
+      autoPlaceOfSupply = '';
+    }
+
+    final invoiceDetailsMap = order['invoiceDetails'] is Map
+        ? order['invoiceDetails'] as Map<String, dynamic>
+        : null;
+
+    final invoiceDetails = invoiceDetailsMap?[invoiceType] is Map
+        ? invoiceDetailsMap![invoiceType] as Map<String, dynamic>
+        : null;
+
+    final nameController =
+        TextEditingController(text: invoiceDetails?['name'] ?? autoName);
+    final emailController =
+        TextEditingController(text: invoiceDetails?['email'] ?? autoEmail);
+    final phoneController = TextEditingController(
+        text: invoiceDetails?['phone'] != null
+            ? invoiceDetails!['phone'].toString().replaceAll('+91 ', '')
+            : autoPhone);
+    final discountController = TextEditingController(
+        text: invoiceDetails?['discountAmount']?.toString() ?? '0');
+    final designationController = TextEditingController(
+        text: invoiceDetails?['designation'] ?? 'Managing Director');
+    final addressController =
+        TextEditingController(text: invoiceDetails?['address'] ?? autoAddress);
+    String initialPlaceOfSupply =
+        invoiceDetails?['placeOfSupply'] ?? autoPlaceOfSupply;
+    // Strictly override 'Haryana (06)' if it's a default and address is empty
+    if (initialPlaceOfSupply == 'Haryana (06)' && autoAddress.isEmpty) {
+      initialPlaceOfSupply = '';
+    }
+
     final placeOfSupplyController =
-        TextEditingController(text: autoPlaceOfSupply);
-    final validityController = TextEditingController(text: '15 Days');
+        TextEditingController(text: initialPlaceOfSupply);
+
+    // Dynamic Autofill Listener (Pincode based)
+    addressController.addListener(() {
+      final extractedState = _getStateFromAddress(addressController.text);
+      if (extractedState.isNotEmpty) {
+        placeOfSupplyController.text = extractedState;
+      }
+    });
+
+    final customerGstController =
+        TextEditingController(text: invoiceDetails?['customerGst'] ?? autoGst);
+    final validityController =
+        TextEditingController(text: invoiceDetails?['validity'] ?? '15 Days');
     final paymentTermsController = TextEditingController(
-        text:
+        text: invoiceDetails?['paymentTerms'] ??
             '1. 100% Advance Payment.\n2. Payment should be made via Bank Transfer.');
     final declarationController = TextEditingController(
-        text:
+        text: invoiceDetails?['declaration'] ??
             'We declare that this proforma invoice shows the actual price of the goods described and that all particulars are true and correct. This is a computer-generated document and does not require a physical signature.');
-    final invoiceIdController =
-        TextEditingController(text: order['orderId'] ?? '');
+    final invoiceIdController = TextEditingController(
+        text: invoiceDetails?['invoiceNumber'] ?? order['orderId'] ?? '');
 
     final items = (order['items'] as List<dynamic>?) ?? [];
-    final priceControllers = items.map((item) {
-      return TextEditingController(text: item['price']?.toString() ?? '0');
-    }).toList();
-    final taxControllers = items.map((item) {
+    final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
+
+    final priceControllers = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final item = entry.value;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
       return TextEditingController(
-          text: '18'); // Default to 18% as per standard
+          text: customItem?['price']?.toString() ??
+              item['price']?.toString() ??
+              '0');
     }).toList();
-    final qtyControllers = items.map((item) {
-      return TextEditingController(text: item['quantity']?.toString() ?? '1');
-    }).toList();
-    final hsnControllers = items.map((item) {
+
+    final taxControllers = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
       return TextEditingController(
-          text: item['hsn'] ?? '8512'); // Use product HSN if available
+          text: customItem?['taxPercent']?.toString() ?? '18');
+    }).toList();
+
+    final qtyControllers = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final item = entry.value;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
+      return TextEditingController(
+          text: customItem?['quantity']?.toString() ??
+              item['quantity']?.toString() ??
+              '1');
+    }).toList();
+
+    final hsnControllers = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final item = entry.value;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
+      return TextEditingController(
+          text: customItem?['hsnCode'] ?? item['hsn'] ?? '8512');
     }).toList();
 
     return showDialog(
@@ -445,7 +592,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         invoiceType == 'Proforma Invoice'
                             ? 'Proforma Details'
                             : invoiceType == 'Purchase Invoice'
-                                ? 'Purchase Invoice Details'
+                                ? 'Invoice Details'
                                 : 'Invoice Details',
                         style: const TextStyle(
                           color: Colors.white,
@@ -879,6 +1026,82 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 color: AppColors.textGray,
                                 fontWeight: FontWeight.w600)),
                       ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          final details = {
+                            'invoiceNumber': invoiceIdController.text,
+                            'discountAmount':
+                                double.tryParse(discountController.text) ?? 0.0,
+                            'name': nameController.text,
+                            'designation': designationController.text,
+                            'email': emailController.text,
+                            'phone': phoneController.text,
+                            'address': addressController.text,
+                            'customerGst': customerGstController.text.isEmpty
+                                ? null
+                                : customerGstController.text,
+                            'placeOfSupply': placeOfSupplyController.text,
+                            'validity': validityController.text,
+                            'paymentTerms': paymentTermsController.text,
+                            'declaration': declarationController.text,
+                            'customItems': List.generate(items.length, (idx) {
+                              return {
+                                'productId': items[idx]['productId'] ?? '',
+                                'name': items[idx]['name'] ?? '',
+                                'hsnCode': hsnControllers[idx].text,
+                                'quantity':
+                                    int.tryParse(qtyControllers[idx].text) ?? 1,
+                                'price': double.tryParse(
+                                        priceControllers[idx].text) ??
+                                    0.0,
+                                'taxPercent':
+                                    double.tryParse(taxControllers[idx].text) ??
+                                        18.0,
+                              };
+                            }),
+                          };
+
+                          try {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text('Saving details...')),
+                            );
+                            await _apiService.saveInvoiceDetails(order['_id'], {
+                              'invoiceType': invoiceType,
+                              'details': details,
+                            });
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Saved successfully!'),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                            _fetchOrders(); // Refresh table
+                          } catch (e) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to save: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blueGrey,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 16),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          elevation: 0,
+                        ),
+                        icon: const Icon(Icons.save, size: 20),
+                        label: const Text('Save Fields',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
                       if (invoiceType == 'All' ||
                           invoiceType == 'Purchase Invoice') ...[
                         const SizedBox(width: 12),
@@ -887,7 +1110,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             Navigator.pop(ctx);
                             _downloadPdf(
                               order,
-                              title: 'PURCHASE INVOICE',
+                              title: 'INVOICE',
                               name: nameController.text,
                               designation: designationController.text,
                               email: emailController.text,
@@ -927,7 +1150,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             elevation: 0,
                           ),
                           icon: const Icon(Icons.receipt_outlined, size: 20),
-                          label: const Text('Purchase',
+                          label: const Text('Invoice',
                               style: TextStyle(fontWeight: FontWeight.bold)),
                         ),
                       ],
@@ -1072,6 +1295,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
       final pdfItems = List.generate(items.length, (index) {
         final item = items[index];
+        if (item is! Map) {
+          return {
+            'name': item.toString(),
+            'description': '',
+            'price': '0.00',
+            'qty': 1,
+            'total': '0.00',
+            'taxPercent': 18.0,
+            'hsn': '-',
+          };
+        }
         final price = (customPrices != null && customPrices.length > index)
             ? customPrices[index]
             : (double.tryParse(item['price']?.toString() ?? '0') ?? 0.0);
@@ -1119,8 +1353,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'customerAddress': (address != null && address.isNotEmpty)
             ? address
             : 'No Address Provided',
-        'customerState':
-            (address != null && address.isNotEmpty) ? address : '06-Haryana',
+        'customerState': (address != null && address.isNotEmpty) ? address : '',
         'customerEmail':
             email ?? order['customerEmail'] ?? 'customer@email.com',
         'customerPhone': phone ?? order['customerPhone'] ?? '+91 00000 00000',
@@ -1139,8 +1372,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'taxLabel': 'Total GST:',
         'totalAmount': total.toStringAsFixed(2),
         'customerGst': customerGst,
-        'placeOfSupply':
-            (address != null && address.isNotEmpty) ? address : 'Haryana (06)',
+        'placeOfSupply': (placeOfSupply != null && placeOfSupply.isNotEmpty)
+            ? placeOfSupply
+            : (address != null && address.isNotEmpty)
+                ? address
+                : '',
         'validity': validity,
         'paymentTerms': paymentTerms,
         'declaration': declaration,
@@ -1271,7 +1507,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       ),
                     const SizedBox(height: 24),
                     _OrderStatsRow(
-                      orders: _baseFilteredOrders,
+                      total: _totalOrders,
+                      confirmed: _confirmedCount,
+                      processing: _processingCount,
+                      shipped: _shippedCount,
+                      completed: _completedCount,
+                      cancelled: _cancelledCount,
                       selectedStatus: _selectedStatus,
                       onStatusChanged: (status) {
                         setState(() {
@@ -1304,7 +1545,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
             {
               'label': 'Warehouse',
               'icon': Icons.warehouse_outlined,
-              'count': _orders.where((o) => o['source'] == 'Warehouse').length,
+              'count': _orders
+                  .where((o) =>
+                      o['source'] == 'Warehouse' ||
+                      o['source'] == 'Warehouse Request')
+                  .length,
             },
           ]
         : [
@@ -1331,7 +1576,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
             {
               'label': 'Warehouse',
               'icon': Icons.warehouse_outlined,
-              'count': _orders.where((o) => o['source'] == 'Warehouse').length,
+              'count': _orders.where((o) {
+                final src = o['source'] ?? 'Offline';
+                return src == 'Warehouse' || src == 'Warehouse Request';
+              }).length,
             },
           ];
 
@@ -1743,6 +1991,27 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     const SizedBox(height: 4),
                     // Table Rows
                     ...orders.map((order) => _buildOrderRow(order)),
+                    if (_hasMore) ...[
+                      const SizedBox(height: 24),
+                      Center(
+                        child: _isLoadingMore
+                            ? const CircularProgressIndicator()
+                            : ElevatedButton.icon(
+                                onPressed: _loadMore,
+                                icon: const Icon(Icons.add, size: 18),
+                                label: const Text('Load More Orders'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.secondary,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 24, vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ],
                 ),
               ),
@@ -1779,6 +2048,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             border: Border(bottom: BorderSide(color: Colors.grey[100]!)),
           ),
           child: Row(
+            // Use GestureDetector around children to stop row tap
             children: [
               Expanded(
                 flex: 15,
@@ -1843,45 +2113,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ),
               Expanded(
                 flex: 16,
-                child: Row(
-                  children: [
-                    // View Detail
-                    _ActionIconButton(
-                      icon: Icons.visibility_outlined,
-                      tooltip: 'View Details',
-                      color: AppColors.primary,
-                      onTap: () => _showOrderDetail(order),
-                    ),
-                    const SizedBox(width: 8),
-                    // Download Proforma
-                    _ActionIconButton(
-                      icon: Icons.description_outlined,
-                      tooltip: 'Download Proforma Invoice',
-                      color: AppColors.secondary,
-                      onTap: () => _showDownloadDialog(order,
-                          invoiceType: 'Proforma Invoice'),
-                    ),
-                    const SizedBox(width: 8),
-                    // Download Purchase
-                    _ActionIconButton(
-                      icon: Icons.receipt_long_outlined,
-                      tooltip: 'Download Purchase Invoice',
-                      color: Colors.teal,
-                      onTap: () => _showDownloadDialog(order,
-                          invoiceType: 'Purchase Invoice'),
-                    ),
-                    const SizedBox(width: 8),
-                    // Quick Status Update dropdown
-                    _buildStatusDropdown(order),
-                    const SizedBox(width: 8),
-                    // Delete Order
-                    _ActionIconButton(
-                      icon: Icons.delete_outline,
-                      tooltip: 'Delete Order',
-                      color: Colors.red,
-                      onTap: () => _deleteOrder(order),
-                    ),
-                  ],
+                child: GestureDetector(
+                  onTap: () {}, // Stop event propagation for this column
+                  child: Row(
+                    children: [
+                      // View Detail
+                      _ActionIconButton(
+                        icon: Icons.visibility_outlined,
+                        tooltip: 'View Details',
+                        color: AppColors.primary,
+                        onTap: () => _showOrderDetail(order),
+                      ),
+                      const SizedBox(width: 8),
+                      // Download Proforma
+                      _ActionIconButton(
+                        icon: Icons.description_outlined,
+                        tooltip: 'Download Proforma Invoice',
+                        color: AppColors.secondary,
+                        onTap: () => _showDownloadDialog(order,
+                            invoiceType: 'Proforma Invoice'),
+                      ),
+                      const SizedBox(width: 8),
+                      // Download Purchase
+                      _ActionIconButton(
+                        icon: Icons.receipt_long_outlined,
+                        tooltip: 'Download Invoice',
+                        color: Colors.teal,
+                        onTap: () => _showDownloadDialog(order,
+                            invoiceType: 'Purchase Invoice'),
+                      ),
+                      const SizedBox(width: 8),
+                      // Quick Status Update dropdown
+                      _buildStatusDropdown(order),
+                      const SizedBox(width: 8),
+                      // Delete Order
+                      _ActionIconButton(
+                        icon: Icons.delete_outline,
+                        tooltip: 'Delete Order',
+                        color: Colors.red,
+                        onTap: () => _deleteOrder(order),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1954,1061 +2227,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  void _showCreateOrderDialog() async {
-    List<Map<String, dynamic>> selectedItems = [];
-    final customerNameController = TextEditingController();
-    final customerPhoneController = TextEditingController();
-    final gstController = TextEditingController();
-
-    // Billing Address Controllers
-    final billingStreetController = TextEditingController();
-    final billingCityController = TextEditingController();
-    final billingStateController = TextEditingController();
-    final billingZipController = TextEditingController();
-
-    // Shipping Address Controllers
-    final shippingStreetController = TextEditingController();
-    final shippingCityController = TextEditingController();
-    final shippingStateController = TextEditingController();
-    final shippingZipController = TextEditingController();
-
-    // Auto-fill GST and Billing based on profile
-    try {
-      final profile = await _apiService.getProfile();
-      if (profile != null) {
-        if (_role == 'warehouse_admin' && profile['warehouseId'] != null) {
-          final wh = profile['warehouseId'];
-          gstController.text = wh['gstNumber'] ?? '';
-          if (wh['location'] != null) {
-            billingStreetController.text = wh['location']['address'] ?? '';
-            billingCityController.text = wh['location']['city'] ?? '';
-            billingStateController.text = wh['location']['state'] ?? '';
-            billingZipController.text = wh['location']['zipCode'] ?? '';
-          }
-        } else if (_role == 'franchise_admin' && profile['storeId'] != null) {
-          final store = profile['storeId'];
-          gstController.text = store['gstNumber'] ?? '';
-          billingStreetController.text = store['address'] ?? '';
-          billingCityController.text = store['city'] ?? '';
-          billingZipController.text = store['pincode'] ?? '';
-        }
-      }
-    } catch (e) {
-      debugPrint('Error auto-filling order details: $e');
-    }
-
-    bool sameAsBilling = true;
-    final searchController = TextEditingController();
-    List<dynamic> searchResults = [];
-    bool isSearching = false;
-    String selectedSource =
-        _role == 'warehouse_admin' ? 'Warehouse' : 'Offline';
-    String? selectedCategoryId;
-    bool isFetchingInitial = true;
-    final categoryScrollController = ScrollController();
-    final leftScrollController = ScrollController();
-
-    // Manual Product Controllers
-    final manualNameController = TextEditingController();
-    final manualPriceController = TextEditingController();
-    final manualQtyController = TextEditingController(text: '1');
-
-    if (!mounted) return;
-    showDialog(
+  void _showCreateOrderDialog() {
+    CreateOrderDialog.show(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setStateDialog) {
-            if (isFetchingInitial) {
-              isFetchingInitial = false;
-              // Initial fetch
-              _apiService.getProducts(onlyActive: true).then((results) {
-                if (mounted) {
-                  setStateDialog(() {
-                    searchResults = results;
-                  });
-                }
-              });
-            }
-            double calculatedTotalAmount = 0;
-            for (var item in selectedItems) {
-              calculatedTotalAmount +=
-                  (item['price'] as num) * (item['quantity'] as int);
-            }
-
-            return Dialog(
-              backgroundColor: Colors.transparent,
-              insetPadding: const EdgeInsets.all(24),
-              child: Container(
-                width: 1250,
-                height: 800,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 30,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    // Header
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 20),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.primary,
-                            AppColors.primary.withOpacity(0.9)
-                          ],
-                        ),
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(24),
-                          topRight: Radius.circular(24),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.add_shopping_cart,
-                              color: Colors.white),
-                          const SizedBox(width: 12),
-                          const Text(
-                            'Create Order',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            icon: const Icon(Icons.close, color: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24.0),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Left Column: Customer & Search
-                            Expanded(
-                              flex: 6,
-                              child: SingleChildScrollView(
-                                controller: leftScrollController,
-                                padding: const EdgeInsets.only(right: 16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Order Information',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const Text('Source',
-                                                  style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      fontSize: 13,
-                                                      color:
-                                                          AppColors.textGray)),
-                                              const SizedBox(height: 8),
-                                              DropdownButtonFormField<String>(
-                                                value: selectedSource,
-                                                items:
-                                                    (_role == 'warehouse_admin'
-                                                            ? ['Warehouse']
-                                                            : [
-                                                                'Offline',
-                                                                'Franchise',
-                                                                'Warehouse'
-                                                              ])
-                                                        .map((s) =>
-                                                            DropdownMenuItem(
-                                                                value: s,
-                                                                child: Text(s)))
-                                                        .toList(),
-                                                onChanged: (val) =>
-                                                    setStateDialog(() =>
-                                                        selectedSource = val!),
-                                                decoration: InputDecoration(
-                                                  prefixIcon: const Icon(
-                                                      Icons.source,
-                                                      size: 20),
-                                                  border: OutlineInputBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              12)),
-                                                  contentPadding:
-                                                      const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 16,
-                                                          vertical: 12),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 16),
-                                        Expanded(
-                                          child: _buildDialogField(
-                                            controller: customerNameController,
-                                            label: 'Customer Name',
-                                            icon: Icons.person_outline,
-                                            onChanged: (val) =>
-                                                setStateDialog(() {}),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 16),
-                                        Expanded(
-                                          child: _buildDialogField(
-                                            controller: customerPhoneController,
-                                            label: 'Phone Number',
-                                            icon: Icons.phone_android,
-                                            prefixText: '+91 ',
-                                            isNumber: true,
-                                            maxLength: 10,
-                                            onChanged: (val) =>
-                                                setStateDialog(() {}),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 24),
-                                    const Text(
-                                      'Billing & GST Details',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _buildDialogField(
-                                            controller: gstController,
-                                            label: 'GST Number (Optional)',
-                                            icon: Icons.assignment_outlined,
-                                            onChanged: (val) =>
-                                                setStateDialog(() {}),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _buildDialogField(
-                                            controller: billingStreetController,
-                                            label: 'Billing Street Address',
-                                            icon: Icons.location_on_outlined,
-                                            onChanged: (val) {
-                                              if (sameAsBilling) {
-                                                shippingStreetController.text =
-                                                    val;
-                                              }
-                                              setStateDialog(() {});
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _buildDialogField(
-                                            controller: billingCityController,
-                                            label: 'City',
-                                            icon: Icons.location_city_outlined,
-                                            onChanged: (val) {
-                                              if (sameAsBilling) {
-                                                shippingCityController.text =
-                                                    val;
-                                              }
-                                              setStateDialog(() {});
-                                            },
-                                          ),
-                                        ),
-                                        const SizedBox(width: 16),
-                                        Expanded(
-                                          child: _buildDialogField(
-                                            controller: billingStateController,
-                                            label: 'State',
-                                            icon: Icons.map_outlined,
-                                            onChanged: (val) {
-                                              if (sameAsBilling) {
-                                                shippingStateController.text =
-                                                    val;
-                                              }
-                                              setStateDialog(() {});
-                                            },
-                                          ),
-                                        ),
-                                        const SizedBox(width: 16),
-                                        Expanded(
-                                          child: _buildDialogField(
-                                            controller: billingZipController,
-                                            label: 'Zip Code',
-                                            icon: Icons.pin_drop_outlined,
-                                            isNumber: true,
-                                            maxLength: 6,
-                                            onChanged: (val) {
-                                              if (sameAsBilling) {
-                                                shippingZipController.text =
-                                                    val;
-                                              }
-                                              setStateDialog(() {});
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 24),
-                                    Row(
-                                      children: [
-                                        const Text(
-                                          'Shipping Address',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16),
-                                        ),
-                                        const Spacer(),
-                                        Row(
-                                          children: [
-                                            Checkbox(
-                                              value: sameAsBilling,
-                                              onChanged: (val) {
-                                                setStateDialog(() {
-                                                  sameAsBilling = val!;
-                                                  if (sameAsBilling) {
-                                                    shippingStreetController
-                                                            .text =
-                                                        billingStreetController
-                                                            .text;
-                                                    shippingCityController
-                                                            .text =
-                                                        billingCityController
-                                                            .text;
-                                                    shippingStateController
-                                                            .text =
-                                                        billingStateController
-                                                            .text;
-                                                    shippingZipController.text =
-                                                        billingZipController
-                                                            .text;
-                                                  }
-                                                });
-                                              },
-                                              activeColor: AppColors.primary,
-                                            ),
-                                            const Text('Same as Billing',
-                                                style: TextStyle(fontSize: 13)),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                    if (!sameAsBilling) ...[
-                                      const SizedBox(height: 16),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: _buildDialogField(
-                                              controller:
-                                                  shippingStreetController,
-                                              label: 'Shipping Street Address',
-                                              icon:
-                                                  Icons.local_shipping_outlined,
-                                              onChanged: (val) =>
-                                                  setStateDialog(() {}),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: _buildDialogField(
-                                              controller:
-                                                  shippingCityController,
-                                              label: 'City',
-                                              icon:
-                                                  Icons.location_city_outlined,
-                                              onChanged: (val) =>
-                                                  setStateDialog(() {}),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            child: _buildDialogField(
-                                              controller:
-                                                  shippingStateController,
-                                              label: 'State',
-                                              icon: Icons.map_outlined,
-                                              onChanged: (val) =>
-                                                  setStateDialog(() {}),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            child: _buildDialogField(
-                                              controller: shippingZipController,
-                                              label: 'Zip Code',
-                                              icon: Icons.pin_drop_outlined,
-                                              isNumber: true,
-                                              maxLength: 6,
-                                              onChanged: (val) =>
-                                                  setStateDialog(() {}),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                    const SizedBox(height: 24),
-                                    const Divider(),
-                                    const SizedBox(height: 16),
-                                    const Text(
-                                      'Add Manual Product',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                          color: AppColors.primary),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 3,
-                                          child: TextField(
-                                            controller: manualNameController,
-                                            onChanged: (v) =>
-                                                setStateDialog(() {}),
-                                            decoration: InputDecoration(
-                                              hintText: 'Product Name',
-                                              prefixIcon: const Icon(
-                                                  Icons.shopping_bag_outlined,
-                                                  size: 18),
-                                              isDense: true,
-                                              border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          12)),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          flex: 2,
-                                          child: TextField(
-                                            controller: manualPriceController,
-                                            onChanged: (v) =>
-                                                setStateDialog(() {}),
-                                            keyboardType: const TextInputType
-                                                .numberWithOptions(
-                                                decimal: true),
-                                            decoration: InputDecoration(
-                                              hintText: 'Price',
-                                              prefixIcon: const Icon(
-                                                  Icons.currency_rupee,
-                                                  size: 18),
-                                              isDense: true,
-                                              border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          12)),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          flex: 1,
-                                          child: TextField(
-                                            controller: manualQtyController,
-                                            onChanged: (v) =>
-                                                setStateDialog(() {}),
-                                            keyboardType: TextInputType.number,
-                                            decoration: InputDecoration(
-                                              hintText: 'Qty',
-                                              isDense: true,
-                                              border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          12)),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        ElevatedButton(
-                                          onPressed: manualNameController.text
-                                                      .trim()
-                                                      .isEmpty ||
-                                                  manualPriceController.text
-                                                      .trim()
-                                                      .isEmpty
-                                              ? null
-                                              : () {
-                                                  setStateDialog(() {
-                                                    selectedItems.add({
-                                                      'productId':
-                                                          null, // Manual
-                                                      'name':
-                                                          manualNameController
-                                                              .text
-                                                              .trim(),
-                                                      'price': double.tryParse(
-                                                              manualPriceController
-                                                                  .text) ??
-                                                          0,
-                                                      'quantity': int.tryParse(
-                                                              manualQtyController
-                                                                  .text) ??
-                                                          1,
-                                                      'image': null,
-                                                    });
-                                                    manualNameController
-                                                        .clear();
-                                                    manualPriceController
-                                                        .clear();
-                                                    manualQtyController.text =
-                                                        '1';
-                                                  });
-                                                },
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.primary,
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 16, vertical: 12),
-                                            shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10)),
-                                          ),
-                                          child: const Icon(Icons.add,
-                                              color: Colors.white),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 32),
-                                    const Text(
-                                      'Add Products',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    TextField(
-                                      controller: searchController,
-                                      onChanged: (val) async {
-                                        setStateDialog(
-                                            () => isSearching = true);
-                                        try {
-                                          final results =
-                                              await _apiService.getProducts(
-                                                  search: val,
-                                                  categoryId:
-                                                      selectedCategoryId,
-                                                  onlyActive: true);
-                                          setStateDialog(() {
-                                            searchResults = results;
-                                            isSearching = false;
-                                          });
-                                        } catch (e) {
-                                          setStateDialog(
-                                              () => isSearching = false);
-                                        }
-                                      },
-                                      decoration: InputDecoration(
-                                        hintText:
-                                            'Search product by name or SKU...',
-                                        prefixIcon: const Icon(Icons.search),
-                                        suffixIcon: isSearching
-                                            ? const Padding(
-                                                padding: EdgeInsets.all(12.0),
-                                                child: SizedBox(
-                                                    width: 16,
-                                                    height: 16,
-                                                    child:
-                                                        CircularProgressIndicator(
-                                                            strokeWidth: 2)),
-                                              )
-                                            : null,
-                                        border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12)),
-                                        filled: true,
-                                        fillColor: Colors.grey[50],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    // Category Selector below search with Arrows
-                                    Row(
-                                      children: [
-                                        IconButton(
-                                          onPressed: () {
-                                            categoryScrollController.animateTo(
-                                              categoryScrollController.offset -
-                                                  200,
-                                              duration: const Duration(
-                                                  milliseconds: 300),
-                                              curve: Curves.easeInOut,
-                                            );
-                                          },
-                                          icon: const Icon(Icons.chevron_left,
-                                              color: AppColors.primary),
-                                        ),
-                                        Expanded(
-                                          child: SizedBox(
-                                            height: 45,
-                                            child: ListView(
-                                              controller:
-                                                  categoryScrollController,
-                                              scrollDirection: Axis.horizontal,
-                                              children: [
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.only(
-                                                          right: 8),
-                                                  child: ChoiceChip(
-                                                    label: const Text('All'),
-                                                    selected:
-                                                        selectedCategoryId ==
-                                                            null,
-                                                    onSelected:
-                                                        (selected) async {
-                                                      if (selected) {
-                                                        setStateDialog(() {
-                                                          selectedCategoryId =
-                                                              null;
-                                                          isSearching = true;
-                                                        });
-                                                        try {
-                                                          final results =
-                                                              await _apiService
-                                                                  .getProducts(
-                                                                      search: searchController
-                                                                          .text,
-                                                                      onlyActive:
-                                                                          true);
-                                                          setStateDialog(() {
-                                                            searchResults =
-                                                                results;
-                                                            isSearching = false;
-                                                          });
-                                                        } catch (e) {
-                                                          setStateDialog(() =>
-                                                              isSearching =
-                                                                  false);
-                                                        }
-                                                      }
-                                                    },
-                                                  ),
-                                                ),
-                                                ..._categories
-                                                    .where((cat) =>
-                                                        cat['isActive'] == true)
-                                                    .map((cat) {
-                                                  final isSelected =
-                                                      selectedCategoryId ==
-                                                          cat['_id'];
-                                                  return Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                            right: 8),
-                                                    child: ChoiceChip(
-                                                      label: Text(
-                                                          cat['name'] ?? ''),
-                                                      selected: isSelected,
-                                                      onSelected:
-                                                          (selected) async {
-                                                        if (selected) {
-                                                          setStateDialog(() {
-                                                            selectedCategoryId =
-                                                                cat['_id'];
-                                                            isSearching = true;
-                                                          });
-                                                          try {
-                                                            final results = await _apiService
-                                                                .getProducts(
-                                                                    categoryId:
-                                                                        selectedCategoryId,
-                                                                    search:
-                                                                        searchController
-                                                                            .text,
-                                                                    onlyActive:
-                                                                        true);
-                                                            setStateDialog(() {
-                                                              searchResults =
-                                                                  results;
-                                                              isSearching =
-                                                                  false;
-                                                            });
-                                                          } catch (e) {
-                                                            setStateDialog(() =>
-                                                                isSearching =
-                                                                    false);
-                                                          }
-                                                        }
-                                                      },
-                                                    ),
-                                                  );
-                                                }).toList(),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          onPressed: () {
-                                            categoryScrollController.animateTo(
-                                              categoryScrollController.offset +
-                                                  200,
-                                              duration: const Duration(
-                                                  milliseconds: 300),
-                                              curve: Curves.easeInOut,
-                                            );
-                                          },
-                                          icon: const Icon(Icons.chevron_right,
-                                              color: AppColors.primary),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 16),
-                                    if (searchResults.isEmpty)
-                                      Center(
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 20),
-                                          child: Text(
-                                            searchController.text.isEmpty
-                                                ? 'Search for products to add'
-                                                : 'No products found',
-                                            style: const TextStyle(
-                                                color: Colors.grey),
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      GridView.builder(
-                                        shrinkWrap: true,
-                                        physics:
-                                            const NeverScrollableScrollPhysics(),
-                                        gridDelegate:
-                                            const SliverGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: 2,
-                                          crossAxisSpacing: 12,
-                                          mainAxisSpacing: 12,
-                                          childAspectRatio: 2.2,
-                                        ),
-                                        itemCount: searchResults.length,
-                                        itemBuilder: (context, index) {
-                                          final p = searchResults[index];
-                                          return _buildSearchResultCard(p, () {
-                                            setStateDialog(() {
-                                              final existingIndex =
-                                                  selectedItems.indexWhere(
-                                                      (i) =>
-                                                          i['productId'] ==
-                                                          p['_id']);
-                                              if (existingIndex >= 0) {
-                                                selectedItems[existingIndex]
-                                                    ['quantity'] += 1;
-                                              } else {
-                                                selectedItems.add({
-                                                  'productId': p['_id'],
-                                                  'name': p['name'],
-                                                  'price': p['price'],
-                                                  'image': p['image'],
-                                                  'quantity': 1,
-                                                });
-                                              }
-                                            });
-                                          });
-                                        },
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 32),
-                            // Right Column: Cart Summary
-                            Expanded(
-                              flex: 4,
-                              child: Container(
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  color: Colors.grey[50],
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: Colors.grey[200]!),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        const Text(
-                                          'Selected Items',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16),
-                                        ),
-                                        Text('${selectedItems.length} styles'),
-                                      ],
-                                    ),
-                                    const Divider(height: 32),
-                                    Expanded(
-                                      child: selectedItems.isEmpty
-                                          ? const Center(
-                                              child: Text(
-                                                  'Add items from the search results'))
-                                          : ListView.builder(
-                                              itemCount: selectedItems.length,
-                                              itemBuilder: (context, index) {
-                                                final item =
-                                                    selectedItems[index];
-                                                return _CartItemRow(
-                                                  item: item,
-                                                  onUpdate: () =>
-                                                      setStateDialog(() {}),
-                                                  onRemove: () =>
-                                                      setStateDialog(() {
-                                                    selectedItems
-                                                        .removeAt(index);
-                                                  }),
-                                                );
-                                              },
-                                            ),
-                                    ),
-                                    const Divider(height: 32),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        const Text('Total Amount',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 16)),
-                                        Text(
-                                            '₹${calculatedTotalAmount.toStringAsFixed(2)}',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 24,
-                                                color: AppColors.primary)),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 24),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      height: 54,
-                                      child: ElevatedButton(
-                                        onPressed: selectedItems.isEmpty ||
-                                                customerNameController.text
-                                                    .trim()
-                                                    .isEmpty ||
-                                                customerPhoneController.text
-                                                        .trim()
-                                                        .length <
-                                                    10
-                                            ? null
-                                            : () async {
-                                                try {
-                                                  await _apiService
-                                                      .createOrder({
-                                                    'customerName':
-                                                        customerNameController
-                                                            .text
-                                                            .trim(),
-                                                    'customerPhone':
-                                                        '+91 ${customerPhoneController.text.trim()}',
-                                                    'gstNumber': gstController
-                                                        .text
-                                                        .trim(),
-                                                    'billingAddress': {
-                                                      'street':
-                                                          billingStreetController
-                                                              .text
-                                                              .trim(),
-                                                      'city':
-                                                          billingCityController
-                                                              .text
-                                                              .trim(),
-                                                      'state':
-                                                          billingStateController
-                                                              .text
-                                                              .trim(),
-                                                      'zipCode':
-                                                          billingZipController
-                                                              .text
-                                                              .trim(),
-                                                    },
-                                                    'shippingAddress': {
-                                                      'street':
-                                                          shippingStreetController
-                                                              .text
-                                                              .trim(),
-                                                      'city':
-                                                          shippingCityController
-                                                              .text
-                                                              .trim(),
-                                                      'state':
-                                                          shippingStateController
-                                                              .text
-                                                              .trim(),
-                                                      'zipCode':
-                                                          shippingZipController
-                                                              .text
-                                                              .trim(),
-                                                    },
-                                                    'items': selectedItems,
-                                                    'totalAmount':
-                                                        calculatedTotalAmount,
-                                                    'source': selectedSource,
-                                                    'type': _role ==
-                                                            'warehouse_admin'
-                                                        ? 'Purchase'
-                                                        : 'Customer',
-                                                    'status': _role ==
-                                                            'warehouse_admin'
-                                                        ? 'Completed'
-                                                        : 'Processing',
-                                                    'paymentStatus': 'Paid',
-                                                    if (_role ==
-                                                            'warehouse_admin' &&
-                                                        _myWarehouseId != null)
-                                                      'warehouseId':
-                                                          _myWarehouseId,
-                                                  });
-                                                  Navigator.pop(ctx);
-                                                  _fetchOrders();
-                                                  ScaffoldMessenger.of(context)
-                                                      .hideCurrentSnackBar();
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
-                                                    SnackBar(
-                                                      duration: const Duration(
-                                                          seconds: 5),
-                                                      behavior: SnackBarBehavior
-                                                          .floating,
-                                                      dismissDirection:
-                                                          DismissDirection
-                                                              .horizontal,
-                                                      backgroundColor:
-                                                          AppColors.secondary,
-                                                      content: Column(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .start,
-                                                        children: [
-                                                          Text(
-                                                            '$selectedSource order created successfully!',
-                                                            style: const TextStyle(
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .bold),
-                                                          ),
-                                                          const SizedBox(
-                                                              height: 8),
-                                                          TweenAnimationBuilder<
-                                                              double>(
-                                                            duration:
-                                                                const Duration(
-                                                                    seconds: 5),
-                                                            tween:
-                                                                Tween<double>(
-                                                                    begin: 1.0,
-                                                                    end: 0.0),
-                                                            builder: (context,
-                                                                value, child) {
-                                                              return ClipRRect(
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            1),
-                                                                child:
-                                                                    LinearProgressIndicator(
-                                                                  value: value,
-                                                                  backgroundColor: Colors
-                                                                      .white
-                                                                      .withOpacity(
-                                                                          0.2),
-                                                                  valueColor: const AlwaysStoppedAnimation<
-                                                                          Color>(
-                                                                      Colors
-                                                                          .white),
-                                                                  minHeight: 2,
-                                                                ),
-                                                              );
-                                                            },
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  );
-                                                } catch (e) {
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
-                                                    SnackBar(
-                                                        content:
-                                                            Text('Error: $e'),
-                                                        duration:
-                                                            const Duration(
-                                                                seconds: 5),
-                                                        backgroundColor:
-                                                            Colors.red),
-                                                  );
-                                                }
-                                              },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppColors.primary,
-                                          foregroundColor: Colors.white,
-                                          shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12)),
-                                        ),
-                                        child: const Text(
-                                            'Confirm & Place Order',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 16)),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
+      apiService: _apiService,
+      categories: _categories,
+      onOrderCreated: () {
+        _fetchOrders();
       },
     );
   }
@@ -3105,198 +2330,137 @@ class _OrdersScreenState extends State<OrdersScreen> {
       ],
     );
   }
-
-  Widget _buildSearchResultCard(dynamic p, VoidCallback onAdd) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[200]!),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.network(
-              p['image'] ?? 'https://via.placeholder.com/60',
-              width: 60,
-              height: 60,
-              fit: BoxFit.cover,
-              errorBuilder: (c, e, s) => const Icon(Icons.inventory_2),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(p['name'] ?? '',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 13),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 2),
-                Text('₹${(p['price'] ?? 0).toDouble().toStringAsFixed(2)}',
-                    style: TextStyle(
-                        color: AppColors.primary, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add_circle, color: AppColors.primary),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-class _CartItemRow extends StatefulWidget {
-  final Map<String, dynamic> item;
-  final VoidCallback onUpdate;
-  final VoidCallback onRemove;
+String _getStateFromAddress(String address) {
+  if (address.isEmpty) return '';
+  final pincodeMatch = RegExp(r'\b\d{6}\b').firstMatch(address);
+  if (pincodeMatch == null) return '';
 
-  const _CartItemRow({
-    required this.item,
-    required this.onUpdate,
-    required this.onRemove,
-  });
+  String pincode = pincodeMatch.group(0)!;
+  String prefix = pincode.substring(0, 2);
 
-  @override
-  State<_CartItemRow> createState() => _CartItemRowState();
+  // Comprehensive GST State Mapping
+  Map<String, String> stateMap = {
+    '01': 'Jammu & Kashmir (01)',
+    '02': 'Himachal Pradesh (02)',
+    '03': 'Punjab (03)',
+    '04': 'Chandigarh (04)',
+    '05': 'Uttarakhand (05)',
+    '06': 'Haryana (06)',
+    '07': 'Delhi (07)',
+    '08': 'Rajasthan (08)',
+    '09': 'Uttar Pradesh (09)',
+    '10': 'Bihar (10)',
+    '11': 'Sikkim (11)',
+    '12': 'Arunachal Pradesh (12)',
+    '13': 'Nagaland (13)',
+    '14': 'Manipur (14)',
+    '15': 'Mizoram (15)',
+    '16': 'Tripura (16)',
+    '17': 'Meghalaya (17)',
+    '18': 'Assam (18)',
+    '19': 'West Bengal (19)',
+    '20': 'Jharkhand (20)',
+    '21': 'Odisha (21)',
+    '22': 'Chhattisgarh (22)',
+    '23': 'Madhya Pradesh (23)',
+    '24': 'Gujarat (24)',
+    '25': 'Daman & Diu (25)',
+    '26': 'Dadra & Nagar Haveli (26)',
+    '27': 'Maharashtra (27)',
+    '29': 'Karnataka (29)',
+    '30': 'Goa (30)',
+    '31': 'Lakshadweep (31)',
+    '32': 'Kerala (32)',
+    '33': 'Tamil Nadu (33)',
+    '34': 'Puducherry (34)',
+    '35': 'Andaman & Nicobar (35)',
+    '36': 'Telangana (36)',
+    '37': 'Andhra Pradesh (37)',
+    '38': 'Ladakh (38)',
+  };
+
+  // Pincode range mapping (First 2 digits)
+  Map<String, String> pincodeMap = {
+    '11': '07', // Delhi
+    '12': '06', // Haryana
+    '13': '06', // Haryana
+    '14': '03', // Punjab
+    '15': '03', // Punjab
+    '16': '03', // Punjab
+    '17': '02', // Himachal
+    '18': '01', // J&K
+    '19': '01', // J&K
+    '20': '09', // UP
+    '21': '09', // UP
+    '22': '09', // UP
+    '23': '09', // UP
+    '24': '09', // UP
+    '25': '09', // UP
+    '26': '09', // UP
+    '27': '09', // UP
+    '28': '09', // UP
+    '30': '08', // Rajasthan
+    '31': '08', // Rajasthan
+    '32': '08', // Rajasthan
+    '33': '08', // Rajasthan
+    '34': '08', // Rajasthan
+    '36': '24', // Gujarat
+    '37': '24', // Gujarat
+    '38': '24', // Gujarat
+    '39': '24', // Gujarat
+    '40': '27', // Maharashtra
+    '41': '27', // Maharashtra
+    '42': '27', // Maharashtra
+    '43': '27', // Maharashtra
+    '44': '27', // Maharashtra
+    '45': '23', // MP
+    '46': '23', // MP
+    '47': '23', // MP
+    '48': '23', // MP
+    '49': '22', // Chhattisgarh
+    '50': '36', // Telangana
+    '51': '37', // Andhra
+    '52': '37', // Andhra
+    '53': '37', // Andhra
+    '56': '29', // Karnataka
+    '57': '29', // Karnataka
+    '58': '29', // Karnataka
+    '59': '29', // Karnataka
+    '60': '33', // Tamil Nadu
+    '61': '33', // Tamil Nadu
+    '62': '33', // Tamil Nadu
+    '63': '33', // Tamil Nadu
+    '64': '33', // Tamil Nadu
+    '67': '32', // Kerala
+    '68': '32', // Kerala
+    '69': '32', // Kerala
+    '70': '19', // West Bengal
+    '71': '19', // West Bengal
+    '72': '19', // West Bengal
+    '73': '19', // West Bengal
+    '74': '19', // West Bengal
+    '75': '21', // Odisha
+    '76': '21', // Odisha
+    '77': '21', // Odisha
+    '78': '18', // Assam
+    '79': '17', // Meghalaya (partly)
+    '80': '10', // Bihar
+    '81': '10', // Bihar
+    '82': '10', // Bihar
+    '83': '20', // Jharkhand
+    '84': '10', // Bihar
+    '85': '10', // Bihar
+  };
+
+  String? stateCode = pincodeMap[prefix];
+  if (stateCode == null) return '';
+
+  return stateMap[stateCode] ?? '';
 }
 
-class _CartItemRowState extends State<_CartItemRow> {
-  late TextEditingController _nameController;
-  late TextEditingController _priceController;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.item['name']);
-    _priceController =
-        TextEditingController(text: widget.item['price'].toString());
-  }
-
-  @override
-  void didUpdateWidget(_CartItemRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.item['name'] != _nameController.text &&
-        !_nameController.selection.isValid) {
-      _nameController.text = widget.item['name'];
-    }
-    if (widget.item['price'].toString() != _priceController.text &&
-        !_priceController.selection.isValid) {
-      _priceController.text = widget.item['price'].toString();
-    }
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _priceController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.network(
-              widget.item['image'] ?? 'https://via.placeholder.com/50',
-              width: 50,
-              height: 50,
-              fit: BoxFit.cover,
-              errorBuilder: (c, e, s) => const Icon(Icons.inventory_2),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: _nameController,
-                  onChanged: (val) {
-                    widget.item['name'] = val;
-                    widget.onUpdate();
-                  },
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 13),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                    hintText: 'Product Name',
-                  ),
-                ),
-                Row(
-                  children: [
-                    const Text('₹',
-                        style: TextStyle(color: Colors.grey, fontSize: 12)),
-                    SizedBox(
-                      width: 60,
-                      child: TextField(
-                        controller: _priceController,
-                        onChanged: (val) {
-                          widget.item['price'] = double.tryParse(val) ?? 0;
-                          widget.onUpdate();
-                        },
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        style:
-                            const TextStyle(color: Colors.grey, fontSize: 12),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
-                          hintText: '0.00',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Row(
-            children: [
-              IconButton(
-                onPressed: () {
-                  if (widget.item['quantity'] > 1) {
-                    widget.item['quantity'] -= 1;
-                    widget.onUpdate();
-                  } else {
-                    widget.onRemove();
-                  }
-                },
-                icon: const Icon(Icons.remove_circle_outline, size: 20),
-              ),
-              Text('${widget.item['quantity']}',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              IconButton(
-                onPressed: () {
-                  widget.item['quantity'] += 1;
-                  widget.onUpdate();
-                },
-                icon: const Icon(Icons.add_circle_outline, size: 20),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
+// Reusable widgets continue below...
 
 // ─── Small Reusable Widgets ─────────────────────────────────────
 
@@ -3384,26 +2548,28 @@ class _SourceIndicator extends StatelessWidget {
 }
 
 class _OrderStatsRow extends StatelessWidget {
-  final List<dynamic> orders;
+  final int total;
+  final int confirmed;
+  final int processing;
+  final int shipped;
+  final int completed;
+  final int cancelled;
   final String selectedStatus;
   final Function(String) onStatusChanged;
 
   const _OrderStatsRow({
-    required this.orders,
+    required this.total,
+    required this.confirmed,
+    required this.processing,
+    required this.shipped,
+    required this.completed,
+    required this.cancelled,
     required this.selectedStatus,
     required this.onStatusChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    final total = orders.length;
-    final processing = orders
-        .where((o) => o['status'] == 'Processing' || o['status'] == 'Pending')
-        .length;
-    final shipped = orders.where((o) => o['status'] == 'Shipped').length;
-    final completed = orders.where((o) => o['status'] == 'Completed').length;
-    final cancelled = orders.where((o) => o['status'] == 'Cancelled').length;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         int crossAxisCount = 5;
@@ -3430,6 +2596,14 @@ class _OrderStatsRow extends StatelessWidget {
               color: AppColors.primary,
               isActive: selectedStatus == 'All',
               onTap: () => onStatusChanged('All'),
+            ),
+            _StatBox(
+              label: 'Confirmed',
+              value: confirmed.toString(),
+              icon: Icons.check_circle_outline,
+              color: Colors.blueAccent,
+              isActive: selectedStatus == 'Confirmed',
+              onTap: () => onStatusChanged('Confirmed'),
             ),
             _StatBox(
               label: 'Processing',

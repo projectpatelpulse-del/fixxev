@@ -41,6 +41,283 @@ class _FranchiseDetailScreenState extends State<FranchiseDetailScreen>
     }
   }
 
+  Future<void> _allocateStock(String productId, int quantity) async {
+    try {
+      final List<dynamic> currentInvRaw = _franchise!['inventory'] ?? [];
+      final List<Map<String, dynamic>> currentInventory = [];
+
+      for (var item in currentInvRaw) {
+        if (item is Map) {
+          final pid =
+              item['product'] is Map ? item['product']['_id'] : item['product'];
+          currentInventory.add({
+            'product': pid,
+            'stock': item['stock'] ?? 0,
+          });
+        }
+      }
+
+      int existingIndex =
+          currentInventory.indexWhere((item) => item['product'] == productId);
+
+      if (existingIndex != -1) {
+        currentInventory[existingIndex]['stock'] =
+            (currentInventory[existingIndex]['stock'] ?? 0) + quantity;
+      } else {
+        currentInventory.add({
+          'product': productId,
+          'stock': quantity,
+        });
+      }
+
+      await _apiService
+          .updateStore(widget.franchiseId, {'inventory': currentInventory});
+      await _fetchDetails();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Stock allocated successfully!')),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error allocating stock: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to allocate stock: $e')),
+        );
+      }
+    }
+  }
+
+  void _showAllocateStockDialog({String? initialProductSearch}) {
+    String? selectedProductId;
+    dynamic selectedProduct;
+    String searchQuery = initialProductSearch ?? '';
+    final quantityController = TextEditingController(text: '10');
+    bool isSaving = false;
+    List<dynamic> allProducts = [];
+    bool isFetchingProducts = true;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setStateDialog) {
+          if (isFetchingProducts && allProducts.isEmpty) {
+            _apiService.getProducts(limit: 100).then((resp) {
+              if (ctx.mounted) {
+                setStateDialog(() {
+                  allProducts = resp['products'] ?? [];
+                  isFetchingProducts = false;
+                  // If we had an initial search, try to pre-select if exactly 1 match
+                  if (initialProductSearch != null &&
+                      selectedProductId == null) {
+                    final matches = allProducts.where((p) => p['name']
+                        .toString()
+                        .toLowerCase()
+                        .contains(initialProductSearch.toLowerCase()));
+                    if (matches.length == 1) {
+                      selectedProduct = matches.first;
+                      selectedProductId = matches.first['_id'];
+                    }
+                  }
+                });
+              }
+            }).catchError((e) {
+              if (ctx.mounted) setStateDialog(() => isFetchingProducts = false);
+            });
+          }
+
+          final filteredProducts = allProducts.where((p) {
+            final name = p['name']?.toString().toLowerCase() ?? '';
+            return name.contains(searchQuery.toLowerCase());
+          }).toList();
+
+          return AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            title: const Text('Allocate Stock',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            content: SizedBox(
+              width: 500,
+              child: isFetchingProducts
+                  ? const SizedBox(
+                      height: 200,
+                      child: Center(child: CircularProgressIndicator()))
+                  : SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (selectedProductId == null) ...[
+                            TextField(
+                              onChanged: (val) =>
+                                  setStateDialog(() => searchQuery = val),
+                              decoration: InputDecoration(
+                                hintText: 'Search product...',
+                                prefixIcon: const Icon(Icons.search),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              constraints: const BoxConstraints(maxHeight: 250),
+                              decoration: BoxDecoration(
+                                color: Colors.grey[50],
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.grey[200]!),
+                              ),
+                              child: filteredProducts.isEmpty
+                                  ? const Center(
+                                      child: Padding(
+                                      padding: EdgeInsets.all(24),
+                                      child: Text('No products found'),
+                                    ))
+                                  : ListView.builder(
+                                      shrinkWrap: true,
+                                      itemCount: filteredProducts.length,
+                                      itemBuilder: (context, index) {
+                                        final p = filteredProducts[index];
+                                        return ListTile(
+                                          leading: ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                            child: Image.network(
+                                              ApiService.getImageUrl(
+                                                  p['image']),
+                                              width: 36,
+                                              height: 36,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) =>
+                                                  const Icon(Icons.inventory_2),
+                                            ),
+                                          ),
+                                          title: Text(p['name'] ?? ''),
+                                          subtitle: Text('₹${p['price'] ?? 0}'),
+                                          trailing: const Icon(
+                                              Icons.add_circle_outline,
+                                              color: AppColors.primary),
+                                          onTap: () {
+                                            setStateDialog(() {
+                                              selectedProduct = p;
+                                              selectedProductId = p['_id'];
+                                            });
+                                          },
+                                        );
+                                      },
+                                    ),
+                            ),
+                          ] else ...[
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withOpacity(0.05),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: AppColors.primary.withOpacity(0.1)),
+                              ),
+                              child: Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(
+                                      ApiService.getImageUrl(
+                                          selectedProduct['image']),
+                                      width: 48,
+                                      height: 48,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const Icon(Icons.inventory_2),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(selectedProduct['name'] ?? '',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15)),
+                                        Text(
+                                            '₹${selectedProduct['price'] ?? 0}',
+                                            style: const TextStyle(
+                                                color: AppColors.primary,
+                                                fontWeight: FontWeight.w600)),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => setStateDialog(() {
+                                      selectedProductId = null;
+                                      selectedProduct = null;
+                                    }),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            TextField(
+                              controller: quantityController,
+                              keyboardType: TextInputType.number,
+                              decoration: InputDecoration(
+                                labelText: 'Quantity to Allocate',
+                                prefixIcon: const Icon(Icons.numbers),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel',
+                    style: TextStyle(color: AppColors.textGray)),
+              ),
+              ElevatedButton(
+                onPressed: (selectedProductId == null || isSaving)
+                    ? null
+                    : () async {
+                        setStateDialog(() => isSaving = true);
+                        final qty = int.tryParse(quantityController.text) ?? 0;
+                        if (qty <= 0) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            const SnackBar(
+                                content: Text('Please enter a valid quantity')),
+                          );
+                          setStateDialog(() => isSaving = false);
+                          return;
+                        }
+                        await _allocateStock(selectedProductId!, qty);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                child: isSaving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2))
+                    : const Text('Confirm Allocation'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _tabController.dispose();
@@ -663,7 +940,7 @@ class _FranchiseDetailScreenState extends State<FranchiseDetailScreen>
               const Text('Stock Details & Products',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               ElevatedButton.icon(
-                onPressed: () {},
+                onPressed: () => _showAllocateStockDialog(),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Allocate Stock'),
                 style: ElevatedButton.styleFrom(
@@ -714,13 +991,13 @@ class _FranchiseDetailScreenState extends State<FranchiseDetailScreen>
   }
 
   Widget _buildSuggestionChip(String label) {
-    return Chip(
+    return ActionChip(
       label: Text(label, style: const TextStyle(fontSize: 11)),
       backgroundColor: Colors.white,
       side: BorderSide(color: Colors.grey[200]!),
-      onDeleted: () {},
-      deleteIcon: const Icon(Icons.add_circle_outline,
+      avatar: const Icon(Icons.add_circle_outline,
           size: 16, color: AppColors.primary),
+      onPressed: () => _showAllocateStockDialog(initialProductSearch: label),
     );
   }
 

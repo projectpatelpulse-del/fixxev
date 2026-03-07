@@ -41,8 +41,8 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
 
   Future<void> _fetchCategories() async {
     try {
-      final cats = await _apiService.getCategories();
-      if (mounted) setState(() => _categories = cats);
+      final response = await _apiService.getCategories();
+      if (mounted) setState(() => _categories = response['categories'] ?? []);
     } catch (e) {
       debugPrint('Error loading categories: $e');
     }
@@ -51,13 +51,13 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
   Future<void> _fetchProducts() async {
     setState(() => _isLoading = true);
     try {
-      final data = await _apiService.getProducts(
+      final response = await _apiService.getProducts(
         categoryId: _selectedCategoryId,
         search: _searchQuery.isEmpty ? null : _searchQuery,
       );
       if (mounted) {
         setState(() {
-          _products = data;
+          _products = response['products'] ?? [];
           _isLoading = false;
         });
       }

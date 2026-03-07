@@ -25,6 +25,12 @@ const purchaseSchema = new mongoose.Schema({
     },
     purchaseDate: { type: Date, default: Date.now },
     notes: { type: String },
+    // New fields to store invoice/proforma custom details
+    invoiceDetails: {
+        type: Map,
+        of: mongoose.Schema.Types.Mixed,
+        default: {}
+    },
     createdAt: { type: Date, default: Date.now }
 });
 

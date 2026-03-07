@@ -50,30 +50,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Future<void> _fetchStats() async {
     try {
-      final productsData = await _api.getProducts(
+      final response = await _api.getProducts(
         onlyMyProducts: _onlyMyProducts, // Use the new _onlyMyProducts variable
       );
-
-      int inStockCount = 0;
-      int lowStockCount = 0;
-      int outOfStockCount = 0;
-
-      for (var p in productsData) {
-        final stock = p['stock'] ?? 0;
-        if (stock <= 0) {
-          outOfStockCount++;
-        } else if (stock < 30) {
-          lowStockCount++;
-        } else {
-          inStockCount++;
-        }
-      }
-
       setState(() {
-        _stats['totalProducts'] = productsData.length;
-        _stats['inStock'] = inStockCount;
-        _stats['lowStock'] = lowStockCount;
-        _stats['outOfStock'] = outOfStockCount;
+        _stats['totalProducts'] = response['total'] ?? 0;
+        _stats['inStock'] = response['availableProducts'] ?? 0;
+        _stats['lowStock'] = response['lowStockProducts'] ?? 0;
+        _stats['outOfStock'] = response['outOfStockProducts'] ?? 0;
         _isLoading = false;
       });
     } catch (e) {

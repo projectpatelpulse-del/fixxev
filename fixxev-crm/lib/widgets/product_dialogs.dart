@@ -35,8 +35,8 @@ class ProductDialogs {
     bool isSaving = false;
 
     // Load categories
-    api.getCategories().then((data) {
-      categories = data;
+    api.getCategories().then((response) {
+      categories = response['categories'] ?? [];
       isLoadingCats = false;
       // If we don't have a category assigned, but have categories, default to first?
       // Actually leave as is if already has one.
@@ -51,10 +51,10 @@ class ProductDialogs {
         return StatefulBuilder(builder: (context, setState) {
           // Trigger a rebuild when categories load
           if (isLoadingCats && categories.isEmpty) {
-            api.getCategories().then((data) {
+            api.getCategories().then((response) {
               if (ctx.mounted) {
                 setState(() {
-                  categories = data;
+                  categories = response['categories'] ?? [];
                   isLoadingCats = false;
                 });
               }

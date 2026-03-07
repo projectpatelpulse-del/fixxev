@@ -47,9 +47,13 @@ class _StockRequestsScreenState extends State<StockRequestsScreen> {
     setState(() => _isLoading = true);
     try {
       final stockRequests = await _api.getStockRequests();
-      final orders = await _api.getOrders();
-      final products = await _api.getProducts();
-      final categories = await _api.getCategories();
+      final ordersResponse = await _api.getOrders();
+      final productsResponse = await _api.getProducts();
+      final categoriesResponse = await _api.getCategories();
+
+      final orders = ordersResponse['orders'] ?? [];
+      final products = productsResponse['products'] ?? [];
+      final categories = categoriesResponse['categories'] ?? [];
 
       // Normalize Stock Requests
       final normalizedRequests = stockRequests.map((r) {
@@ -61,12 +65,12 @@ class _StockRequestsScreenState extends State<StockRequestsScreen> {
       // Normalize and filter Orders
       final normalizedOrders = orders.where((o) {
         if (_role == 'warehouse_admin') {
-          return o['type'] == 'Purchase' &&
+          return (o as Map)['type'] == 'Purchase' &&
               (o['warehouseId'] == _myWarehouseId ||
                   (o['warehouseId'] is Map &&
                       o['warehouseId']['_id'] == _myWarehouseId));
         }
-        return o['type'] == 'Purchase';
+        return (o as Map)['type'] == 'Purchase';
       }).map((o) {
         final Map<String, dynamic> order = Map<String, dynamic>.from(o);
         order['entryType'] = 'Order';

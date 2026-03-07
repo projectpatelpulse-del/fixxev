@@ -125,7 +125,7 @@ class PdfService {
     if (title.toUpperCase().contains('PROFORMA'))
       displayTitle = 'Proforma Invoice';
     else if (title.toUpperCase().contains('PURCHASE'))
-      displayTitle = 'Purchase Invoice';
+      displayTitle = 'Invoice';
     else if (title.toUpperCase().contains('ESTIMATE'))
       displayTitle = 'Estimate';
     else

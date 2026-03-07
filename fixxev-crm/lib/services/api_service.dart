@@ -134,18 +134,27 @@ class ApiService {
   }
 
   // --- Products ---
-  Future<List<dynamic>> getProducts(
-      {String? search,
-      String? categoryId,
-      bool onlyActive = false,
-      bool onlyMyProducts = false}) async {
+  Future<Map<String, dynamic>> getProducts({
+    String? search,
+    String? categoryId,
+    String? categoryName,
+    bool onlyActive = false,
+    bool onlyMyProducts = false,
+    int page = 1,
+    int limit = 20,
+  }) async {
     String url = '$baseUrl/new-products';
     List<String> params = [];
+    params.add('page=$page');
+    params.add('limit=$limit');
     if (search != null && search.isNotEmpty) {
       params.add('search=$search');
     }
     if (categoryId != null && categoryId.isNotEmpty) {
       params.add('categoryId=$categoryId');
+    }
+    if (categoryName != null && categoryName.isNotEmpty) {
+      params.add('categoryName=$categoryName');
     }
     if (onlyActive) {
       params.add('onlyActiveCategories=true');
@@ -160,7 +169,11 @@ class ApiService {
     final headers = await _getHeaders();
     final response = await http.get(Uri.parse(url), headers: headers);
     if (response.statusCode == 200) {
-      return json.decode(response.body);
+      final decoded = json.decode(response.body);
+      if (decoded is List) {
+        return {'products': decoded, 'total': decoded.length, 'page': 1};
+      }
+      return decoded;
     } else {
       throw Exception('Failed to load products');
     }
@@ -290,13 +303,18 @@ class ApiService {
   }
 
   // --- Orders ---
-  Future<List<dynamic>> getOrders() async {
+
+  Future<Map<String, dynamic>> getOrders({int page = 1, int limit = 20}) async {
     final response = await http.get(
-      Uri.parse('$baseUrl/orders'),
+      Uri.parse('$baseUrl/orders?page=$page&limit=$limit'),
       headers: await _getHeaders(),
     );
     if (response.statusCode == 200) {
-      return json.decode(response.body);
+      final decoded = json.decode(response.body);
+      if (decoded is List) {
+        return {'orders': decoded, 'total': decoded.length, 'page': 1};
+      }
+      return decoded;
     } else {
       throw Exception('Failed to load orders');
     }
@@ -427,10 +445,16 @@ class ApiService {
     }
   }
 
-  Future<List<dynamic>> getCategories() async {
-    final response = await http.get(Uri.parse('$baseUrl/categories'));
+  Future<Map<String, dynamic>> getCategories(
+      {int page = 1, int limit = 20}) async {
+    final response = await http
+        .get(Uri.parse('$baseUrl/categories?page=$page&limit=$limit'));
     if (response.statusCode == 200) {
-      return json.decode(response.body);
+      final decoded = json.decode(response.body);
+      if (decoded is List) {
+        return {'categories': decoded, 'total': decoded.length, 'page': 1};
+      }
+      return decoded;
     } else {
       throw Exception('Failed to load categories');
     }
@@ -553,6 +577,35 @@ class ApiService {
       return json.decode(response.body);
     } else {
       throw Exception('Failed to update warehouse: ${response.statusCode}');
+    }
+  }
+
+  Future<dynamic> saveInvoiceDetails(
+      String id, Map<String, dynamic> details) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/orders/$id/invoice-details'),
+      headers: await _getHeaders(),
+      body: json.encode(details),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to save invoice details: ${response.statusCode}');
+    }
+  }
+
+  Future<dynamic> savePurchaseInvoiceDetails(
+      String id, Map<String, dynamic> details) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/purchases/$id/invoice-details'),
+      headers: await _getHeaders(),
+      body: json.encode(details),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception(
+          'Failed to save purchase invoice details: ${response.statusCode}');
     }
   }
 

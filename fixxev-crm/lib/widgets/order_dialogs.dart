@@ -386,6 +386,8 @@ class OrderDialogs {
       case 'Delivered':
       case 'Completed':
         return AppColors.secondary;
+      case 'Confirmed':
+        return Colors.blue;
       case 'Processing':
       case 'Pending':
         return Colors.orange;

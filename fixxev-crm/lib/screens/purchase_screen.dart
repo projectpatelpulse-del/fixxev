@@ -46,8 +46,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
 
   Future<void> _fetchCategories() async {
     try {
-      final cats = await _api.getCategories();
-      setState(() => _categories = cats);
+      final response = await _api.getCategories();
+      setState(() => _categories = response['categories'] ?? []);
     } catch (e) {
       debugPrint('Error fetching categories: $e');
     }
@@ -55,8 +55,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
 
   Future<void> _fetchProducts() async {
     try {
-      final products = await _api.getProducts();
-      setState(() => _allProducts = products);
+      final response = await _api.getProducts();
+      setState(() => _allProducts = response['products'] ?? []);
     } catch (e) {
       debugPrint('Error fetching products: $e');
     }
@@ -942,38 +942,83 @@ class _PurchaseScreenState extends State<PurchaseScreen>
 
   Future<void> _showInvoiceDetailsDialog(Map<String, dynamic> purchase,
       {String invoiceType = 'All'}) async {
-    final nameController =
-        TextEditingController(text: purchase['supplierName'] ?? '');
+    final invoiceDetailsMap = purchase['invoiceDetails'] is Map
+        ? purchase['invoiceDetails'] as Map<String, dynamic>
+        : null;
+
+    final invoiceDetails = invoiceDetailsMap?[invoiceType] is Map
+        ? invoiceDetailsMap![invoiceType] as Map<String, dynamic>
+        : null;
+
+    final nameController = TextEditingController(
+        text: invoiceDetails?['name'] ?? purchase['supplierName'] ?? '');
     final emailController = TextEditingController(
-        text: purchase['supplierEmail'] ??
+        text: invoiceDetails?['email'] ??
+            purchase['supplierEmail'] ??
             purchase['companyName'] ??
             'supplier@email.com');
-    final phoneController =
-        TextEditingController(text: purchase['supplierPhone'] ?? '');
-    final discountController = TextEditingController(text: '0');
-    final designationController =
-        TextEditingController(text: 'Managing Director');
+    final phoneController = TextEditingController(
+        text: invoiceDetails?['phone'] != null
+            ? invoiceDetails!['phone'].toString().replaceAll('+91 ', '')
+            : purchase['supplierPhone'] ?? '');
+    final discountController = TextEditingController(
+        text: invoiceDetails?['discountAmount']?.toString() ?? '0');
+    final designationController = TextEditingController(
+        text: invoiceDetails?['designation'] ?? 'Managing Director');
     final addressController = TextEditingController(
-        text: purchase['supplierAddress'] ??
+        text: invoiceDetails?['address'] ??
+            purchase['supplierAddress'] ??
             purchase['companyName'] ??
             'No Address Provided');
-    final customerGstController =
-        TextEditingController(text: purchase['gstNumber'] ?? '');
-    final invoiceNumberController =
-        TextEditingController(text: purchase['purchaseId'] ?? '');
+    final customerGstController = TextEditingController(
+        text: invoiceDetails?['customerGst'] ?? purchase['gstNumber'] ?? '');
+    final invoiceNumberController = TextEditingController(
+        text: invoiceDetails?['invoiceNumber'] ?? purchase['purchaseId'] ?? '');
 
     final items = (purchase['items'] as List<dynamic>?) ?? [];
-    final priceControllers = items.map((item) {
-      return TextEditingController(text: item['unitCost']?.toString() ?? '0');
+    final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
+
+    final priceControllers = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final item = entry.value;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
+      return TextEditingController(
+          text: customItem?['price']?.toString() ??
+              item['unitCost']?.toString() ??
+              '0');
     }).toList();
-    final taxControllers = items.map((item) {
-      return TextEditingController(text: '0');
+
+    final taxControllers = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
+      return TextEditingController(
+          text: customItem?['taxPercent']?.toString() ?? '0');
     }).toList();
-    final qtyControllers = items.map((item) {
-      return TextEditingController(text: item['quantity']?.toString() ?? '1');
+
+    final qtyControllers = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final item = entry.value;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
+      return TextEditingController(
+          text: customItem?['quantity']?.toString() ??
+              item['quantity']?.toString() ??
+              '1');
     }).toList();
-    final hsnControllers = items.map((item) {
-      return TextEditingController(text: item['hsn'] ?? '8512');
+
+    final hsnControllers = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final item = entry.value;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
+      return TextEditingController(
+          text: customItem?['hsnCode'] ?? item['hsn'] ?? '8512');
     }).toList();
 
     return showDialog(
@@ -1327,6 +1372,79 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             style: TextStyle(
                                 color: AppColors.textGray,
                                 fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          final details = {
+                            'invoiceNumber': invoiceNumberController.text,
+                            'discountAmount':
+                                double.tryParse(discountController.text) ?? 0.0,
+                            'name': nameController.text,
+                            'designation': designationController.text,
+                            'email': emailController.text,
+                            'phone': phoneController.text,
+                            'address': addressController.text,
+                            'customerGst': customerGstController.text.isEmpty
+                                ? null
+                                : customerGstController.text,
+                            'customItems': List.generate(items.length, (idx) {
+                              return {
+                                'productId': items[idx]['productId'] ?? '',
+                                'name': items[idx]['name'] ?? '',
+                                'hsnCode': hsnControllers[idx].text,
+                                'quantity':
+                                    int.tryParse(qtyControllers[idx].text) ?? 1,
+                                'price': double.tryParse(
+                                        priceControllers[idx].text) ??
+                                    0.0,
+                                'taxPercent':
+                                    double.tryParse(taxControllers[idx].text) ??
+                                        0.0,
+                              };
+                            }),
+                          };
+
+                          try {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text('Saving details...')),
+                            );
+                            await _api
+                                .savePurchaseInvoiceDetails(purchase['_id'], {
+                              'invoiceType': invoiceType,
+                              'details': details,
+                            });
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Saved successfully!'),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                            _fetchPurchaseHistory(); // Refresh table
+                          } catch (e) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to save: $e'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blueGrey,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 16),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          elevation: 0,
+                        ),
+                        icon: const Icon(Icons.save, size: 20),
+                        label: const Text('Save Fields',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(width: 12),
                       ElevatedButton.icon(

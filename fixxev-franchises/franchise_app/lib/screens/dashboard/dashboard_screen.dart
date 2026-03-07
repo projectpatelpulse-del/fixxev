@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:franchise_app/core/api_service.dart';
 import 'package:franchise_app/core/app_colors.dart';
+import 'package:franchise_app/core/socket_service.dart';
 import 'package:franchise_app/screens/notifications/notifications_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,6 +18,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final Dio _dio = Dio(BaseOptions(baseUrl: ApiService().baseUrl));
+  StreamSubscription? _inventorySubscription;
   Map<String, dynamic>? _dashboardData;
   bool _isLoading = true;
   final PageController _pageController = PageController(viewportFraction: 0.85);
@@ -24,6 +27,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _loadDashboardData();
+    _inventorySubscription = SocketService().inventoryUpdateStream.listen(
+      (_) => _loadDashboardData(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _inventorySubscription?.cancel();
+    _pageController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadDashboardData() async {

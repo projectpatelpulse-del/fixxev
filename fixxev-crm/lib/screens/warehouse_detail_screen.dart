@@ -41,7 +41,8 @@ class _WarehouseDetailScreenState extends State<WarehouseDetailScreen>
       // Fetch both Stock Requests and Orders
       final stockRequests =
           await _api.getStockRequests(warehouseId: warehouseId);
-      final allOrders = await _api.getOrders();
+      final ordersResponse = await _api.getOrders();
+      final allOrders = ordersResponse['orders'] ?? [];
 
       // Normalize Stock Requests
       final normalizedRequests = stockRequests.map((r) {
@@ -52,7 +53,7 @@ class _WarehouseDetailScreenState extends State<WarehouseDetailScreen>
 
       // Normalize and filter Orders for this warehouse
       final normalizedOrders = allOrders.where((o) {
-        final oId = o['warehouseId'] is Map
+        final oId = (o as Map)['warehouseId'] is Map
             ? o['warehouseId']['_id']
             : o['warehouseId'];
         return o['type'] == 'Purchase' && oId == warehouseId;

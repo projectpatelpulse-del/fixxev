@@ -106,5 +106,23 @@ router.get('/', auth, async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
+// Save Invoice Details
+router.put('/:id/invoice-details', auth, async (req, res) => {
+    try {
+        const purchase = await Purchase.findById(req.params.id);
+        if (!purchase) return res.status(404).json({ message: 'Purchase not found' });
+
+        const { invoiceType, details } = req.body;
+        if (!purchase.invoiceDetails) {
+            purchase.invoiceDetails = new Map();
+        }
+        purchase.invoiceDetails.set(invoiceType, details);
+        await purchase.save();
+
+        res.json(purchase);
+    } catch (err) {
+        res.status(400).json({ message: err.message });
+    }
+});
 
 module.exports = router;
