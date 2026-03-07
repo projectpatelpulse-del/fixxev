@@ -8,6 +8,14 @@ class ApiService {
     const envUrl = String.fromEnvironment('API_URL');
     if (envUrl.isNotEmpty) return envUrl;
 
+    // Check if we are running on the actual domain even in debug mode
+    if (kIsWeb) {
+      final host = Uri.base.host;
+      if (host.contains('fixxev.in') || host.contains('vercel.app')) {
+        return 'https://api.fixxev.in/api';
+      }
+    }
+
     if (kDebugMode) {
       // Use localhost for local development if running backend locally
       return 'http://localhost:5001/api';

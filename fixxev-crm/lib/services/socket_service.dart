@@ -7,12 +7,17 @@ class SocketService {
   String get _baseUrl {
     const envUrl = String.fromEnvironment('API_URL');
     if (envUrl.isNotEmpty) {
-      // API_URL usually includes /api, we need just the domain for socket
       return envUrl.replaceAll('/api', '');
     }
 
+    if (kIsWeb) {
+      final host = Uri.base.host;
+      if (host.contains('fixxev.in') || host.contains('vercel.app')) {
+        return 'https://api.fixxev.in';
+      }
+    }
+
     if (kDebugMode) {
-      // Use local backend URL for socket connection in debug mode
       return 'http://localhost:5001';
     }
 

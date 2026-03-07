@@ -299,7 +299,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   borderRadius: BorderRadius.all(Radius.elliptical(250, 100)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
+                      color: Colors.black.withOpacity(0.05),
                       blurRadius: 40,
                       spreadRadius: 10,
                       offset: const Offset(
@@ -495,7 +495,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       decoration: BoxDecoration(
         color: isActive
             ? _pages[_currentPage].color
-            : AppColors.textMuted.withValues(alpha: 0.3),
+            : AppColors.textMuted.withOpacity(0.3),
         borderRadius: BorderRadius.circular(4),
       ),
     );
@@ -523,7 +523,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: accentColor.withValues(alpha: 0.3),
+              color: accentColor.withOpacity(0.3),
               blurRadius: 15,
               offset: const Offset(0, 8),
             ),

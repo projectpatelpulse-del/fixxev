@@ -705,10 +705,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
           Text(
             _selectedCategoryId == null
                 ? 'All Spare Parts'
-                : _categories.firstWhere(
-                    (c) => c['_id'] == _selectedCategoryId,
-                    orElse: () => {'name': 'Products'},
-                  )['name'],
+                : (_categories
+                          .where(
+                            (c) => (c['_id'] ?? c['id']) == _selectedCategoryId,
+                          )
+                          .isNotEmpty
+                      ? _categories.firstWhere(
+                          (c) => (c['_id'] ?? c['id']) == _selectedCategoryId,
+                        )['name']
+                      : 'Spare Parts'),
             style: AppTextStyles.heading2.copyWith(
               fontSize: 24,
               color: AppColors.textDark,

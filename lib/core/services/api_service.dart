@@ -18,6 +18,14 @@ class ApiService {
     const envUrl = String.fromEnvironment('API_URL');
     if (envUrl.isNotEmpty) return envUrl;
 
+    // Check if we are running on the actual domain even in debug mode
+    if (kIsWeb) {
+      final host = Uri.base.host;
+      if (host.contains('fixxev.in') || host.contains('vercel.app')) {
+        return 'https://api.fixxev.in/api';
+      }
+    }
+
     // Priority 2: Use local backend if in debug mode on web/local
     if (kDebugMode) {
       if (kIsWeb) return 'http://localhost:5001/api';
@@ -78,6 +86,9 @@ class ApiService {
   Future<List<dynamic>> getCategories() async {
     try {
       final response = await _dio.get('/categories');
+      if (response.data is Map) {
+        return (response.data['categories'] as List?) ?? [];
+      }
       return response.data;
     } catch (e) {
       throw Exception('Failed to load categories: $e');
@@ -99,6 +110,9 @@ class ApiService {
         '/new-products',
         queryParameters: queryParams,
       );
+      if (response.data is Map) {
+        return (response.data['products'] as List?) ?? [];
+      }
       return response.data;
     } catch (e) {
       throw Exception('Failed to load new products: $e');
@@ -121,7 +135,10 @@ class ApiService {
         '/new-products',
         queryParameters: {'limit': 8},
       );
-      return response.data;
+      if (response.data is Map) {
+        return (response.data['products'] as List?) ?? [];
+      }
+      return response.data is List ? response.data : [];
     } catch (e) {
       return [];
     }

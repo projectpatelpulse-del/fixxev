@@ -101,7 +101,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
                 borderRadius: BorderRadius.circular(1),
                 child: LinearProgressIndicator(
                   value: value,
-                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  backgroundColor: Colors.white.withOpacity(0.2),
                   valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
                   minHeight: 2,
                 ),
@@ -299,9 +299,14 @@ class _DashboardHeaderState extends State<DashboardHeader> {
         return Row(
           children: [
             if (isMobile)
-              IconButton(
-                icon: const Icon(Icons.menu, color: AppColors.textBlack),
-                onPressed: () => Scaffold.of(context).openDrawer(),
+              Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: IconButton(
+                  icon: const Icon(Icons.menu, color: AppColors.textBlack),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                  constraints: const BoxConstraints(),
+                  padding: EdgeInsets.zero,
+                ),
               ),
             if (!isMobile)
               Expanded(
@@ -326,18 +331,18 @@ class _DashboardHeaderState extends State<DashboardHeader> {
                   ],
                 ),
               ),
-            if (isMobile) const Spacer(),
+
             if (widget.showSearch)
               Expanded(
-                flex: isMobile ? 3 : 1,
+                flex: isMobile ? 2 : 1,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 600),
                   child: TextField(
                     onChanged: widget.onSearch,
                     decoration: InputDecoration(
-                      hintText: 'Search anything...',
+                      hintText: isMobile ? 'Search...' : 'Search anything...',
                       prefixIcon: const Icon(Icons.search,
-                          color: AppColors.textGray, size: 20),
+                          color: AppColors.textGray, size: 18),
                       filled: true,
                       fillColor: AppColors.cardBackground,
                       border: OutlineInputBorder(
@@ -346,12 +351,14 @@ class _DashboardHeaderState extends State<DashboardHeader> {
                       ),
                       contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     ),
+                    style: const TextStyle(fontSize: 13),
                   ),
                 ),
               )
             else if (!isMobile)
               const Spacer(),
-            const SizedBox(width: 16),
+
+            const SizedBox(width: 8),
 
             // Notification Icon
             StreamBuilder<List<dynamic>>(
@@ -432,7 +439,7 @@ class _DashboardHeaderState extends State<DashboardHeader> {
                   children: [
                     CircleAvatar(
                       radius: 18,
-                      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                      backgroundColor: AppColors.primary.withOpacity(0.1),
                       backgroundImage: hasProfileImage
                           ? NetworkImage(profileImage.toString())
                           : null,
