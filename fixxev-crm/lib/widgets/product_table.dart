@@ -9,8 +9,14 @@ class ProductTable extends StatefulWidget {
   final String? searchQuery;
   final String? statusFilter;
   final String? initialCategory;
-  const ProductTable(
-      {super.key, this.searchQuery, this.statusFilter, this.initialCategory});
+  final String? categoryId;
+  const ProductTable({
+    super.key,
+    this.searchQuery,
+    this.statusFilter,
+    this.initialCategory,
+    this.categoryId,
+  });
 
   @override
   State<ProductTable> createState() => _ProductTableState();
@@ -26,6 +32,7 @@ class _ProductTableState extends State<ProductTable> {
   // Local filter state
   String _sortBy = 'Newest';
   String _selectedCategory = 'All Categories';
+  String? _selectedCategoryId;
   String _localSearchQuery = '';
   String _localStatusFilter = 'All';
   bool _onlyMyProducts = false;
@@ -44,6 +51,7 @@ class _ProductTableState extends State<ProductTable> {
     _localSearchQuery = widget.searchQuery ?? '';
     _localStatusFilter = widget.statusFilter ?? 'All';
     _selectedCategory = widget.initialCategory ?? 'All Categories';
+    _selectedCategoryId = widget.categoryId;
     _searchController = TextEditingController(text: _localSearchQuery);
     _initialize();
   }
@@ -105,17 +113,27 @@ class _ProductTableState extends State<ProductTable> {
     }
 
     try {
+      debugPrint(
+          'Fetching products: catName=$_selectedCategory, catId=$_selectedCategoryId, search=$_localSearchQuery');
       final response = await _apiService.getProducts(
         onlyMyProducts: _onlyMyProducts,
         search: _localSearchQuery,
-        categoryName:
-            _selectedCategory == 'All Categories' ? null : _selectedCategory,
+        categoryId: _selectedCategoryId,
+        categoryName: (_selectedCategoryId == null &&
+                _selectedCategory != 'All Categories')
+            ? _selectedCategory
+            : null,
         page: _currentPage,
-        limit: _limit,
+        limit: (_selectedCategoryId != null ||
+                _selectedCategory != 'All Categories')
+            ? 500
+            : _limit,
       );
 
       final List<dynamic> newProducts = response['products'] ?? [];
       final int total = response['total'] ?? 0;
+      debugPrint(
+          'Fetch results: total=$total, returnedLength=${newProducts.length}');
 
       if (mounted) {
         setState(() {
@@ -190,10 +208,21 @@ class _ProductTableState extends State<ProductTable> {
 
     // Filter by Category
     if (_selectedCategory != 'All Categories') {
-      filtered = filtered
-          .where((p) =>
-              (p['categoryName'] ?? 'Uncategorized') == _selectedCategory)
-          .toList();
+      if (_selectedCategoryId != null) {
+        filtered = filtered.where((p) {
+          final catId = (p['categoryId'] ??
+                  (p['category'] is Map
+                      ? (p['category']['_id'] ?? p['category']['id'])
+                      : p['category']))
+              ?.toString();
+          return catId == _selectedCategoryId;
+        }).toList();
+      } else {
+        filtered = filtered
+            .where((p) =>
+                (p['categoryName'] ?? 'Uncategorized') == _selectedCategory)
+            .toList();
+      }
     }
 
     // Sort
@@ -452,6 +481,17 @@ class _ProductTableState extends State<ProductTable> {
             if (newValue != null) {
               setState(() {
                 _selectedCategory = newValue;
+                // Update _selectedCategoryId to match the name
+                if (newValue == 'All Categories') {
+                  _selectedCategoryId = null;
+                } else {
+                  final catItem = _realCategories.firstWhere(
+                    (c) => c['name'] == newValue,
+                    orElse: () => null,
+                  );
+                  _selectedCategoryId =
+                      catItem != null ? catItem['_id']?.toString() : null;
+                }
                 _fetchProducts();
               });
             }

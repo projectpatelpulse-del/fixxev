@@ -399,6 +399,15 @@ class PdfService {
                   pw.Text(_amountToWords(total),
                       style: pw.TextStyle(
                           font: font, fontSize: 10, color: textGray)),
+                  if (data['accountDetails'] != null &&
+                      data['accountDetails'].toString().isNotEmpty) ...[
+                    pw.SizedBox(height: 15),
+                    pw.Text('Account Details',
+                        style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                    pw.Text(data['accountDetails'],
+                        style: pw.TextStyle(
+                            font: font, fontSize: 9, color: textGray)),
+                  ],
                   pw.SizedBox(height: 15),
                   pw.Text('Terms And Conditions',
                       style: pw.TextStyle(font: fontBold, fontSize: 10)),

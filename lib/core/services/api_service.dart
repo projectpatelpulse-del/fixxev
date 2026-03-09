@@ -85,7 +85,10 @@ class ApiService {
   // --- New Products System ---
   Future<List<dynamic>> getCategories() async {
     try {
-      final response = await _dio.get('/categories');
+      final response = await _dio.get(
+        '/categories',
+        queryParameters: {'limit': 1000},
+      );
       if (response.data is Map) {
         return (response.data['categories'] as List?) ?? [];
       }

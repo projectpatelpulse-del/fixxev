@@ -926,6 +926,7 @@ class CategoryCard extends StatelessWidget {
             MaterialPageRoute(
               builder: (context) => CategoryProductsScreen(
                 categoryName: data['name'],
+                categoryId: data['_id']?.toString(),
               ),
             ),
           );

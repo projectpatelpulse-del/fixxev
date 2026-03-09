@@ -27,6 +27,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   final _companyController = TextEditingController();
   final _gstController = TextEditingController();
   final _notesController = TextEditingController();
+  final _accountDetailsController = TextEditingController(
+      text: 'Bank Name: \nAccount Number: \nIFSC Code: \nAccount Name: ');
   List<Map<String, dynamic>> _selectedItems = [];
   List<dynamic> _allProducts = [];
   List<dynamic> _categories = [];
@@ -507,6 +509,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         'totalAmount': total,
         'paymentStatus': _paymentStatus,
         'notes': _notesController.text,
+        'accountDetails': _accountDetailsController.text,
       };
 
       await _api.recordPurchase(purchaseData);
@@ -524,6 +527,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         _companyController.clear();
         _gstController.clear();
         _notesController.clear();
+        _accountDetailsController.text =
+            'Bank Name: \nAccount Number: \nIFSC Code: \nAccount Name: ';
         _tabController.animateTo(1); // Switch to history
       });
       _fetchPurchaseHistory();
@@ -662,6 +667,15 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                         labelText: 'Notes/Reference',
                         border: OutlineInputBorder()),
                     maxLines: 2,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _accountDetailsController,
+                    decoration: const InputDecoration(
+                        labelText: 'Account Details',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.account_balance_outlined)),
+                    maxLines: 4,
                   ),
                 ],
               ),
@@ -884,6 +898,32 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             style:
                                 const TextStyle(fontStyle: FontStyle.italic)),
                       ),
+                    if (p['accountDetails'] != null &&
+                        p['accountDetails'].toString().isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Account Details',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                            fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withOpacity(0.05),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                              color: AppColors.primary.withOpacity(0.15)),
+                        ),
+                        child: Text(
+                          p['accountDetails'],
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textBlack),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -974,6 +1014,15 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         text: invoiceDetails?['customerGst'] ?? purchase['gstNumber'] ?? '');
     final invoiceNumberController = TextEditingController(
         text: invoiceDetails?['invoiceNumber'] ?? purchase['purchaseId'] ?? '');
+    // Account Details - 4 separate fields
+    final bankNameController =
+        TextEditingController(text: invoiceDetails?['bankName'] ?? '');
+    final accountNumberController =
+        TextEditingController(text: invoiceDetails?['accountNumber'] ?? '');
+    final ifscCodeController =
+        TextEditingController(text: invoiceDetails?['ifscCode'] ?? '');
+    final accountNameController =
+        TextEditingController(text: invoiceDetails?['accountName'] ?? '');
 
     final items = (purchase['items'] as List<dynamic>?) ?? [];
     final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
@@ -1207,6 +1256,55 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             ),
                           ],
                         ),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Account Details',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textBlack,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildDialogField(
+                                controller: bankNameController,
+                                label: 'Bank Name',
+                                icon: Icons.account_balance_outlined,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _buildDialogField(
+                                controller: accountNameController,
+                                label: 'Account Name',
+                                icon: Icons.person_outline,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildDialogField(
+                                controller: accountNumberController,
+                                label: 'Account Number',
+                                icon: Icons.pin_outlined,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _buildDialogField(
+                                controller: ifscCodeController,
+                                label: 'IFSC Code',
+                                icon: Icons.code_outlined,
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 32),
                         const Row(
                           children: [
@@ -1388,6 +1486,20 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             'customerGst': customerGstController.text.isEmpty
                                 ? null
                                 : customerGstController.text,
+                            'bankName': bankNameController.text,
+                            'accountNumber': accountNumberController.text,
+                            'ifscCode': ifscCodeController.text,
+                            'accountName': accountNameController.text,
+                            'accountDetails': [
+                              if (bankNameController.text.isNotEmpty)
+                                'Bank Name: ${bankNameController.text}',
+                              if (accountNameController.text.isNotEmpty)
+                                'Account Name: ${accountNameController.text}',
+                              if (accountNumberController.text.isNotEmpty)
+                                'Account No: ${accountNumberController.text}',
+                              if (ifscCodeController.text.isNotEmpty)
+                                'IFSC Code: ${ifscCodeController.text}',
+                            ].join('\n'),
                             'customItems': List.generate(items.length, (idx) {
                               return {
                                 'productId': items[idx]['productId'] ?? '',
@@ -1473,6 +1585,16 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                                 hsnControllers.map((c) => c.text).toList(),
                             customerGst: customerGstController.text,
                             invoiceNumber: invoiceNumberController.text,
+                            accountDetails: [
+                              if (bankNameController.text.isNotEmpty)
+                                'Bank Name: ${bankNameController.text}',
+                              if (accountNameController.text.isNotEmpty)
+                                'Account Name: ${accountNameController.text}',
+                              if (accountNumberController.text.isNotEmpty)
+                                'Account No: ${accountNumberController.text}',
+                              if (ifscCodeController.text.isNotEmpty)
+                                'IFSC Code: ${ifscCodeController.text}',
+                            ].join('\n'),
                           );
                         },
                         style: ElevatedButton.styleFrom(
@@ -1561,7 +1683,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
       List<int>? customQuantities,
       List<String>? customHsnCodes,
       String? customerGst,
-      String? invoiceNumber}) async {
+      String? invoiceNumber,
+      String? accountDetails}) async {
     try {
       final items = (purchase['items'] as List<dynamic>?) ?? [];
       double subtotal = 0;
@@ -1612,6 +1735,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         'subtotal': subtotal.toStringAsFixed(2),
         'discount': discount.toStringAsFixed(2),
         'totalAmount': total.toStringAsFixed(2),
+        'accountDetails': accountDetails,
         'items': pdfItems,
       };
 

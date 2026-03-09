@@ -16,7 +16,10 @@ router.get('/', optionalAuth, async (req, res) => {
         const { categoryId, categoryName, search, onlyActiveCategories, onlyMyProducts } = req.query;
         let query = {};
 
-        if (categoryId) {
+        const mongoose = require('mongoose');
+        if (categoryId && mongoose.Types.ObjectId.isValid(categoryId)) {
+            query.categoryId = new mongoose.Types.ObjectId(categoryId);
+        } else if (categoryId) {
             query.categoryId = categoryId;
         } else if (categoryName) {
             query.categoryName = categoryName;

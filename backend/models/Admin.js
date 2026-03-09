@@ -6,6 +6,8 @@ const AdminSchema = new mongoose.Schema({
     email: { type: String, required: true, unique: true, default: 'admin@fixxev.com' },
     password: { type: String, required: true },
     profileImage: { type: String, default: '' },
+    phone: { type: String, default: '+91 98765 43210' },
+    address: { type: String, default: 'Sector 44, Gurugram, Haryana, India' },
     role: {
         type: String,
         enum: ['super_admin', 'warehouse_admin', 'franchise_admin'],

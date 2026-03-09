@@ -156,13 +156,13 @@ class ApiService {
     params.add('page=$page');
     params.add('limit=$limit');
     if (search != null && search.isNotEmpty) {
-      params.add('search=$search');
+      params.add('search=${Uri.encodeComponent(search)}');
     }
     if (categoryId != null && categoryId.isNotEmpty) {
-      params.add('categoryId=$categoryId');
+      params.add('categoryId=${Uri.encodeComponent(categoryId)}');
     }
     if (categoryName != null && categoryName.isNotEmpty) {
-      params.add('categoryName=$categoryName');
+      params.add('categoryName=${Uri.encodeComponent(categoryName)}');
     }
     if (onlyActive) {
       params.add('onlyActiveCategories=true');

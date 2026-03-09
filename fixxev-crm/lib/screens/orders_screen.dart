@@ -455,34 +455,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
         text: invoiceDetails?['designation'] ?? 'Managing Director');
     final addressController =
         TextEditingController(text: invoiceDetails?['address'] ?? autoAddress);
-    String initialPlaceOfSupply =
-        invoiceDetails?['placeOfSupply'] ?? autoPlaceOfSupply;
-    // Strictly override 'Haryana (06)' if it's a default and address is empty
-    if (initialPlaceOfSupply == 'Haryana (06)' && autoAddress.isEmpty) {
-      initialPlaceOfSupply = '';
-    }
-
-    final placeOfSupplyController =
-        TextEditingController(text: initialPlaceOfSupply);
-
-    // Dynamic Autofill Listener (Pincode based)
-    addressController.addListener(() {
-      final extractedState = _getStateFromAddress(addressController.text);
-      if (extractedState.isNotEmpty) {
-        placeOfSupplyController.text = extractedState;
-      }
-    });
 
     final customerGstController =
         TextEditingController(text: invoiceDetails?['customerGst'] ?? autoGst);
-    final validityController =
-        TextEditingController(text: invoiceDetails?['validity'] ?? '15 Days');
-    final paymentTermsController = TextEditingController(
-        text: invoiceDetails?['paymentTerms'] ??
-            '1. 100% Advance Payment.\n2. Payment should be made via Bank Transfer.');
-    final declarationController = TextEditingController(
-        text: invoiceDetails?['declaration'] ??
-            'We declare that this proforma invoice shows the actual price of the goods described and that all particulars are true and correct. This is a computer-generated document and does not require a physical signature.');
+
+    // Account Details - 4 separate fields
+    final bankNameController =
+        TextEditingController(text: invoiceDetails?['bankName'] ?? '');
+    final accountNumberController =
+        TextEditingController(text: invoiceDetails?['accountNumber'] ?? '');
+    final ifscCodeController =
+        TextEditingController(text: invoiceDetails?['ifscCode'] ?? '');
+    final accountNameController =
+        TextEditingController(text: invoiceDetails?['accountName'] ?? '');
     final invoiceIdController = TextEditingController(
         text: invoiceDetails?['invoiceNumber'] ?? order['orderId'] ?? '');
 
@@ -721,63 +706,82 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             ),
                           ],
                         ),
-                        if (invoiceType != 'Purchase Invoice') ...[
-                          const SizedBox(height: 32),
-                          const Text(
-                            'Business Details',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              color: AppColors.textBlack,
-                            ),
+
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Account Details',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppColors.textBlack,
                           ),
-                          const SizedBox(height: 16),
-                          if (isDesktop)
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildDialogField(
-                                    controller: placeOfSupplyController,
-                                    label: 'Place of Supply',
-                                    icon: Icons.location_on_outlined,
-                                  ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: bankNameController,
+                                  label: 'Bank Name',
+                                  icon: Icons.account_balance_outlined,
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: _buildDialogField(
-                                    controller: validityController,
-                                    label: 'Quote Validity',
-                                    icon: Icons.timer_outlined,
-                                  ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: accountNameController,
+                                  label: 'Account Name',
+                                  icon: Icons.person_outline,
                                 ),
-                              ],
-                            )
-                          else ...[
-                            _buildDialogField(
-                              controller: placeOfSupplyController,
-                              label: 'Place of Supply',
-                              icon: Icons.location_on_outlined,
-                            ),
-                            const SizedBox(height: 16),
-                            _buildDialogField(
-                              controller: validityController,
-                              label: 'Quote Validity',
-                              icon: Icons.timer_outlined,
-                            ),
-                          ],
-                          const SizedBox(height: 16),
+                              ),
+                            ],
+                          )
+                        else ...[
                           _buildDialogField(
-                            controller: paymentTermsController,
-                            label: 'Payment Terms',
-                            icon: Icons.gavel_outlined,
-                            maxLines: 2,
+                            controller: bankNameController,
+                            label: 'Bank Name',
+                            icon: Icons.account_balance_outlined,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                           _buildDialogField(
-                            controller: declarationController,
-                            label: 'Declaration',
-                            icon: Icons.description_outlined,
-                            maxLines: 3,
+                            controller: accountNameController,
+                            label: 'Account Name',
+                            icon: Icons.person_outline,
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        if (isDesktop)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: accountNumberController,
+                                  label: 'Account Number',
+                                  icon: Icons.pin_outlined,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: _buildDialogField(
+                                  controller: ifscCodeController,
+                                  label: 'IFSC Code',
+                                  icon: Icons.code_outlined,
+                                ),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _buildDialogField(
+                            controller: accountNumberController,
+                            label: 'Account Number',
+                            icon: Icons.pin_outlined,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildDialogField(
+                            controller: ifscCodeController,
+                            label: 'IFSC Code',
+                            icon: Icons.code_outlined,
                           ),
                         ],
                         // Removed Payment Details Section
@@ -1041,10 +1045,20 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             'customerGst': customerGstController.text.isEmpty
                                 ? null
                                 : customerGstController.text,
-                            'placeOfSupply': placeOfSupplyController.text,
-                            'validity': validityController.text,
-                            'paymentTerms': paymentTermsController.text,
-                            'declaration': declarationController.text,
+                            'bankName': bankNameController.text,
+                            'accountNumber': accountNumberController.text,
+                            'ifscCode': ifscCodeController.text,
+                            'accountName': accountNameController.text,
+                            'accountDetails': [
+                              if (bankNameController.text.isNotEmpty)
+                                'Bank Name: ${bankNameController.text}',
+                              if (accountNameController.text.isNotEmpty)
+                                'Account Name: ${accountNameController.text}',
+                              if (accountNumberController.text.isNotEmpty)
+                                'Account No: ${accountNumberController.text}',
+                              if (ifscCodeController.text.isNotEmpty)
+                                'IFSC Code: ${ifscCodeController.text}',
+                            ].join('\n'),
                             'customItems': List.generate(items.length, (idx) {
                               return {
                                 'productId': items[idx]['productId'] ?? '',
@@ -1133,10 +1147,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               customerGst: customerGstController.text.isEmpty
                                   ? null
                                   : customerGstController.text,
-                              placeOfSupply: placeOfSupplyController.text,
-                              validity: validityController.text,
-                              paymentTerms: paymentTermsController.text,
-                              declaration: declarationController.text,
+                              accountDetails: [
+                                if (bankNameController.text.isNotEmpty)
+                                  'Bank Name: ${bankNameController.text}',
+                                if (accountNameController.text.isNotEmpty)
+                                  'Account Name: ${accountNameController.text}',
+                                if (accountNumberController.text.isNotEmpty)
+                                  'Account No: ${accountNumberController.text}',
+                                if (ifscCodeController.text.isNotEmpty)
+                                  'IFSC Code: ${ifscCodeController.text}',
+                              ].join('\n'),
                               invoiceNumber: invoiceIdController.text,
                             );
                           },
@@ -1185,10 +1205,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               customerGst: customerGstController.text.isEmpty
                                   ? null
                                   : customerGstController.text,
-                              placeOfSupply: placeOfSupplyController.text,
-                              validity: validityController.text,
-                              paymentTerms: paymentTermsController.text,
-                              declaration: declarationController.text,
+                              accountDetails: [
+                                if (bankNameController.text.isNotEmpty)
+                                  'Bank Name: ${bankNameController.text}',
+                                if (accountNameController.text.isNotEmpty)
+                                  'Account Name: ${accountNameController.text}',
+                                if (accountNumberController.text.isNotEmpty)
+                                  'Account No: ${accountNumberController.text}',
+                                if (ifscCodeController.text.isNotEmpty)
+                                  'IFSC Code: ${ifscCodeController.text}',
+                              ].join('\n'),
                               invoiceNumber: invoiceIdController.text,
                             );
                           },
@@ -1238,10 +1264,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               customerGst: customerGstController.text.isEmpty
                                   ? null
                                   : customerGstController.text,
-                              placeOfSupply: placeOfSupplyController.text,
-                              validity: validityController.text,
-                              paymentTerms: paymentTermsController.text,
-                              declaration: declarationController.text,
+                              accountDetails: [
+                                if (bankNameController.text.isNotEmpty)
+                                  'Bank Name: ${bankNameController.text}',
+                                if (accountNameController.text.isNotEmpty)
+                                  'Account Name: ${accountNameController.text}',
+                                if (accountNumberController.text.isNotEmpty)
+                                  'Account No: ${accountNumberController.text}',
+                                if (ifscCodeController.text.isNotEmpty)
+                                  'IFSC Code: ${ifscCodeController.text}',
+                              ].join('\n'),
                               invoiceNumber: invoiceIdController.text,
                             );
                           },
@@ -1287,6 +1319,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? validity,
       String? paymentTerms,
       String? declaration,
+      String? accountDetails,
       String? invoiceNumber}) async {
     try {
       final items = (order['items'] as List<dynamic>?) ?? [];
@@ -1380,6 +1413,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'validity': validity,
         'paymentTerms': paymentTerms,
         'declaration': declaration,
+        'accountDetails': accountDetails,
       };
 
       final pdfBytes =

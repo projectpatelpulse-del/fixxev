@@ -78,9 +78,37 @@ class CartListWidget extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 4),
-                  const SizedBox(height: 4),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Text(
+                        '₹${item.price.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      if (item.quantity > 1) ...[
+                        Text(
+                          '  ×  ${item.quantity}  =  ',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                        Text(
+                          '₹${(item.price * item.quantity).toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF2E7D32),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   // Quantity Selector
                   Container(
                     height: 32,
@@ -96,7 +124,7 @@ class CartListWidget extends StatelessWidget {
                       children: [
                         _QtyBtn(
                           icon: Icons.remove,
-                          onPressed: () => cart.removeItem(item.id),
+                          onPressed: () => cart.removeSingleItem(item.id),
                         ),
                         VerticalDivider(
                           width: 1,
@@ -175,19 +203,63 @@ class CartSummaryWidget extends StatelessWidget {
       ),
       child: Column(
         children: [
+          // Itemized subtotals
+          ...cart.items.values.map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      '${item.name} × ${item.quantity}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '₹${(item.price * item.quantity).toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (cart.itemCount > 0) ...[
+            const SizedBox(height: 8),
+            Divider(color: Colors.grey.shade200, height: 1),
+            const SizedBox(height: 12),
+          ],
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Total Items: ${cart.itemCount}',
+                'Total (${cart.itemCount} item${cart.itemCount != 1 ? 's' : ''})',
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.bold,
                   color: AppColors.textDark,
                 ),
               ),
+              Text(
+                '₹${cart.totalAmount.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF2E7D32),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           PrimaryButton(
             text: 'Proceed to checkout',
             width: double.infinity,

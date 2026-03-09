@@ -255,17 +255,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: Image.network(
-                ApiService.getImageUrl(imageUrl),
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(
-                    Icons.shopping_bag_outlined,
-                    size: 80,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ),
+              child: ApiService.getImageUrl(imageUrl).isEmpty
+                  ? const Center(
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        size: 80,
+                        color: AppColors.textMuted,
+                      ),
+                    )
+                  : Image.network(
+                      ApiService.getImageUrl(imageUrl),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Center(
+                        child: Icon(
+                          Icons.shopping_bag_outlined,
+                          size: 80,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),
@@ -301,8 +309,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             style: AppTextStyles.bodyLarge.copyWith(color: AppColors.textMuted),
           ),
         ],
+        const SizedBox(height: 16),
+        Text(
+          '₹${(p['price'] as num?)?.toStringAsFixed(2) ?? '0.00'}',
+          style: const TextStyle(
+            fontSize: 32,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF2E7D32),
+          ),
+        ),
         const SizedBox(height: 24),
-        const SizedBox(height: 32),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
@@ -461,6 +477,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '₹${(p['price'] as num?)?.toStringAsFixed(2) ?? '0.00'}',
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF2E7D32),
+              ),
             ),
           ],
         ),

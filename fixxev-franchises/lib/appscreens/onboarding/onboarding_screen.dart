@@ -45,7 +45,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       color: AppColors.accentBlue,
       vehicleType: VehicleType.scooter,
       rotation: -math.pi / 2, // Left side view (matching -90deg on web)
-      videoAsset: 'assets/videos/screen1.mp4',
     ),
     OnboardingPage(
       title: 'Genuine EV Parts',
@@ -54,7 +53,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       color: AppColors.accentTeal,
       vehicleType: VehicleType.scooter, // Use scooter for all pages
       rotation: 0.0, // Front view (matching 0deg on web)
-      videoAsset: 'assets/videos/screen2.mp4',
     ),
     OnboardingPage(
       title: 'Franchise Opportunities',
@@ -63,7 +61,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       color: AppColors.primaryNavy,
       vehicleType: VehicleType.scooter, // Use scooter for all pages
       rotation: math.pi / 2, // Right side view (matching 90deg on web)
-      videoAsset: 'assets/videos/screen3.mp4',
     ),
   ];
 

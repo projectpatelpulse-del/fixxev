@@ -97,7 +97,7 @@ class _SidebarState extends State<Sidebar> {
                     onTap: () => Navigator.of(context)
                         .pushReplacementNamed('/stock-requests'),
                   ),
-                if (isSuperAdmin)
+                if (isSuperAdmin || isWarehouseAdmin)
                   _SidebarMenuItem(
                     icon: Icons.people_outline,
                     title: 'Party Details',
@@ -137,7 +137,7 @@ class _SidebarState extends State<Sidebar> {
                     onTap: () => Navigator.of(context)
                         .pushReplacementNamed('/new-products'),
                   ),
-                if (isSuperAdmin)
+                if (isSuperAdmin || isWarehouseAdmin)
                   _SidebarMenuItem(
                     icon: Icons.add_shopping_cart_outlined,
                     title: 'Purchases',

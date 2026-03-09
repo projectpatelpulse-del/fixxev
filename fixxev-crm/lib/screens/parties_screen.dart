@@ -223,14 +223,14 @@ class _PartiesScreenState extends State<PartiesScreen> {
 
   Widget _buildPartiesListPanel() {
     return Container(
-      width: 280,
+      width: 300,
       decoration: BoxDecoration(
           border: Border(right: BorderSide(color: Colors.grey.shade200)),
-          color: Colors.white),
+          color: Colors.grey.shade50),
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
             child: TextField(
               controller: _searchController,
               onChanged: _filterParties,
@@ -238,35 +238,186 @@ class _PartiesScreenState extends State<PartiesScreen> {
                 hintText: 'Search Party...',
                 prefixIcon: const Icon(Icons.search, size: 18),
                 filled: true,
-                fillColor: Colors.grey.shade50,
+                fillColor: Colors.white,
                 isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none),
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Colors.grey.shade200)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: Colors.grey.shade200)),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: AppColors.primary)),
               ),
             ),
           ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: _filteredParties.length,
-              itemBuilder: (context, index) {
-                final party = _filteredParties[index];
-                final isSelected = _selectedParty?['_id']?.toString() ==
-                    party['_id']?.toString();
-                return ListTile(
-                  title: Text('${party['name']}',
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal)),
-                  selected: isSelected,
-                  selectedTileColor: Colors.blue.withOpacity(0.05),
-                  onTap: () => setState(() => _selectedParty = party),
-                );
-              },
+          if (_filteredParties.isEmpty)
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.people_outline,
+                        size: 48, color: Colors.grey.shade300),
+                    const SizedBox(height: 12),
+                    Text('No parties found',
+                        style: TextStyle(
+                            fontSize: 13, color: Colors.grey.shade400)),
+                  ],
+                ),
+              ),
+            )
+          else
+            Expanded(
+              child: ListView.builder(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                itemCount: _filteredParties.length,
+                itemBuilder: (context, index) {
+                  final party = _filteredParties[index];
+                  final isSelected = _selectedParty?['_id']?.toString() ==
+                      party['_id']?.toString();
+                  final name = (party['name'] ?? 'N') as String;
+                  final initials = name.trim().isEmpty
+                      ? '?'
+                      : name
+                          .trim()
+                          .split(' ')
+                          .map((w) => w[0])
+                          .take(2)
+                          .join()
+                          .toUpperCase();
+                  final phone = party['phone']?.toString() ?? '';
+                  final email = party['email']?.toString() ?? '';
+
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedParty = party),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.primary.withOpacity(0.06)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isSelected
+                              ? AppColors.primary.withOpacity(0.4)
+                              : Colors.grey.shade200,
+                          width: isSelected ? 1.5 : 1,
+                        ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: AppColors.primary.withOpacity(0.08),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                )
+                              ]
+                            : [],
+                      ),
+                      child: Row(
+                        children: [
+                          // Avatar
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : AppColors.primary.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              initials,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          // Info
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.w600,
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.textBlack,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (phone.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.phone_outlined,
+                                          size: 10,
+                                          color: Colors.grey.shade500),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          phone,
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.grey.shade500),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                                if (email.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.email_outlined,
+                                          size: 10,
+                                          color: Colors.grey.shade500),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          email,
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.grey.shade500),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (isSelected)
+                            const Icon(Icons.chevron_right,
+                                size: 16, color: AppColors.primary),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -446,8 +597,6 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
   final _billingAddressController = TextEditingController();
   final _shippingAddressController = TextEditingController();
 
-  String _gstType = 'Unregistered/Consumer';
-
   @override
   void initState() {
     super.initState();
@@ -462,38 +611,8 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
           widget.party['billingAddress']?.toString() ?? '';
       _shippingAddressController.text =
           widget.party['shippingAddress']?.toString() ?? '';
-
-      final rawSavedGstType =
-          widget.party['gstType']?.toString() ?? 'Unregistered/Consumer';
-      final savedGstType = rawSavedGstType.trim();
-
-      // Safety check to ensure the value exists in the dropdown items list
-      if (_gstTypes.contains(savedGstType)) {
-        _gstType = savedGstType;
-      } else if (savedGstType
-              .replaceAll(' ', '')
-              .replaceAll('-', '')
-              .toLowerCase() ==
-          'registeredregular') {
-        _gstType = 'Registered Business - Regular';
-      } else if (savedGstType
-              .replaceAll(' ', '')
-              .replaceAll('-', '')
-              .toLowerCase() ==
-          'registeredcomposition') {
-        _gstType = 'Registered Business - Composition';
-      } else {
-        _gstType = 'Unregistered/Consumer';
-      }
     }
   }
-
-  final List<String> _gstTypes = [
-    'Registered Business - Regular',
-    'Registered Business - Composition',
-    'Unregistered/Consumer',
-    'Overseas'
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -583,27 +702,10 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
                         ],
                       ),
                       const SizedBox(height: 20),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _buildTextField(
-                              label: 'Designation',
-                              controller: _designationController,
-                              hint: 'e.g. Director, Owner',
-                            ),
-                          ),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            child: _buildDropdownField(
-                              label: 'GST Type',
-                              value: _gstType,
-                              items: _gstTypes,
-                              onChanged: (val) =>
-                                  setState(() => _gstType = val!),
-                            ),
-                          ),
-                        ],
+                      _buildTextField(
+                        label: 'Designation',
+                        controller: _designationController,
+                        hint: 'e.g. Director, Owner',
                       ),
                       const SizedBox(height: 20),
                       _buildTextField(
@@ -720,46 +822,6 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
     );
   }
 
-  Widget _buildDropdownField({
-    required String label,
-    required String value,
-    required List<String> items,
-    required Function(String?) onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textBlack)),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: value,
-              isExpanded: true,
-              onChanged: onChanged,
-              items: items.map((String val) {
-                return DropdownMenuItem<String>(
-                  value: val,
-                  child: Text(val, style: const TextStyle(fontSize: 13)),
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Future<void> _handleSave() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -772,7 +834,6 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
         'email': _emailController.text,
         'gstin': _gstinController.text,
         'designation': _designationController.text,
-        'gstType': _gstType,
         'shippingAddress': _shippingAddressController.text.isEmpty
             ? _billingAddressController.text
             : _shippingAddressController.text,

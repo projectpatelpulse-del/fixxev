@@ -22,6 +22,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
+  final GlobalKey _scrollAreaKey = GlobalKey();
 
   List<dynamic> _categories = [];
   List<dynamic> _products = [];
@@ -190,21 +191,22 @@ class _ProductsScreenState extends State<ProductsScreen> {
       if (key != null && key.currentContext != null) {
         // Calculate precise landing point: exactly below the pinned header
         final isMobile = MediaQuery.of(context).size.width < 1024;
-        final stickyHeaderHeight = isMobile ? 125.0 : 160.0;
+        final stickyHeaderHeight = isMobile ? 80.0 : 100.0;
 
-        final RenderBox? screenBox = context.findRenderObject() as RenderBox?;
+        final RenderBox? scrollBox =
+            _scrollAreaKey.currentContext?.findRenderObject() as RenderBox?;
         final RenderBox? itemBox =
             key.currentContext!.findRenderObject() as RenderBox?;
 
-        if (screenBox != null && itemBox != null) {
-          final screenTopValue = screenBox.localToGlobal(Offset.zero).dy;
+        if (scrollBox != null && itemBox != null) {
+          final scrollAreaTop = scrollBox.localToGlobal(Offset.zero).dy;
           final itemTopValue = itemBox.localToGlobal(Offset.zero).dy;
 
           // Target: the item's top should meet the sticky header's bottom
           final currentScroll = _scrollController.offset;
           final targetScroll =
               currentScroll +
-              (itemTopValue - screenTopValue) -
+              (itemTopValue - scrollAreaTop) -
               stickyHeaderHeight;
 
           _scrollController
@@ -285,7 +287,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
       // Formula: SliverPaddingTop + OffsetInItems
       // (items start at SliverPaddingTop offset within the product list sliver)
-      final sliverPaddingTop = isMobile ? 12.0 : 24.0;
+      final sliverPaddingTop = isMobile ? 32.0 : 56.0;
       final targetScrollPosition = sliverPaddingTop + calculatedScrollOffset;
 
       _scrollController
@@ -379,6 +381,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildMainContent(bool isMobile) {
     return CustomScrollView(
+      key: _scrollAreaKey,
       controller: _scrollController,
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
@@ -882,21 +885,34 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 // Image
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    ApiService.getImageUrl(p['image']),
-                    width: imgSize,
-                    height: imgSize,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: imgSize,
-                      height: imgSize,
-                      color: Colors.grey.shade100,
-                      child: const Icon(Icons.broken_image, color: Colors.grey),
-                    ),
-                  ),
+                  child: ApiService.getImageUrl(p['image']).isEmpty
+                      ? Container(
+                          width: imgSize,
+                          height: imgSize,
+                          color: Colors.grey.shade100,
+                          child: const Icon(
+                            Icons.inventory_2_outlined,
+                            color: Colors.grey,
+                          ),
+                        )
+                      : Image.network(
+                          ApiService.getImageUrl(p['image']),
+                          width: imgSize,
+                          height: imgSize,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: imgSize,
+                            height: imgSize,
+                            color: Colors.grey.shade100,
+                            child: const Icon(
+                              Icons.broken_image,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
                 ),
                 SizedBox(width: isMobile ? 12 : 24),
-                // Description
+                // Description + Price
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -908,8 +924,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           fontSize: isMobile ? 13 : 16,
                         ),
                       ),
-                      SizedBox(height: isMobile ? 6 : 12),
-                      const SizedBox(height: 6),
+                      SizedBox(height: isMobile ? 4 : 8),
+                      Text(
+                        '₹${(p['price'] as num?)?.toStringAsFixed(2) ?? '0.00'}',
+                        style: TextStyle(
+                          fontSize: isMobile ? 14 : 17,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF2E7D32),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -967,11 +990,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: Row(
               children: [
                 IconButton(
-                  onPressed: () => cart.removeItem(p['_id']),
-                  icon: const Icon(
-                    Icons.delete_outline,
+                  onPressed: () => cart.removeSingleItem(p['_id']),
+                  icon: Icon(
+                    cartItem.quantity > 1 ? Icons.remove : Icons.delete_outline,
                     size: 18,
-                    color: AppColors.textGrey,
+                    color: cartItem.quantity > 1
+                        ? AppColors.electricBlue
+                        : AppColors.textGrey,
                   ),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(

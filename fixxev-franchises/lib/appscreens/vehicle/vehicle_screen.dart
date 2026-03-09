@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
-import 'package:video_player/video_player.dart';
 import 'package:fixxev/core/services/api_service.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
@@ -21,23 +20,11 @@ class _VehicleScreenState extends State<VehicleScreen> {
   List<dynamic> _vehicles = [];
   Map<String, dynamic>? _selectedVehicle;
   bool _isLoading = true;
-  late VideoPlayerController _videoController;
 
   @override
   void initState() {
     super.initState();
-    _initializeVideo();
     _fetchVehicles();
-  }
-
-  void _initializeVideo() {
-    _videoController = VideoPlayerController.asset('assets/videos/screen1.mp4')
-      ..initialize().then((_) {
-        _videoController.setLooping(true);
-        _videoController.setVolume(0);
-        _videoController.play();
-        setState(() {});
-      });
   }
 
   Future<void> _fetchVehicles() async {
@@ -66,7 +53,6 @@ class _VehicleScreenState extends State<VehicleScreen> {
 
   @override
   void dispose() {
-    _videoController.dispose();
     super.dispose();
   }
 
@@ -406,20 +392,11 @@ class _VehicleScreenState extends State<VehicleScreen> {
                             _selectedVehicle!['photoURL'],
                             fit: BoxFit.cover,
                           )
-                        : (_videoController.value.isInitialized
-                              ? FittedBox(
-                                  fit: BoxFit.cover,
-                                  child: SizedBox(
-                                    width: _videoController.value.size.width,
-                                    height: _videoController.value.size.height,
-                                    child: VideoPlayer(_videoController),
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.directions_car_filled_rounded,
-                                  size: 80,
-                                  color: AppColors.primaryBlue,
-                                )),
+                        : (const Icon(
+                            Icons.directions_car_filled_rounded,
+                            size: 80,
+                            color: AppColors.primaryBlue,
+                          )),
                   ),
                 ),
               ],
@@ -1074,58 +1051,6 @@ class _VehicleScreenState extends State<VehicleScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildDocuments() {
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 2,
-      crossAxisSpacing: 16,
-      mainAxisSpacing: 16,
-      childAspectRatio: 2.5,
-      children: [
-        _buildDocItem('RC Card', false),
-        _buildDocItem('Insurance', false),
-        _buildDocItem('PUC Cert', false),
-        _buildDocItem('Invoices', false),
-      ],
-    );
-  }
-
-  Widget _buildDocItem(String title, bool isUploaded) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isUploaded
-              ? AppColors.primaryBlue.withOpacity(0.3)
-              : Colors.grey[200]!,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isUploaded ? Icons.description : Icons.upload_file,
-            color: isUploaded ? AppColors.primaryBlue : Colors.grey,
-            size: 20,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: isUploaded ? AppColors.primaryBlue : Colors.grey[600],
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

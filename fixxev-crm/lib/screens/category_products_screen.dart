@@ -8,7 +8,9 @@ import '../services/api_service.dart';
 
 class CategoryProductsScreen extends StatefulWidget {
   final String categoryName;
-  const CategoryProductsScreen({super.key, required this.categoryName});
+  final String? categoryId;
+  const CategoryProductsScreen(
+      {super.key, required this.categoryName, this.categoryId});
 
   @override
   State<CategoryProductsScreen> createState() => _CategoryProductsScreenState();
@@ -95,6 +97,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
                     const SizedBox(height: 24),
                     ProductTable(
                       initialCategory: widget.categoryName,
+                      categoryId: widget.categoryId,
                     ),
                   ],
                 ),

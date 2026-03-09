@@ -1,5 +1,5 @@
 import 'package:fixxev/appscreens/map/map_screen.dart';
-import 'package:flutter/material.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';

@@ -56,7 +56,7 @@ router.patch('/profile', auth, async (req, res) => {
 
     try {
         // Update Admin fields
-        const adminFields = ['name', 'profileImage', 'role'];
+        const adminFields = ['name', 'profileImage', 'role', 'phone', 'address'];
         updates.forEach((update) => {
             if (adminFields.includes(update)) {
                 req.admin[update] = req.body[update];

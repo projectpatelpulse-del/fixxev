@@ -3,7 +3,6 @@ import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:video_player/video_player.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:fixxev/core/services/api_service.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';
@@ -20,7 +19,6 @@ class GoogleAuthScreen extends StatefulWidget {
 
 class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
   late bool _isSignUp;
-  late VideoPlayerController _videoController;
   bool _isLoading = false;
   final ApiService _apiService = ApiService();
 
@@ -34,22 +32,10 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
   void initState() {
     super.initState();
     _isSignUp = widget.isSignUp;
-    _initializeVideo();
-  }
-
-  void _initializeVideo() {
-    _videoController = VideoPlayerController.asset('assets/videos/signup.mp4')
-      ..initialize().then((_) {
-        _videoController.setLooping(true);
-        _videoController.setVolume(0);
-        _videoController.play();
-        setState(() {});
-      });
   }
 
   @override
   void dispose() {
-    _videoController.dispose();
     super.dispose();
   }
 
@@ -130,9 +116,7 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
               SizedBox(
                 height: MediaQuery.of(context).size.height * 0.5,
                 width: double.infinity,
-                child: _videoController.value.isInitialized
-                    ? VideoPlayer(_videoController)
-                    : Container(color: Colors.white),
+                child: Container(color: Colors.white),
               ),
               Expanded(child: Container(color: Colors.white)),
             ],

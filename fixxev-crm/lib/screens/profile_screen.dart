@@ -37,6 +37,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _isEditingName = false;
   bool _isEditingRole = false;
+  bool _isEditingPhone = false;
+  bool _isEditingAddress = false;
 
   bool _obscureOldPassword = true;
   bool _obscureNewPassword = true;
@@ -173,6 +175,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         _isEditingName = false;
         _isEditingRole = false;
+        _isEditingPhone = false;
+        _isEditingAddress = false;
       });
 
       if (mounted) {
@@ -683,10 +687,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 32),
           _buildEditableInfoRow(
-              Icons.phone_enabled_outlined, 'Phone', _phoneController),
+              Icons.phone_enabled_outlined, 'Phone', _phoneController,
+              isEditing: _isEditingPhone,
+              onToggleEdit: () =>
+                  setState(() => _isEditingPhone = !_isEditingPhone)),
           const Divider(height: 32),
           _buildEditableInfoRow(
-              Icons.map_outlined, 'Location', _addressController),
+              Icons.map_outlined, 'Location', _addressController,
+              isEditing: _isEditingAddress,
+              onToggleEdit: () =>
+                  setState(() => _isEditingAddress = !_isEditingAddress)),
           if (_gstController.text.isNotEmpty) ...[
             const Divider(height: 32),
             _buildStaticInfoRow(Icons.assignment_ind_outlined, 'GST Number',
@@ -841,13 +851,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildEditableInfoRow(
-      IconData icon, String label, TextEditingController controller) {
+      IconData icon, String label, TextEditingController controller,
+      {bool isEditing = false, VoidCallback? onToggleEdit}) {
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.primary.withOpacity(0.1),
+            color: isEditing
+                ? AppColors.primary.withOpacity(0.15)
+                : AppColors.primary.withOpacity(0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: AppColors.primary, size: 24),
@@ -859,26 +872,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Text(
                 label,
-                style: const TextStyle(fontSize: 14, color: AppColors.textGray),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: isEditing ? AppColors.primary : AppColors.textGray,
+                  fontWeight: isEditing ? FontWeight.w600 : FontWeight.normal,
+                ),
               ),
               const SizedBox(height: 4),
-              TextField(
-                controller: controller,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textBlack,
-                ),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                  border: InputBorder.none,
-                ),
-              ),
+              isEditing
+                  ? TextField(
+                      controller: controller,
+                      autofocus: true,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textBlack,
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        filled: true,
+                        fillColor: Colors.grey[50],
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                              color: AppColors.primary, width: 1.5),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                              color: AppColors.primary, width: 1.5),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                              color: AppColors.primary, width: 2),
+                        ),
+                      ),
+                      onSubmitted: (_) => onToggleEdit?.call(),
+                    )
+                  : Text(
+                      controller.text.isEmpty
+                          ? 'Not provided'
+                          : controller.text,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textBlack,
+                      ),
+                    ),
             ],
           ),
         ),
-        const Icon(Icons.edit, size: 16, color: AppColors.textGray),
+        const SizedBox(width: 8),
+        InkWell(
+          onTap: onToggleEdit,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: isEditing
+                  ? AppColors.primary.withOpacity(0.1)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              isEditing ? Icons.check : Icons.edit,
+              size: 18,
+              color: isEditing ? AppColors.primary : AppColors.textGray,
+            ),
+          ),
+        ),
       ],
     );
   }
