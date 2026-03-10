@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../constants/colors.dart';
 import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
@@ -237,7 +238,15 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                             const InputDecoration(labelText: 'Contact Person')),
                     TextField(
                         controller: phoneController,
-                        decoration: const InputDecoration(labelText: 'Phone')),
+                        keyboardType: TextInputType.phone,
+                        maxLength: 10,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        decoration: const InputDecoration(
+                            labelText: 'Phone',
+                            prefixText: '+91 ',
+                            counterText: '')),
                     TextField(
                         controller: gstController,
                         decoration:
@@ -288,6 +297,7 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                 padding: const EdgeInsets.only(right: 8, bottom: 8),
                 child: ElevatedButton(
                   onPressed: () async {
+                    final phoneText = phoneController.text.trim();
                     if (nameController.text.trim().isEmpty ||
                         adminEmailController.text.trim().isEmpty ||
                         adminPasswordController.text.trim().isEmpty) {
@@ -298,12 +308,20 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                       );
                       return;
                     }
+                    if (phoneText.isNotEmpty && phoneText.length != 10) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content:
+                                Text('Phone number must be exactly 10 digits')),
+                      );
+                      return;
+                    }
                     try {
                       await _api.createWarehouse({
                         'name': nameController.text.trim(),
                         'location': {'address': addressController.text.trim()},
                         'contactPerson': contactController.text.trim(),
-                        'phone': phoneController.text.trim(),
+                        'phone': phoneText.isEmpty ? '' : '+91 $phoneText',
                         'gstNumber': gstController.text.trim(),
                         'adminEmail': adminEmailController.text.trim(),
                         'adminPassword': adminPasswordController.text,
@@ -343,11 +361,16 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
   }
 
   void _showEditWarehouseDialog(dynamic w) {
+    String phoneText = w['phone'] ?? '';
+    if (phoneText.startsWith('+91 '))
+      phoneText = phoneText.substring(4);
+    else if (phoneText.startsWith('+91')) phoneText = phoneText.substring(3);
+
     final nameController = TextEditingController(text: w['name']);
     final addressController =
         TextEditingController(text: w['location']?['address']);
     final contactController = TextEditingController(text: w['contactPerson']);
-    final phoneController = TextEditingController(text: w['phone']);
+    final phoneController = TextEditingController(text: phoneText);
     final gstController = TextEditingController(text: w['gstNumber']);
 
     showDialog(
@@ -368,7 +391,11 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
                 decoration: const InputDecoration(labelText: 'Contact Person')),
             TextField(
                 controller: phoneController,
-                decoration: const InputDecoration(labelText: 'Phone')),
+                keyboardType: TextInputType.phone,
+                maxLength: 10,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                    labelText: 'Phone', prefixText: '+91 ', counterText: '')),
             TextField(
                 controller: gstController,
                 decoration: const InputDecoration(labelText: 'GST Number')),
@@ -379,12 +406,20 @@ class _WarehouseManagementScreenState extends State<WarehouseManagementScreen> {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
+              final phoneText = phoneController.text.trim();
+              if (phoneText.isNotEmpty && phoneText.length != 10) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                      content: Text('Phone number must be exactly 10 digits')),
+                );
+                return;
+              }
               try {
                 await _api.updateWarehouse(w['_id'], {
                   'name': nameController.text,
                   'location': {'address': addressController.text},
                   'contactPerson': contactController.text,
-                  'phone': phoneController.text,
+                  'phone': phoneText.isEmpty ? '' : '+91 $phoneText',
                   'gstNumber': gstController.text,
                 });
                 Navigator.pop(ctx);

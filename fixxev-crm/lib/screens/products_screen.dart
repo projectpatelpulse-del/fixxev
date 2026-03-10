@@ -6,14 +6,21 @@ import '../widgets/responsive.dart';
 import '../widgets/product_table.dart';
 import '../services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'create_new_product_screen.dart';
 
 class ProductsScreen extends StatefulWidget {
   final String? searchQuery;
   final Map<String, dynamic>? user;
   final List<dynamic>? notifications;
+  final String? initialStatus;
 
-  const ProductsScreen(
-      {super.key, this.searchQuery, this.user, this.notifications});
+  const ProductsScreen({
+    super.key,
+    this.searchQuery,
+    this.user,
+    this.notifications,
+    this.initialStatus,
+  });
 
   @override
   State<ProductsScreen> createState() => _ProductsScreenState();
@@ -27,11 +34,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
   String _selectedStatus = 'All';
   String _role = 'super_admin';
   bool _onlyMyProducts = false;
+  final GlobalKey<ProductTableState> _tableKey = GlobalKey<ProductTableState>();
 
   @override
   void initState() {
     super.initState();
     _localSearchQuery = widget.searchQuery ?? '';
+    _selectedStatus = widget.initialStatus ?? 'All';
     _initialize();
   }
 
@@ -48,6 +57,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     _fetchStats();
   }
 
+  bool get isSuperAdmin => _role == 'super_admin';
+
   Future<void> _fetchStats() async {
     try {
       final response = await _api.getProducts(
@@ -62,6 +73,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
       });
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _navigateToCreateOrEdit([dynamic product]) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CreateNewProductScreen(product: product),
+      ),
+    );
+    if (result == true) {
+      _fetchStats();
+      _tableKey.currentState?.refresh();
     }
   }
 
@@ -128,7 +152,26 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   color: AppColors.textBlack,
                                 ),
                           ),
-                          // Removed Add Product Button (Mobile)
+                          if (isSuperAdmin)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: ElevatedButton.icon(
+                                onPressed: () => _navigateToCreateOrEdit(),
+                                icon: const Icon(Icons.add,
+                                    color: Colors.white, size: 18),
+                                label: const Text('Add New Product',
+                                    style: TextStyle(
+                                        color: Colors.white, fontSize: 13)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.secondary,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       )
                     else
@@ -145,7 +188,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   color: AppColors.textBlack,
                                 ),
                           ),
-                          // Removed Add Product Button (Desktop)
+                          if (isSuperAdmin)
+                            ElevatedButton.icon(
+                              onPressed: () => _navigateToCreateOrEdit(),
+                              icon: const Icon(Icons.add, color: Colors.white),
+                              label: const Text('Add New Product',
+                                  style: TextStyle(color: Colors.white)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.secondary,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     const SizedBox(height: 24),
@@ -241,6 +298,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     }),
                     const SizedBox(height: 24),
                     ProductTable(
+                      key: _tableKey,
                       searchQuery: _localSearchQuery,
                       statusFilter: _selectedStatus,
                     ),

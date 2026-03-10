@@ -19,10 +19,10 @@ class ProductTable extends StatefulWidget {
   });
 
   @override
-  State<ProductTable> createState() => _ProductTableState();
+  State<ProductTable> createState() => ProductTableState();
 }
 
-class _ProductTableState extends State<ProductTable> {
+class ProductTableState extends State<ProductTable> {
   final ApiService _apiService = ApiService();
   List<dynamic> _products = [];
   List<dynamic> _realCategories = [];
@@ -100,6 +100,10 @@ class _ProductTableState extends State<ProductTable> {
     super.dispose();
   }
 
+  Future<void> refresh() async {
+    await _fetchProducts();
+  }
+
   Future<void> _fetchProducts({bool loadMore = false}) async {
     if (loadMore) {
       if (_isLoadingMore) return;
@@ -123,11 +127,9 @@ class _ProductTableState extends State<ProductTable> {
                 _selectedCategory != 'All Categories')
             ? _selectedCategory
             : null,
+        statusFilter: _localStatusFilter,
         page: _currentPage,
-        limit: (_selectedCategoryId != null ||
-                _selectedCategory != 'All Categories')
-            ? 500
-            : _limit,
+        limit: _limit,
       );
 
       final List<dynamic> newProducts = response['products'] ?? [];

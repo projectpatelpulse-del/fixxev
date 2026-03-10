@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import '../services/api_service.dart';
 import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
@@ -588,6 +591,7 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
   final _formKey = GlobalKey<FormState>();
   final ApiService _apiService = ApiService();
   bool _isLoading = false;
+  bool _isLookingUpPincode = false;
 
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -595,6 +599,9 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
   final _gstinController = TextEditingController();
   final _designationController = TextEditingController();
   final _billingAddressController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _stateController = TextEditingController();
+  final _zipController = TextEditingController();
   final _shippingAddressController = TextEditingController();
 
   @override
@@ -602,7 +609,13 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
     super.initState();
     if (widget.party != null) {
       _nameController.text = widget.party['name']?.toString() ?? '';
-      _phoneController.text = widget.party['phone']?.toString() ?? '';
+      // Strip +91 prefix for editing
+      String rawPhone = widget.party['phone']?.toString() ?? '';
+      rawPhone = rawPhone.replaceAll(RegExp(r'^\+91\s*'), '');
+      _phoneController.text = rawPhone;
+      _cityController.text = widget.party['city']?.toString() ?? '';
+      _stateController.text = widget.party['state']?.toString() ?? '';
+      _zipController.text = widget.party['zipCode']?.toString() ?? '';
       _emailController.text = widget.party['email']?.toString() ?? '';
       _gstinController.text = widget.party['gstin']?.toString() ?? '';
       _designationController.text =
@@ -676,6 +689,21 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
                               label: 'Phone Number',
                               controller: _phoneController,
                               hint: 'Enter 10 digit number',
+                              prefixText: '+91  ',
+                              isNumber: true,
+                              maxLength: 10,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(10),
+                              ],
+                              validator: (value) {
+                                if (value != null &&
+                                    value.isNotEmpty &&
+                                    value.length != 10) {
+                                  return 'Phone number must be 10 digits';
+                                }
+                                return null;
+                              },
                             ),
                           ),
                         ],
@@ -713,6 +741,46 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
                         controller: _billingAddressController,
                         hint: 'Enter complete billing address',
                         maxLines: 2,
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _buildTextField(
+                              label: 'City',
+                              controller: _cityController,
+                              hint: 'Enter city',
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          Expanded(
+                            child: _buildTextField(
+                              label: 'State',
+                              controller: _stateController,
+                              hint: 'Auto-filled from pincode',
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          Expanded(
+                            child: _buildTextField(
+                              label: 'Pin Code',
+                              controller: _zipController,
+                              hint: '6-digit pincode',
+                              isNumber: true,
+                              maxLength: 6,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(6),
+                              ],
+                              onChanged: (val) async {
+                                if (val.length == 6) {
+                                  await _lookupPincode(val);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 20),
                       _buildTextField(
@@ -778,28 +846,55 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
     bool required = false,
     bool isNumber = false,
     int maxLines = 1,
+    String? prefixText,
+    int? maxLength,
+    List<TextInputFormatter>? inputFormatters,
+    String? Function(String?)? validator,
+    void Function(String)? onChanged,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label + (required ? ' *' : ''),
-            style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textBlack)),
+        Row(
+          children: [
+            Text(label + (required ? ' *' : ''),
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textBlack)),
+            if (label == 'Pin Code' && _isLookingUpPincode) ...const [
+              SizedBox(width: 8),
+              SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+            ],
+          ],
+        ),
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
           maxLines: maxLines,
+          maxLength: maxLength,
+          onChanged: onChanged,
           keyboardType: isNumber ? TextInputType.number : TextInputType.text,
-          validator: required
-              ? (value) => value == null || value.isEmpty
-                  ? 'This field is required'
-                  : null
-              : null,
+          inputFormatters: inputFormatters,
+          validator: validator ??
+              (required
+                  ? (value) => value == null || value.isEmpty
+                      ? 'This field is required'
+                      : null
+                  : null),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+            prefixText: prefixText,
+            prefixStyle: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textBlack,
+            ),
+            counterText: '',
             filled: true,
             fillColor: Colors.grey.shade50,
             contentPadding:
@@ -822,6 +917,40 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
     );
   }
 
+  Future<void> _lookupPincode(String pincode) async {
+    setState(() => _isLookingUpPincode = true);
+    try {
+      final response = await http
+          .get(
+            Uri.parse('https://api.postalpincode.in/pincode/$pincode'),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data is List && data.isNotEmpty) {
+          final first = data[0];
+          if (first['Status'] == 'Success' &&
+              first['PostOffice'] != null &&
+              (first['PostOffice'] as List).isNotEmpty) {
+            final po = first['PostOffice'][0];
+            if (mounted) {
+              setState(() {
+                if (_cityController.text.isEmpty) {
+                  _cityController.text = po['District'] ?? po['Block'] ?? '';
+                }
+                _stateController.text = po['State'] ?? '';
+              });
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Pincode lookup failed: $e');
+    } finally {
+      if (mounted) setState(() => _isLookingUpPincode = false);
+    }
+  }
+
   Future<void> _handleSave() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -830,10 +959,16 @@ class _AddPartyDialogState extends State<AddPartyDialog> {
     try {
       final Map<String, dynamic> partyData = {
         'name': _nameController.text,
-        'phone': _phoneController.text,
+        'phone': _phoneController.text.isNotEmpty
+            ? '+91 ${_phoneController.text}'
+            : '',
         'email': _emailController.text,
         'gstin': _gstinController.text,
         'designation': _designationController.text,
+        'billingAddress': _billingAddressController.text,
+        'city': _cityController.text,
+        'state': _stateController.text,
+        'zipCode': _zipController.text,
         'shippingAddress': _shippingAddressController.text.isEmpty
             ? _billingAddressController.text
             : _shippingAddressController.text,

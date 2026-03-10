@@ -9,12 +9,17 @@ const UserSchema = new mongoose.Schema({
     profileImage: { type: String, default: '' },
     isGoogleUser: { type: Boolean, default: false },
     googleId: { type: String },
-    address: {
-        street: String,
-        city: String,
-        phone: String,
-        zip: String
-    }
+    designation: { type: String },
+    gstin: { type: String },
+    billingAddress: { type: String },
+    city: { type: String },
+    state: { type: String },
+    zipCode: { type: String },
+    shippingAddress: { type: String },
+    shippingCity: { type: String },
+    shippingState: { type: String },
+    shippingZip: { type: String },
+    sameAsBilling: { type: Boolean, default: true }
 }, { timestamps: true });
 
 // Hash password before saving

@@ -119,15 +119,18 @@ class AuthProvider with ChangeNotifier {
     String password, {
     bool isGoogle = false,
     String? googleId,
+    Map<String, dynamic>? additionalData,
   }) async {
     try {
-      final res = await _apiService.signup({
+      final data = {
         'name': email.split('@')[0],
         'email': email,
         'password': password,
         'isGoogleUser': isGoogle,
         'googleId': googleId,
-      });
+        ...?additionalData,
+      };
+      final res = await _apiService.signup(data);
       _user = res['user'];
       _token = res['token'];
       _isAuthenticated = true;

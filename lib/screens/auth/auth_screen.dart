@@ -53,11 +53,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 try {
                   // user already logged in, so just update profile
                   await auth.updateUserProfile({
+                    ...data,
                     'email': user['email'],
-                    'name': data['name'], // Ensure name is passed
-                    'phone': data['phone'],
-                    'password': data['password'],
-                    'profileImage': data['profileImage'],
                   });
                   if (mounted) {
                     Navigator.pop(context); // Close Form

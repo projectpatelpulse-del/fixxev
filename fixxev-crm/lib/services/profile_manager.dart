@@ -27,6 +27,7 @@ class ProfileManager extends ChangeNotifier {
     String? profileImage,
     String? phone,
     String? address,
+    Map<String, dynamic>? accountingDetails,
   }) async {
     if (_profile == null) _profile = {};
 
@@ -50,6 +51,13 @@ class ProfileManager extends ChangeNotifier {
     if (address != null) {
       _profile!['address'] = address;
       updates['address'] = address;
+    }
+    if (accountingDetails != null) {
+      _profile!['accountingDetails'] = {
+        ...(_profile!['accountingDetails'] ?? {}),
+        ...accountingDetails
+      };
+      updates['accountingDetails'] = accountingDetails;
     }
 
     // Persist locally

@@ -1062,25 +1062,30 @@ class _ProductsScreenState extends State<ProductsScreen> {
             topRight: Radius.circular(24),
           ),
         ),
-        child: Column(
-          children: [
-            const SizedBox(height: 16),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
+        child: SafeArea(
+          bottom: true,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 24.0),
+            child: Column(
+              children: [
+                const SizedBox(height: 16),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Text('YOUR CART', style: AppTextStyles.heading2),
+                ),
+                const Expanded(child: CartListWidget()),
+                const CartSummaryWidget(),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Text('YOUR CART', style: AppTextStyles.heading2),
-            ),
-            const Expanded(child: CartListWidget()),
-            const CartSummaryWidget(),
-            const SizedBox(height: 24),
-          ],
+          ),
         ),
       ),
     );

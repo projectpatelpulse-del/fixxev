@@ -17,7 +17,6 @@ import 'screens/help_screen.dart';
 import 'screens/warehouse_management_screen.dart';
 import 'screens/stock_requests_screen.dart';
 import 'screens/purchase_screen.dart';
-import 'screens/new_products_screen.dart';
 import 'screens/parties_screen.dart';
 
 import 'services/notification_manager.dart';
@@ -70,11 +69,15 @@ class MyApp extends StatelessWidget {
               color: Colors.black,
               child: const StoresScreen(),
             ),
-        '/products': (context) => Title(
-              title: 'FIXXEV - Products',
-              color: Colors.black,
-              child: const ProductsScreen(),
-            ),
+        '/products': (context) {
+          final initialStatus =
+              ModalRoute.of(context)?.settings.arguments as String?;
+          return Title(
+            title: 'FIXXEV - Products',
+            color: Colors.black,
+            child: ProductsScreen(initialStatus: initialStatus),
+          );
+        },
         '/category': (context) => Title(
               title: 'FIXXEV - Category',
               color: Colors.black,
@@ -119,11 +122,6 @@ class MyApp extends StatelessWidget {
               title: 'FIXXEV - Purchase',
               color: Colors.black,
               child: const PurchaseScreen(),
-            ),
-        '/new-products': (context) => Title(
-              title: 'FIXXEV - New Products',
-              color: Colors.black,
-              child: const NewProductsScreen(),
             ),
         '/parties': (context) => Title(
               title: 'FIXXEV - Parties',

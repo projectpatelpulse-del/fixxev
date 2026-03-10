@@ -97,7 +97,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     try {
       final orderData = {
+        'userId': auth.user?['_id'],
         'customerName': auth.user?['name'] ?? 'FixxEV User',
+        'customerPhone': auth.user?['phone'],
+        'gstNumber': auth.user?['gstin'],
+        'customerEmail': auth.user?['email'], // Added email
+        'designation': auth.user?['designation'], // Added designation
+        'billingAddress': auth.user?['billingAddress'],
+        'billingCity': auth.user?['city'],
+        'billingZip': auth.user?['zipCode'],
+        'state': auth.user?['state'],
         'source': 'Online',
         'items': cart.items.values
             .map(
@@ -131,10 +140,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (mounted) {
         _syncState(() {
           _chatState = 'confirm_check';
-          _messages.add({
-            'text': 'Failed to place order: $e',
-            'isUser': false,
-          });
+          _messages.add({'text': 'Failed to place order: $e', 'isUser': false});
         });
       }
     }

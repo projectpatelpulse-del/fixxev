@@ -9,6 +9,8 @@ import 'package:fixxev/widgets/buttons/primary_button.dart';
 import 'package:fixxev/widgets/custom_app_bar.dart';
 import 'package:fixxev/widgets/footer_widget.dart';
 import 'package:go_router/go_router.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -26,8 +28,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late TextEditingController _emailController; // Read-only
   late TextEditingController _passwordController;
 
+  final _gstinController = TextEditingController();
+  final _designationController = TextEditingController();
+  final _billingAddressController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _stateController = TextEditingController();
+  final _zipController = TextEditingController();
+  final _shippingAddressController = TextEditingController();
+  final _shippingCityController = TextEditingController();
+  final _shippingStateController = TextEditingController();
+  final _shippingZipController = TextEditingController();
+
   bool _isEditing = false;
   bool _isLoading = false;
+  bool _isLookingUpPincode = false;
+  bool _sameAsBilling = true;
   String? _uploadedImageUrl;
 
   @override
@@ -35,10 +50,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     final user = Provider.of<AuthProvider>(context, listen: false).user;
     _nameController = TextEditingController(text: user?['name'] ?? '');
-    _phoneController = TextEditingController(text: user?['phone'] ?? '');
+
+    // Strip +91 for internal controller state
+    String rawPhone = user?['phone'] ?? '';
+    if (rawPhone.startsWith('+91 ')) rawPhone = rawPhone.substring(4);
+    _phoneController = TextEditingController(text: rawPhone);
+
     _emailController = TextEditingController(text: user?['email'] ?? '');
     _passwordController = TextEditingController();
     _uploadedImageUrl = user?['profileImage'];
+
+    _gstinController.text = user?['gstin'] ?? '';
+    _designationController.text = user?['designation'] ?? '';
+    _billingAddressController.text = user?['billingAddress'] ?? '';
+    _cityController.text = user?['city'] ?? '';
+    _stateController.text = user?['state'] ?? '';
+    _zipController.text = user?['zipCode'] ?? '';
+    _shippingAddressController.text = user?['shippingAddress'] ?? '';
+    _shippingCityController.text = user?['shippingCity'] ?? '';
+    _shippingStateController.text = user?['shippingState'] ?? '';
+    _shippingZipController.text = user?['shippingZip'] ?? '';
+    _sameAsBilling = user?['sameAsBilling'] ?? true;
+  }
+
+  void _syncControllers(Map<String, dynamic> user) {
+    if (_nameController.text != (user['name'] ?? '')) {
+      _nameController.text = user['name'] ?? '';
+    }
+    String rawPhone = user['phone'] ?? '';
+    if (rawPhone.startsWith('+91 ')) rawPhone = rawPhone.substring(4);
+    if (_phoneController.text != rawPhone) {
+      _phoneController.text = rawPhone;
+    }
+    if (_emailController.text != (user['email'] ?? '')) {
+      _emailController.text = user['email'] ?? '';
+    }
+    if (_uploadedImageUrl != user['profileImage']) {
+      _uploadedImageUrl = user['profileImage'];
+    }
+    _gstinController.text = user['gstin'] ?? '';
+    _designationController.text = user['designation'] ?? '';
+    _billingAddressController.text = user['billingAddress'] ?? '';
+    _cityController.text = user['city'] ?? '';
+    _stateController.text = user['state'] ?? '';
+    _zipController.text = user['zipCode'] ?? '';
+    _shippingAddressController.text = user['shippingAddress'] ?? '';
+    _shippingCityController.text = user['shippingCity'] ?? '';
+    _shippingStateController.text = user['shippingState'] ?? '';
+    _shippingZipController.text = user['shippingZip'] ?? '';
+    _sameAsBilling = user['sameAsBilling'] ?? true;
   }
 
   @override
@@ -47,19 +107,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = Provider.of<AuthProvider>(context);
     // Sync controllers with user data if not editing
     if (!auth.isAutoLoggingIn && auth.user != null && !_isEditing) {
-      final user = auth.user!;
-      if (_nameController.text != (user['name'] ?? '')) {
-        _nameController.text = user['name'] ?? '';
-      }
-      if (_phoneController.text != (user['phone'] ?? '')) {
-        _phoneController.text = user['phone'] ?? '';
-      }
-      if (_emailController.text != (user['email'] ?? '')) {
-        _emailController.text = user['email'] ?? '';
-      }
-      if (_uploadedImageUrl != user['profileImage']) {
-        _uploadedImageUrl = user['profileImage'];
-      }
+      _syncControllers(auth.user!);
     }
   }
 
@@ -69,7 +117,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _phoneController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _gstinController.dispose();
+    _designationController.dispose();
+    _billingAddressController.dispose();
+    _cityController.dispose();
+    _stateController.dispose();
+    _zipController.dispose();
+    _shippingAddressController.dispose();
+    _shippingCityController.dispose();
+    _shippingStateController.dispose();
+    _shippingZipController.dispose();
     super.dispose();
+  }
+
+  Future<void> _lookupPincode(String pincode) async {
+    setState(() => _isLookingUpPincode = true);
+    try {
+      final response = await http
+          .get(Uri.parse('https://api.postalpincode.in/pincode/$pincode'))
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data is List && data.isNotEmpty) {
+          final first = data[0];
+          if (first['Status'] == 'Success' &&
+              first['PostOffice'] != null &&
+              (first['PostOffice'] as List).isNotEmpty) {
+            final po = first['PostOffice'][0];
+            if (mounted) {
+              setState(() {
+                if (_cityController.text.isEmpty) {
+                  _cityController.text = po['District'] ?? po['Block'] ?? '';
+                }
+                _stateController.text = po['State'] ?? '';
+                if (_sameAsBilling) {
+                  _shippingCityController.text = _cityController.text;
+                  _shippingStateController.text = _stateController.text;
+                }
+              });
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Pincode lookup failed: $e');
+    } finally {
+      if (mounted) setState(() => _isLookingUpPincode = false);
+    }
   }
 
   Future<void> _pickImage() async {
@@ -103,8 +197,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final profileData = {
         'email': _emailController.text,
         'name': _nameController.text,
-        'phone': _phoneController.text,
+        'phone': '+91 ${_phoneController.text}',
         'profileImage': _uploadedImageUrl,
+        'designation': _designationController.text,
+        'gstin': _gstinController.text,
+        'billingAddress': _billingAddressController.text,
+        'city': _cityController.text,
+        'state': _stateController.text,
+        'zipCode': _zipController.text,
+        'shippingAddress': _sameAsBilling
+            ? _billingAddressController.text
+            : _shippingAddressController.text,
+        'shippingCity': _sameAsBilling
+            ? _cityController.text
+            : _shippingCityController.text,
+        'shippingState': _sameAsBilling
+            ? _stateController.text
+            : _shippingStateController.text,
+        'shippingZip': _sameAsBilling
+            ? _zipController.text
+            : _shippingZipController.text,
+        'sameAsBilling': _sameAsBilling,
       };
 
       // Only include password if user entered a new one
@@ -303,8 +416,249 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             : null,
                       ),
 
+                      const SizedBox(height: 32),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Business Details',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primaryNavy,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildField(
+                              label: 'Designation',
+                              controller: _designationController,
+                              icon: Icons.work,
+                              isEditable: _isEditing,
+                            ),
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            child: _buildField(
+                              label: 'GSTIN',
+                              controller: _gstinController,
+                              icon: Icons.assignment,
+                              isEditable: _isEditing,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 32),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Billing Address',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primaryNavy,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _buildField(
+                        label: 'Street Address',
+                        controller: _billingAddressController,
+                        icon: Icons.location_on,
+                        isEditable: _isEditing,
+                        maxLines: 2,
+                        onChanged: (v) {
+                          if (_sameAsBilling)
+                            _shippingAddressController.text = v;
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (_isEditing)
+                                  const Padding(
+                                    padding: EdgeInsets.only(bottom: 8),
+                                    child: Text(
+                                      'Pin Code',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                TextFormField(
+                                  controller: _zipController,
+                                  enabled: _isEditing,
+                                  decoration: InputDecoration(
+                                    prefixIcon: const Icon(
+                                      Icons.pin_drop,
+                                      color: AppColors.primaryNavy,
+                                    ),
+                                    suffixIcon: _isLookingUpPincode
+                                        ? const Padding(
+                                            padding: EdgeInsets.all(12),
+                                            child: SizedBox(
+                                              width: 12,
+                                              height: 12,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            ),
+                                          )
+                                        : null,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    filled: true,
+                                    fillColor: _isEditing
+                                        ? Colors.white
+                                        : Colors.grey[50],
+                                    counterText: '',
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                  maxLength: 6,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  onChanged: (val) {
+                                    if (val.length == 6) _lookupPincode(val);
+                                    if (_sameAsBilling)
+                                      _shippingZipController.text = val;
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            flex: 3,
+                            child: _buildField(
+                              label: 'City',
+                              controller: _cityController,
+                              icon: Icons.location_city,
+                              isEditable: _isEditing,
+                              onChanged: (v) {
+                                if (_sameAsBilling)
+                                  _shippingCityController.text = v;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            flex: 3,
+                            child: _buildField(
+                              label: 'State',
+                              controller: _stateController,
+                              icon: Icons.map,
+                              isEditable: _isEditing,
+                              onChanged: (v) {
+                                if (_sameAsBilling)
+                                  _shippingStateController.text = v;
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 32),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Shipping Address',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primaryNavy,
+                            ),
+                          ),
+                          if (_isEditing)
+                            Row(
+                              children: [
+                                Checkbox(
+                                  value: _sameAsBilling,
+                                  onChanged: (v) => setState(() {
+                                    _sameAsBilling = v ?? true;
+                                    if (_sameAsBilling) {
+                                      _shippingAddressController.text =
+                                          _billingAddressController.text;
+                                      _shippingCityController.text =
+                                          _cityController.text;
+                                      _shippingStateController.text =
+                                          _stateController.text;
+                                      _shippingZipController.text =
+                                          _zipController.text;
+                                    }
+                                  }),
+                                ),
+                                const Text('Same as Billing'),
+                              ],
+                            ),
+                        ],
+                      ),
+
+                      if (!_sameAsBilling || !_isEditing) ...[
+                        const SizedBox(height: 16),
+                        _buildField(
+                          label: 'Shipping Street Address',
+                          controller: _shippingAddressController,
+                          icon: Icons.local_shipping,
+                          isEditable: _isEditing,
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 24),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: _buildField(
+                                label: 'Zip',
+                                controller: _shippingZipController,
+                                icon: Icons.pin_drop,
+                                isEditable: _isEditing,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              flex: 3,
+                              child: _buildField(
+                                label: 'City',
+                                controller: _shippingCityController,
+                                icon: Icons.location_city,
+                                isEditable: _isEditing,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              flex: 3,
+                              child: _buildField(
+                                label: 'State',
+                                controller: _shippingStateController,
+                                icon: Icons.map,
+                                isEditable: _isEditing,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+
                       // Change Password Field (only in edit mode)
                       if (_isEditing) ...[
+                        const SizedBox(height: 24),
+                        const Divider(),
                         const SizedBox(height: 24),
                         _buildPasswordField(),
                       ],
@@ -378,6 +732,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required bool isEditable,
     bool isPhone = false,
     bool readOnlyNote = false,
+    int maxLines = 1,
+    Function(String)? onChanged,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -397,6 +753,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         isEditable
             ? TextFormField(
                 controller: controller,
+                maxLines: maxLines,
+                onChanged: onChanged,
                 decoration: InputDecoration(
                   prefixIcon: Icon(icon, color: AppColors.primaryNavy),
                   prefixText: isPhone ? '+91 ' : null,

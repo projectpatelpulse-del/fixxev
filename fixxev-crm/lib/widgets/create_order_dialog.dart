@@ -124,7 +124,11 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
         shippingStateController.text = stateController.text;
         shippingZipController.text = billingZipController.text;
       } else {
-        shippingAddressController.text = party['shippingAddress'] ?? '';
+        shippingAddressController.text =
+            party['shippingAddress'] ?? party['billingAddress'] ?? '';
+        shippingCityController.text = party['city'] ?? '';
+        shippingStateController.text = party['state'] ?? '';
+        shippingZipController.text = party['zipCode'] ?? '';
       }
     });
   }
@@ -611,6 +615,12 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                         if (_sameAsBilling) {
                                           shippingAddressController.text =
                                               billingAddressController.text;
+                                          shippingCityController.text =
+                                              billingCityController.text;
+                                          shippingStateController.text =
+                                              stateController.text;
+                                          shippingZipController.text =
+                                              billingZipController.text;
                                         }
                                       }),
                                       activeColor: AppColors.primary,

@@ -25,6 +25,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late TextEditingController _phoneController;
   late TextEditingController _addressController;
   late TextEditingController _gstController;
+  late TextEditingController _bankNameController;
+  late TextEditingController _accountNumberController;
+  late TextEditingController _ifscController;
+  late TextEditingController _accountHolderController;
 
   // Password Controllers
   late TextEditingController _oldPasswordController;
@@ -39,6 +43,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isEditingRole = false;
   bool _isEditingPhone = false;
   bool _isEditingAddress = false;
+  bool _isEditingGST = false;
+  bool _isEditingBankName = false;
+  bool _isEditingAccountNumber = false;
+  bool _isEditingIFSC = false;
+  bool _isEditingAccountHolder = false;
 
   bool _obscureOldPassword = true;
   bool _obscureNewPassword = true;
@@ -56,6 +65,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _phoneController = TextEditingController();
     _addressController = TextEditingController();
     _gstController = TextEditingController();
+    _bankNameController = TextEditingController();
+    _accountNumberController = TextEditingController();
+    _ifscController = TextEditingController();
+    _accountHolderController = TextEditingController();
 
     _oldPasswordController = TextEditingController();
     _newPasswordController = TextEditingController();
@@ -71,6 +84,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _phoneController.dispose();
     _addressController.dispose();
     _gstController.dispose();
+    _bankNameController.dispose();
+    _accountNumberController.dispose();
+    _ifscController.dispose();
+    _accountHolderController.dispose();
 
     _oldPasswordController.dispose();
     _newPasswordController.dispose();
@@ -104,7 +121,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _phoneController.text = profile['phone'] ?? '+91 98765 43210';
             _addressController.text =
                 profile['address'] ?? 'Sector 44, Gurugram, Haryana, India';
-            _gstController.text = profile['gstNumber'] ?? '';
+          }
+
+          // Fetch Accounting Details (Nested in Admin)
+          final acc = profile['accountingDetails'] ?? {};
+          if (acc.isNotEmpty ||
+              (rawRole == 'super_admin' &&
+                  profile['accountingDetails'] != null)) {
+            _gstController.text = acc['gstNumber'] ?? _gstController.text;
+            _bankNameController.text = acc['bankName'] ?? '';
+            _accountNumberController.text = acc['accountNumber'] ?? '';
+            _ifscController.text = acc['ifscCode'] ?? '';
+            _accountHolderController.text = acc['accountHolderName'] ?? '';
           }
         }
         setState(() => _isLoading = false);
@@ -170,6 +198,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         role: rawRole,
         phone: _phoneController.text,
         address: _addressController.text,
+        accountingDetails: {
+          'gstNumber': _gstController.text,
+          'bankName': _bankNameController.text,
+          'accountNumber': _accountNumberController.text,
+          'ifscCode': _ifscController.text,
+          'accountHolderName': _accountHolderController.text,
+        },
       );
 
       setState(() {
@@ -177,6 +212,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _isEditingRole = false;
         _isEditingPhone = false;
         _isEditingAddress = false;
+        _isEditingGST = false;
+        _isEditingBankName = false;
+        _isEditingAccountNumber = false;
+        _isEditingIFSC = false;
+        _isEditingAccountHolder = false;
       });
 
       if (mounted) {
@@ -456,6 +496,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildHeroSection(isMobile),
           const SizedBox(height: 32),
           _buildDetailsSection(isMobile),
+          const SizedBox(height: 32),
+          _buildAccountingSection(isMobile),
         ] else ...[
           _buildSecuritySection(isMobile),
         ],
@@ -697,11 +739,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               isEditing: _isEditingAddress,
               onToggleEdit: () =>
                   setState(() => _isEditingAddress = !_isEditingAddress)),
-          if (_gstController.text.isNotEmpty) ...[
-            const Divider(height: 32),
-            _buildStaticInfoRow(Icons.assignment_ind_outlined, 'GST Number',
-                _gstController.text),
-          ],
           const Divider(height: 32),
           _buildStaticInfoRow(Icons.verified_user_outlined, 'Account Type',
               _roleController.text),
@@ -852,20 +889,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildEditableInfoRow(
       IconData icon, String label, TextEditingController controller,
-      {bool isEditing = false, VoidCallback? onToggleEdit}) {
+      {bool isEditing = false,
+      VoidCallback? onToggleEdit,
+      Color? accentColor}) {
+    final Color actualAccent = accentColor ?? AppColors.primary;
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: isEditing
-                ? AppColors.primary.withOpacity(0.15)
-                : AppColors.primary.withOpacity(0.1),
+                ? actualAccent.withOpacity(0.15)
+                : actualAccent.withOpacity(0.08),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: AppColors.primary, size: 24),
+          child: Icon(icon, color: actualAccent, size: 22),
         ),
-        const SizedBox(width: 20),
+        const SizedBox(width: 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -873,8 +913,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 14,
-                  color: isEditing ? AppColors.primary : AppColors.textGray,
+                  fontSize: 13,
+                  color: isEditing
+                      ? actualAccent
+                      : AppColors.textGray.withOpacity(0.8),
                   fontWeight: isEditing ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),
@@ -884,30 +926,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       controller: controller,
                       autofocus: true,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textBlack,
                       ),
                       decoration: InputDecoration(
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
-                        filled: true,
-                        fillColor: Colors.grey[50],
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                              color: AppColors.primary, width: 1.5),
+                            horizontal: 0, vertical: 8),
+                        border: UnderlineInputBorder(
+                          borderSide: BorderSide(color: actualAccent, width: 2),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                              color: AppColors.primary, width: 1.5),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide:
+                              BorderSide(color: actualAccent, width: 1.5),
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                              color: AppColors.primary, width: 2),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: actualAccent, width: 2),
                         ),
                       ),
                       onSubmitted: (_) => onToggleEdit?.call(),
@@ -917,10 +952,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ? 'Not provided'
                           : controller.text,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textBlack,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
             ],
           ),
@@ -933,15 +970,153 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: isEditing
-                  ? AppColors.primary.withOpacity(0.1)
+                  ? actualAccent.withOpacity(0.1)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(
-              isEditing ? Icons.check : Icons.edit,
-              size: 18,
-              color: isEditing ? AppColors.primary : AppColors.textGray,
+              isEditing ? Icons.check : Icons.edit_outlined,
+              size: 16,
+              color: isEditing
+                  ? actualAccent
+                  : AppColors.textGray.withOpacity(0.5),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAccountingSection(bool isMobile) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Taxation Info Group
+        _buildGroupHeader('Taxation Information', Icons.receipt_long_outlined),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.grey.shade100),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final double itemWidth = isMobile
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 24) / 2;
+              return Wrap(
+                runSpacing: 24,
+                spacing: 24,
+                children: [
+                  SizedBox(
+                    width: itemWidth,
+                    child: _buildEditableInfoRow(
+                      Icons.assignment_ind_outlined,
+                      'GST Number',
+                      _gstController,
+                      isEditing: _isEditingGST,
+                      accentColor: Colors.blue.shade600,
+                      onToggleEdit: () =>
+                          setState(() => _isEditingGST = !_isEditingGST),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 32),
+
+        // Banking Info Group
+        _buildGroupHeader('Banking Details', Icons.account_balance_outlined),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.grey.shade100),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final double itemWidth = isMobile
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 24) / 2;
+              return Wrap(
+                runSpacing: 24,
+                spacing: 24,
+                children: [
+                  SizedBox(
+                    width: itemWidth,
+                    child: _buildEditableInfoRow(
+                      Icons.person_pin_outlined,
+                      'Account Holder',
+                      _accountHolderController,
+                      isEditing: _isEditingAccountHolder,
+                      accentColor: Colors.green.shade600,
+                      onToggleEdit: () => setState(() =>
+                          _isEditingAccountHolder = !_isEditingAccountHolder),
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _buildEditableInfoRow(
+                      Icons.account_balance_outlined,
+                      'Bank Name',
+                      _bankNameController,
+                      isEditing: _isEditingBankName,
+                      accentColor: Colors.green.shade600,
+                      onToggleEdit: () => setState(
+                          () => _isEditingBankName = !_isEditingBankName),
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _buildEditableInfoRow(
+                      Icons.numbers_outlined,
+                      'Account Number',
+                      _accountNumberController,
+                      isEditing: _isEditingAccountNumber,
+                      accentColor: Colors.green.shade600,
+                      onToggleEdit: () => setState(() =>
+                          _isEditingAccountNumber = !_isEditingAccountNumber),
+                    ),
+                  ),
+                  SizedBox(
+                    width: itemWidth,
+                    child: _buildEditableInfoRow(
+                      Icons.code_outlined,
+                      'IFSC Code',
+                      _ifscController,
+                      isEditing: _isEditingIFSC,
+                      accentColor: Colors.green.shade600,
+                      onToggleEdit: () =>
+                          setState(() => _isEditingIFSC = !_isEditingIFSC),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGroupHeader(String title, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, color: AppColors.textGray.withOpacity(0.8), size: 18),
+        const SizedBox(width: 8),
+        Text(
+          title.toUpperCase(),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.2,
+            color: AppColors.textGray.withOpacity(0.8),
           ),
         ),
       ],

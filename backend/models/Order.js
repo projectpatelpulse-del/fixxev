@@ -10,6 +10,7 @@ const OrderSchema = new mongoose.Schema({
     },
     franchiseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' },
     warehouseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     type: {
         type: String,
         enum: ['Customer', 'Purchase'],
@@ -30,6 +31,8 @@ const OrderSchema = new mongoose.Schema({
     },
     paymentStatus: { type: String, default: 'Pending' },
     customerPhone: { type: String },
+    customerEmail: { type: String },
+    designation: { type: String },
     gstNumber: { type: String },
     billingAddress: { type: String },
     billingCity: { type: String },

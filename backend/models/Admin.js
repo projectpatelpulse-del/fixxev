@@ -14,7 +14,14 @@ const AdminSchema = new mongoose.Schema({
         default: 'super_admin'
     },
     warehouseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },
-    storeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' }
+    storeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' },
+    accountingDetails: {
+        gstNumber: { type: String, default: '' },
+        bankName: { type: String, default: '' },
+        accountNumber: { type: String, default: '' },
+        ifscCode: { type: String, default: '' },
+        accountHolderName: { type: String, default: '' }
+    }
 }, { timestamps: true });
 
 // Hash password before saving

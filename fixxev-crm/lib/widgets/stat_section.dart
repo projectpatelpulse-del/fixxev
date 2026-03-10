@@ -25,7 +25,24 @@ class StatSection extends StatelessWidget {
     this.warehouseCount = '...',
     this.techniciansCount = '0',
     this.earnings = '0',
+    this.onTotalProductsTap,
+    this.onTotalQuantityTap,
+    this.onInStockTap,
+    this.onLowStockTap,
+    this.onOutOfStockTap,
+    this.onActiveFranchiseTap,
+    this.onWarehouseTap,
+    this.onRevenueTap,
   });
+
+  final VoidCallback? onTotalProductsTap;
+  final VoidCallback? onTotalQuantityTap;
+  final VoidCallback? onInStockTap;
+  final VoidCallback? onLowStockTap;
+  final VoidCallback? onOutOfStockTap;
+  final VoidCallback? onActiveFranchiseTap;
+  final VoidCallback? onWarehouseTap;
+  final VoidCallback? onRevenueTap;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +92,7 @@ class StatSection extends StatelessWidget {
               isPositive: true,
               backgroundColor: const Color(0xFF0D9488), // Teal 600
               isFilled: true,
+              onTap: onRevenueTap,
             ),
             StatCard(
               title: 'Total Products',
@@ -83,6 +101,7 @@ class StatSection extends StatelessWidget {
               isPositive: true,
               backgroundColor: AppColors.primary,
               isFilled: true,
+              onTap: onTotalProductsTap,
             ),
             StatCard(
               title: 'Total Stock Quantity',
@@ -91,6 +110,7 @@ class StatSection extends StatelessWidget {
               isPositive: true,
               backgroundColor: const Color(0xFF10B981), // Emerald
               isFilled: true,
+              onTap: onTotalQuantityTap,
             ),
             StatCard(
               title: 'Available Products',
@@ -99,6 +119,7 @@ class StatSection extends StatelessWidget {
               isPositive: false,
               backgroundColor: AppColors.secondary,
               isFilled: true,
+              onTap: onInStockTap,
             ),
             if (isSuperAdmin) ...[
               StatCard(
@@ -108,6 +129,7 @@ class StatSection extends StatelessWidget {
                 isPositive: true,
                 backgroundColor: const Color(0xFF6366F1), // Modern Indigo
                 isFilled: true,
+                onTap: onActiveFranchiseTap,
               ),
               StatCard(
                 title: 'Warehouse',
@@ -116,6 +138,7 @@ class StatSection extends StatelessWidget {
                 isPositive: true,
                 backgroundColor: const Color(0xFF8B5CF6), // Modern Violet
                 isFilled: true,
+                onTap: onWarehouseTap,
               ),
             ],
             StatCard(
@@ -125,6 +148,7 @@ class StatSection extends StatelessWidget {
               isPositive: true,
               backgroundColor: const Color(0xFFF59E0B), // Modern Amber (Accent)
               isFilled: true,
+              onTap: onLowStockTap,
             ),
             StatCard(
               title: 'Out of Stock',
@@ -133,6 +157,7 @@ class StatSection extends StatelessWidget {
               isPositive: false,
               backgroundColor: AppColors.error,
               isFilled: true,
+              onTap: onOutOfStockTap,
             ),
           ],
         );
@@ -148,6 +173,7 @@ class StatCard extends StatelessWidget {
   final bool isPositive;
   final Color? backgroundColor;
   final bool isFilled;
+  final VoidCallback? onTap;
 
   const StatCard({
     super.key,
@@ -157,6 +183,7 @@ class StatCard extends StatelessWidget {
     required this.isPositive,
     this.backgroundColor,
     this.isFilled = false,
+    this.onTap,
   });
 
   String _formatValue(String val) {
@@ -200,7 +227,6 @@ class StatCard extends StatelessWidget {
         isFilled ? Colors.white.withOpacity(0.8) : AppColors.textGray;
 
     return Container(
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(16),
@@ -214,61 +240,73 @@ class StatCard extends StatelessWidget {
               ]
             : [],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: labelColor,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Icon(Icons.more_horiz, color: labelColor, size: 18),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Flexible(
-                child: Text(
-                  _formatValue(value),
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: contentColor,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    percentage,
-                    style: TextStyle(
-                      color: isFilled
-                          ? Colors.white
-                          : (isPositive ? AppColors.secondary : Colors.red),
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: labelColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'from last week',
-                    style: TextStyle(color: labelColor, fontSize: 10),
-                  ),
-                ],
-              ),
-            ],
+                    Icon(Icons.more_horiz, color: labelColor, size: 18),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _formatValue(value),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: contentColor,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          percentage,
+                          style: TextStyle(
+                            color: isFilled
+                                ? Colors.white
+                                : (isPositive
+                                    ? AppColors.secondary
+                                    : Colors.red),
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          'from last week',
+                          style: TextStyle(color: labelColor, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

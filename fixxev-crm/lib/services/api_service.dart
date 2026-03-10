@@ -141,13 +141,13 @@ class ApiService {
     throw Exception('Failed to upload image: ${response.statusCode}');
   }
 
-  // --- Products ---
   Future<Map<String, dynamic>> getProducts({
     String? search,
     String? categoryId,
     String? categoryName,
     bool onlyActive = false,
     bool onlyMyProducts = false,
+    String? statusFilter,
     int page = 1,
     int limit = 20,
   }) async {
@@ -169,6 +169,9 @@ class ApiService {
     }
     if (onlyMyProducts) {
       params.add('onlyMyProducts=true');
+    }
+    if (statusFilter != null && statusFilter != 'All') {
+      params.add('stockStatus=${Uri.encodeComponent(statusFilter)}');
     }
     if (params.isNotEmpty) {
       url += '?${params.join('&')}';

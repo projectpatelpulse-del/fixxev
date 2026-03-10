@@ -36,14 +36,29 @@ class _PurchaseScreenState extends State<PurchaseScreen>
 
   // Purchase History State
   List<dynamic> _purchaseHistory = [];
+  Map<String, dynamic>? _adminProfile;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _loadSessionInfo();
     _fetchProducts();
     _fetchCategories();
     _fetchPurchaseHistory();
+  }
+
+  Future<void> _loadSessionInfo() async {
+    try {
+      final profile = await _api.getProfile();
+      if (mounted && profile != null) {
+        setState(() {
+          _adminProfile = profile;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching admin profile: $e');
+    }
   }
 
   Future<void> _fetchCategories() async {
@@ -1015,14 +1030,22 @@ class _PurchaseScreenState extends State<PurchaseScreen>
     final invoiceNumberController = TextEditingController(
         text: invoiceDetails?['invoiceNumber'] ?? purchase['purchaseId'] ?? '');
     // Account Details - 4 separate fields
-    final bankNameController =
-        TextEditingController(text: invoiceDetails?['bankName'] ?? '');
-    final accountNumberController =
-        TextEditingController(text: invoiceDetails?['accountNumber'] ?? '');
-    final ifscCodeController =
-        TextEditingController(text: invoiceDetails?['ifscCode'] ?? '');
-    final accountNameController =
-        TextEditingController(text: invoiceDetails?['accountName'] ?? '');
+    final accountingDetails = _adminProfile?['accountingDetails'] ?? {};
+
+    final bankNameController = TextEditingController(
+        text:
+            invoiceDetails?['bankName'] ?? accountingDetails['bankName'] ?? '');
+    final accountNumberController = TextEditingController(
+        text: invoiceDetails?['accountNumber'] ??
+            accountingDetails['accountNumber'] ??
+            '');
+    final ifscCodeController = TextEditingController(
+        text:
+            invoiceDetails?['ifscCode'] ?? accountingDetails['ifscCode'] ?? '');
+    final accountNameController = TextEditingController(
+        text: invoiceDetails?['accountName'] ??
+            accountingDetails['accountHolderName'] ??
+            '');
 
     final items = (purchase['items'] as List<dynamic>?) ?? [];
     final customItems = invoiceDetails?['customItems'] as List<dynamic>?;

@@ -14,11 +14,8 @@ router.post('/signup', async (req, res) => {
         }
 
         user = new User({
-            name,
-            email,
-            password,
-            isGoogleUser,
-            googleId
+            ...req.body,
+            name: req.body.name || email.split('@')[0],
         });
 
         await user.save();
@@ -65,10 +62,7 @@ router.post('/google', async (req, res) => {
 
         if (!user) {
             user = new User({
-                email,
-                name,
-                googleId,
-                profileImage,
+                ...req.body,
                 isGoogleUser: true
             });
             await user.save();
@@ -99,12 +93,23 @@ router.post('/update-profile', async (req, res) => {
             return res.status(404).send({ error: 'User not found' });
         }
 
-        if (phone) user.phone = phone;
-        if (req.body.name) user.name = req.body.name;
-        if (req.body.profileImage) user.profileImage = req.body.profileImage;
-        if (password) user.password = password; // Will be hashed by pre-save hook
+        console.log('Update Profile Request for:', email);
+        console.log('Update Data:', req.body);
+
+        const fieldsToUpdate = [
+            'name', 'phone', 'profileImage', 'password', 'designation', 'gstin',
+            'billingAddress', 'city', 'state', 'zipCode',
+            'shippingAddress', 'shippingCity', 'shippingState', 'shippingZip', 'sameAsBilling'
+        ];
+
+        fieldsToUpdate.forEach(field => {
+            if (req.body[field] !== undefined) {
+                user[field] = req.body[field];
+            }
+        });
 
         await user.save();
+        console.log('User profile updated successfully in DB');
 
         // Cleanup: Remove old/duplicate fields that are no longer in schema
         await User.updateOne(

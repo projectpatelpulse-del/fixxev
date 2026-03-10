@@ -6,7 +6,18 @@ const auth = require('../middleware/auth');
 // Get all parties
 router.get('/', auth, async (req, res) => {
     try {
-        const parties = await Party.find().sort({ name: 1 });
+        let query = {};
+        if (req.role === 'warehouse_admin' && req.warehouseId) {
+            query.warehouseId = req.warehouseId;
+        } else if (req.role === 'franchise_admin' && req.storeId) {
+            query.storeId = req.storeId;
+        } else {
+            // By default, CRM Admin sees only unassigned 'global' parties
+            query.warehouseId = { $exists: false };
+            query.storeId = { $exists: false };
+        }
+
+        const parties = await Party.find(query).sort({ name: 1 });
         res.json(parties);
     } catch (err) {
         res.status(500).json({ message: err.message });
@@ -29,14 +40,20 @@ router.post('/', auth, async (req, res) => {
     const {
         name, designation, gstin, phone, gstType, state, email,
         billingAddress, shippingAddress, openingBalance,
-        balanceType, additionalFields
+        balanceType, additionalFields, city, zipCode
     } = req.body;
 
     const party = new Party({
         name, designation, gstin, phone, gstType, state, email,
         billingAddress, shippingAddress, openingBalance,
-        balanceType, additionalFields
+        balanceType, additionalFields, city, zipCode
     });
+
+    if (req.role === 'warehouse_admin' && req.warehouseId) {
+        party.warehouseId = req.warehouseId;
+    } else if (req.role === 'franchise_admin' && req.storeId) {
+        party.storeId = req.storeId;
+    }
 
     try {
         const newParty = await party.save();

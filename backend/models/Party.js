@@ -11,6 +11,8 @@ const PartySchema = new mongoose.Schema({
         default: 'Unregistered/Consumer'
     },
     state: { type: String },
+    city: { type: String },
+    zipCode: { type: String },
     email: { type: String },
     billingAddress: { type: String },
     shippingAddress: { type: String },
@@ -20,6 +22,8 @@ const PartySchema = new mongoose.Schema({
         enum: ['To Pay', 'To Receive'],
         default: 'To Receive'
     },
+    warehouseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },
+    storeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' },
     additionalFields: { type: Map, of: String },
     createdAt: { type: Date, default: Date.now }
 }, { timestamps: true });

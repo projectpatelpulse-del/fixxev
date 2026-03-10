@@ -134,6 +134,15 @@ router.delete('/:id', async (req, res) => {
         if (!franchise) {
             return res.status(404).json({ message: 'Franchise not found' });
         }
+
+        // Force delete associated admin, checking both storeId and email just in case it was an orphan
+        await Admin.deleteMany({
+            $or: [
+                { storeId: req.params.id },
+                { email: franchise.email, role: 'franchise_admin' }
+            ]
+        });
+
         res.json({ message: 'Franchise deleted successfully' });
     } catch (err) {
         res.status(500).json({ message: err.message });

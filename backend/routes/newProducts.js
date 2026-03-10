@@ -13,7 +13,7 @@ router.get('/', optionalAuth, async (req, res) => {
         const limit = parseInt(req.query.limit) || 20;
         const skip = (page - 1) * limit;
 
-        const { categoryId, categoryName, search, onlyActiveCategories, onlyMyProducts } = req.query;
+        const { categoryId, categoryName, search, onlyActiveCategories, onlyMyProducts, stockStatus } = req.query;
         let query = {};
 
         const mongoose = require('mongoose');
@@ -49,8 +49,18 @@ router.get('/', optionalAuth, async (req, res) => {
             allInv.forEach(item => {
                 invMap[item.productId.toString()] = item.quantity;
             });
-            if (onlyMyProducts === 'true') {
-                query._id = { $in: allInv.map(i => i.productId) };
+            let validIds = allInv.map(i => i.productId);
+            if (stockStatus) {
+                validIds = validIds.filter(id => {
+                    const q = invMap[id.toString()] || 0;
+                    if (stockStatus === 'Available Products') return q >= 30;
+                    if (stockStatus === 'Low Stock') return q < 30 && q > 0;
+                    if (stockStatus === 'Out of Stock') return q <= 0;
+                    return true;
+                });
+            }
+            if (onlyMyProducts === 'true' || stockStatus) {
+                query._id = { $in: validIds };
             }
         } else if (req.role === 'franchise_admin' && req.storeId) {
             isAdmin = true;
@@ -62,11 +72,31 @@ router.get('/', optionalAuth, async (req, res) => {
                         invMap[item.product.toString()] = item.stock || 0;
                     }
                 });
-                if (onlyMyProducts === 'true') {
-                    query._id = { $in: franchise.inventory.map(i => i.product) };
+                let validIds = franchise.inventory.map(i => i.product);
+                if (stockStatus) {
+                    validIds = validIds.filter(id => {
+                        const q = invMap[id.toString()] || 0;
+                        if (stockStatus === 'Available Products') return q >= 30;
+                        if (stockStatus === 'Low Stock') return q < 30 && q > 0;
+                        if (stockStatus === 'Out of Stock') return q <= 0;
+                        return true;
+                    });
                 }
-            } else if (onlyMyProducts === 'true') {
+                if (onlyMyProducts === 'true' || stockStatus) {
+                    query._id = { $in: validIds };
+                }
+            } else if (onlyMyProducts === 'true' || stockStatus) {
                 query._id = { $in: [] };
+            }
+        } else {
+            if (stockStatus) {
+                if (stockStatus === 'Available Products') {
+                    query.stock = { $gte: 30 };
+                } else if (stockStatus === 'Low Stock') {
+                    query.stock = { $lt: 30, $gt: 0 };
+                } else if (stockStatus === 'Out of Stock') {
+                    query.stock = { $lte: 0 };
+                }
             }
         }
 
@@ -97,10 +127,13 @@ router.get('/', optionalAuth, async (req, res) => {
                 else outOfStockCount++;
             });
         } else {
-            // Super admin / User counts based on query
-            availableCount = await NewProduct.countDocuments({ ...query, stock: { $gte: 30 } });
-            lowStockCount = await NewProduct.countDocuments({ ...query, stock: { $gt: 0, $lt: 30 } });
-            outOfStockCount = await NewProduct.countDocuments({ ...query, stock: { $lte: 0 } });
+            // Super admin / User counts based on query (ignoring stockStatus for full accurate stats)
+            let statsQuery = { ...query };
+            delete statsQuery.stock;
+
+            availableCount = await NewProduct.countDocuments({ ...statsQuery, stock: { $gte: 30 } });
+            lowStockCount = await NewProduct.countDocuments({ ...statsQuery, stock: { $gt: 0, $lt: 30 } });
+            outOfStockCount = await NewProduct.countDocuments({ ...statsQuery, stock: { $lte: 0 } });
         }
 
         res.json({

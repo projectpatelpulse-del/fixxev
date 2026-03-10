@@ -173,6 +173,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           _stats['earnings']?.toString() ??
                                           _stats['totalEarnings']?.toString() ??
                                           '0',
+                                  onTotalProductsTap: () =>
+                                      Navigator.pushReplacementNamed(
+                                          context, '/products',
+                                          arguments: 'All'),
+                                  onTotalQuantityTap: () =>
+                                      Navigator.pushReplacementNamed(
+                                          context, '/products',
+                                          arguments: 'All'),
+                                  onInStockTap: () =>
+                                      Navigator.pushReplacementNamed(
+                                          context, '/products',
+                                          arguments: 'Available Products'),
+                                  onLowStockTap: () =>
+                                      Navigator.pushReplacementNamed(
+                                          context, '/products',
+                                          arguments: 'Low Stock'),
+                                  onOutOfStockTap: () =>
+                                      Navigator.pushReplacementNamed(
+                                          context, '/products',
+                                          arguments: 'Out of Stock'),
+                                  onActiveFranchiseTap: () =>
+                                      Navigator.pushReplacementNamed(
+                                          context, '/stores'),
+                                  onWarehouseTap: () =>
+                                      Navigator.pushReplacementNamed(
+                                          context, '/warehouse'),
                                 ),
                                 if (_role == 'warehouse_admin' ||
                                     _role == 'franchise_admin') ...[

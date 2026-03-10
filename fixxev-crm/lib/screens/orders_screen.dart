@@ -34,11 +34,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String _role = 'super_admin';
   String? _myWarehouseId;
   String? _myStoreId;
+  Map<String, dynamic>? _adminProfile;
 
   // Pagination state
   int _currentPage = 1;
   int _totalOrders = 0;
-  int _confirmedCount = 0;
   int _processingCount = 0;
   int _shippedCount = 0;
   int _completedCount = 0;
@@ -67,6 +67,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
           _selectedFilter = 'All';
         }
       });
+    }
+
+    try {
+      final profile = await _apiService.getProfile();
+      if (mounted && profile != null) {
+        setState(() {
+          _adminProfile = profile;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching admin profile: $e');
     }
   }
 
@@ -101,7 +112,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
             _orders = newOrders;
           }
           _totalOrders = total;
-          _confirmedCount = response['confirmedCount'] ?? 0;
           _processingCount = response['processingCount'] ?? 0;
           _shippedCount = response['shippedCount'] ?? 0;
           _completedCount = response['completedCount'] ?? 0;
@@ -322,22 +332,41 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ? order['warehouseId'] as Map<String, dynamic>
         : null;
 
+    final user =
+        order['userId'] is Map ? order['userId'] as Map<String, dynamic> : null;
+
     // Auto-fill customer name
     String autoName = order['customerName'] ?? '';
     if (autoName.isEmpty) {
-      if (franchise != null) {
+      if (user != null) {
+        autoName = user['name'] ?? '';
+      } else if (franchise != null) {
         autoName = franchise['ownerName'] ?? franchise['name'] ?? '';
       } else if (warehouse != null) {
         autoName = warehouse['contactPerson'] ?? warehouse['name'] ?? '';
       }
     }
 
-    // Auto-fill email
-    String autoEmail = '';
-    if (franchise != null) {
-      autoEmail = franchise['email'] ?? '';
+    // Auto-fill designation
+    String autoDesignation = 'Managing Director';
+    if (user != null && (user['designation'] ?? '').toString().isNotEmpty) {
+      autoDesignation = user['designation'];
+    } else if (franchise != null) {
+      autoDesignation = 'Owner';
     } else if (warehouse != null) {
-      autoEmail = warehouse['adminEmail'] ?? '';
+      autoDesignation = 'Manager';
+    }
+
+    // Auto-fill email
+    String autoEmail = order['customerEmail'] ?? '';
+    if (autoEmail.isEmpty) {
+      if (user != null) {
+        autoEmail = user['email'] ?? '';
+      } else if (franchise != null) {
+        autoEmail = franchise['email'] ?? '';
+      } else if (warehouse != null) {
+        autoEmail = warehouse['adminEmail'] ?? '';
+      }
     }
     if (autoEmail.isEmpty) {
       autoEmail = 'customer@email.com';
@@ -346,7 +375,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     // Auto-fill phone
     String autoPhone = order['customerPhone'] ?? '';
     if (autoPhone.isEmpty) {
-      if (franchise != null) {
+      if (user != null) {
+        autoPhone = user['phone'] ?? '';
+      } else if (franchise != null) {
         autoPhone = franchise['mobile'] ?? '';
       } else if (warehouse != null) {
         autoPhone = warehouse['phone'] ?? '';
@@ -356,7 +387,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     // Auto-fill GST
     String autoGst = order['gstNumber'] ?? '';
     if (autoGst.isEmpty) {
-      if (franchise != null) {
+      if (user != null) {
+        autoGst = user['gstin'] ?? '';
+      } else if (franchise != null) {
         autoGst = franchise['gstNumber'] ?? '';
       } else if (warehouse != null) {
         autoGst = warehouse['gstNumber'] ?? '';
@@ -368,6 +401,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (order['billingAddress'] != null) {
       final ba = order['billingAddress'];
       final parts = <String>[];
+
       if (ba != null && ba is Map) {
         final street = ba['street'];
         final city = ba['city'];
@@ -380,14 +414,33 @@ class _OrdersScreenState extends State<OrdersScreen> {
           parts.add(zipCode.toString());
         }
         autoAddress = parts.join(', ');
-      } else if (ba != null) {
-        autoAddress = ba.toString();
+      } else if (ba != null && ba.toString().isNotEmpty) {
+        // If it's a string, check for separate city/state/zip fields too
+        parts.add(ba.toString());
+        if (order['billingCity']?.toString().isNotEmpty == true)
+          parts.add(order['billingCity'].toString());
+        if (order['state']?.toString().isNotEmpty == true)
+          parts.add(order['state'].toString());
+        if (order['billingZip']?.toString().isNotEmpty == true)
+          parts.add(order['billingZip'].toString());
+
+        autoAddress = parts.join(', ');
       }
     } else if (order['customerAddress']?.toString().isNotEmpty == true) {
       autoAddress = order['customerAddress'];
     }
     if (autoAddress.isEmpty) {
-      if (franchise != null) {
+      if (user != null) {
+        final parts = <String>[];
+        if ((user['billingAddress'] ?? '').toString().isNotEmpty)
+          parts.add(user['billingAddress']);
+        if ((user['city'] ?? '').toString().isNotEmpty) parts.add(user['city']);
+        if ((user['state'] ?? '').toString().isNotEmpty)
+          parts.add(user['state']);
+        if ((user['zipCode'] ?? '').toString().isNotEmpty)
+          parts.add(user['zipCode']);
+        autoAddress = parts.join(', ');
+      } else if (franchise != null) {
         final parts = <String>[];
         if ((franchise['address'] ?? '').toString().isNotEmpty)
           parts.add(franchise['address']);
@@ -452,7 +505,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final discountController = TextEditingController(
         text: invoiceDetails?['discountAmount']?.toString() ?? '0');
     final designationController = TextEditingController(
-        text: invoiceDetails?['designation'] ?? 'Managing Director');
+        text: invoiceDetails?['designation'] ?? autoDesignation);
     final addressController =
         TextEditingController(text: invoiceDetails?['address'] ?? autoAddress);
 
@@ -460,14 +513,22 @@ class _OrdersScreenState extends State<OrdersScreen> {
         TextEditingController(text: invoiceDetails?['customerGst'] ?? autoGst);
 
     // Account Details - 4 separate fields
-    final bankNameController =
-        TextEditingController(text: invoiceDetails?['bankName'] ?? '');
-    final accountNumberController =
-        TextEditingController(text: invoiceDetails?['accountNumber'] ?? '');
-    final ifscCodeController =
-        TextEditingController(text: invoiceDetails?['ifscCode'] ?? '');
-    final accountNameController =
-        TextEditingController(text: invoiceDetails?['accountName'] ?? '');
+    final accountingDetails = _adminProfile?['accountingDetails'] ?? {};
+
+    final bankNameController = TextEditingController(
+        text:
+            invoiceDetails?['bankName'] ?? accountingDetails['bankName'] ?? '');
+    final accountNumberController = TextEditingController(
+        text: invoiceDetails?['accountNumber'] ??
+            accountingDetails['accountNumber'] ??
+            '');
+    final ifscCodeController = TextEditingController(
+        text:
+            invoiceDetails?['ifscCode'] ?? accountingDetails['ifscCode'] ?? '');
+    final accountNameController = TextEditingController(
+        text: invoiceDetails?['accountName'] ??
+            accountingDetails['accountHolderName'] ??
+            '');
     final invoiceIdController = TextEditingController(
         text: invoiceDetails?['invoiceNumber'] ?? order['orderId'] ?? '');
 
@@ -1542,7 +1603,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     const SizedBox(height: 24),
                     _OrderStatsRow(
                       total: _totalOrders,
-                      confirmed: _confirmedCount,
                       processing: _processingCount,
                       shipped: _shippedCount,
                       completed: _completedCount,
@@ -2168,11 +2228,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             invoiceType: 'Proforma Invoice'),
                       ),
                       const SizedBox(width: 8),
-                      // Download Purchase
+                      // Download Invoice (locked until Completed)
                       _ActionIconButton(
                         icon: Icons.receipt_long_outlined,
                         tooltip: 'Download Invoice',
                         color: Colors.teal,
+                        isDisabled: status != 'Completed',
+                        disabledTooltip:
+                            'Invoice available only after order is Completed',
                         onTap: () => _showDownloadDialog(order,
                             invoiceType: 'Purchase Invoice'),
                       ),
@@ -2519,15 +2582,52 @@ class _ActionIconButton extends StatelessWidget {
   final String tooltip;
   final Color color;
   final VoidCallback onTap;
+  final bool isDisabled;
+  final String? disabledTooltip;
+
   const _ActionIconButton({
     required this.icon,
     required this.tooltip,
     required this.color,
     required this.onTap,
+    this.isDisabled = false,
+    this.disabledTooltip,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (isDisabled) {
+      return Tooltip(
+        message: disabledTooltip ?? tooltip,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.grey.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 16, color: Colors.grey[400]),
+            ),
+            Positioned(
+              bottom: -2,
+              right: -2,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade700,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.lock, size: 7, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -2583,7 +2683,6 @@ class _SourceIndicator extends StatelessWidget {
 
 class _OrderStatsRow extends StatelessWidget {
   final int total;
-  final int confirmed;
   final int processing;
   final int shipped;
   final int completed;
@@ -2593,7 +2692,6 @@ class _OrderStatsRow extends StatelessWidget {
 
   const _OrderStatsRow({
     required this.total,
-    required this.confirmed,
     required this.processing,
     required this.shipped,
     required this.completed,
@@ -2630,14 +2728,6 @@ class _OrderStatsRow extends StatelessWidget {
               color: AppColors.primary,
               isActive: selectedStatus == 'All',
               onTap: () => onStatusChanged('All'),
-            ),
-            _StatBox(
-              label: 'Confirmed',
-              value: confirmed.toString(),
-              icon: Icons.check_circle_outline,
-              color: Colors.blueAccent,
-              isActive: selectedStatus == 'Confirmed',
-              onTap: () => onStatusChanged('Confirmed'),
             ),
             _StatBox(
               label: 'Processing',

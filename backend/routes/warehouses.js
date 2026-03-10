@@ -73,8 +73,13 @@ router.delete('/:id', auth, async (req, res) => {
         const warehouse = await Warehouse.findByIdAndDelete(req.params.id);
         if (!warehouse) return res.status(404).json({ error: 'Warehouse not found' });
 
-        // Delete associated admin
-        await Admin.deleteMany({ warehouseId: req.params.id });
+        // Force delete associated admin, checking both warehouseId and email just in case it was an orphan
+        await Admin.deleteMany({
+            $or: [
+                { warehouseId: req.params.id },
+                { email: warehouse.adminEmail, role: 'warehouse_admin' }
+            ]
+        });
 
         res.json({ message: 'Warehouse deleted successfully' });
     } catch (err) {

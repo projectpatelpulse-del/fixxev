@@ -92,6 +92,7 @@ router.get('/', auth, async (req, res) => {
         const orders = await Order.find(query)
             .populate('franchiseId', 'name ownerName email mobile address city pincode gstNumber')
             .populate('warehouseId', 'name adminEmail phone contactPerson gstNumber location')
+            .populate('userId', 'name email phone gstin designation billingAddress city state zipCode')
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit);
@@ -138,7 +139,8 @@ router.get('/franchise/:franchiseId', auth, async (req, res) => {
 
 // Create new order (Centralized Inventory Logic)
 router.post('/', async (req, res) => {
-    const { orderId, customerName, source, franchiseId, type, items, totalAmount, paymentStatus, gstNumber, billingAddress, shippingAddress } = req.body;
+    console.log('Order Creation Request Body:', JSON.stringify(req.body, null, 2));
+    const { orderId, customerName, customerPhone, customerEmail, designation, source, franchiseId, userId, type, items, totalAmount, paymentStatus, gstNumber, billingAddress, billingCity, billingZip, shippingAddress, shippingCity, shippingZip, state } = req.body;
     let { warehouseId } = req.body;
 
     if (!warehouseId && req.role === 'warehouse_admin') {
@@ -155,16 +157,25 @@ router.post('/', async (req, res) => {
         const newOrder = new Order({
             orderId: orderId || `ORD-${Date.now()}`,
             customerName,
+            customerPhone,
+            customerEmail,
+            designation,
             source,
             franchiseId,
             warehouseId,
+            userId,
             type: type || 'Customer',
             items,
             totalAmount,
             paymentStatus,
             gstNumber,
             billingAddress,
-            shippingAddress
+            billingCity,
+            billingZip,
+            shippingAddress,
+            shippingCity,
+            shippingZip,
+            state
         });
 
         const savedOrder = await newOrder.save();
