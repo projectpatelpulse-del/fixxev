@@ -7,6 +7,7 @@ const newProductSchema = new mongoose.Schema({
     price: { type: Number, required: true },
     mrp: { type: Number },
     stock: { type: Number, default: 0 },
+    minOrderQuantity: { type: Number, default: 1 },
     status: { type: String, enum: ['In Stock', 'Low Stock', 'Out of Stock'], default: 'In Stock' },
     image: { type: String },
     images: [{ type: String }],

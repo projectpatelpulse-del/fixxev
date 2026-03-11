@@ -6,6 +6,7 @@ class CartItem {
   final double price;
   final String image;
   int quantity;
+  final int minOrderQuantity;
 
   CartItem({
     required this.id,
@@ -13,6 +14,7 @@ class CartItem {
     required this.price,
     required this.image,
     this.quantity = 1,
+    this.minOrderQuantity = 1,
   });
 }
 
@@ -31,7 +33,7 @@ class CartProvider with ChangeNotifier {
     return total;
   }
 
-  void addItem(String productId, String name, double price, String image) {
+  void addItem(String productId, String name, double price, String image, {int minOrderQuantity = 1}) {
     if (_items.containsKey(productId)) {
       _items.update(
         productId,
@@ -41,12 +43,20 @@ class CartProvider with ChangeNotifier {
           price: existingItem.price,
           image: existingItem.image,
           quantity: existingItem.quantity + 1,
+          minOrderQuantity: existingItem.minOrderQuantity,
         ),
       );
     } else {
       _items.putIfAbsent(
         productId,
-        () => CartItem(id: productId, name: name, price: price, image: image),
+        () => CartItem(
+          id: productId, 
+          name: name, 
+          price: price, 
+          image: image,
+          quantity: minOrderQuantity,
+          minOrderQuantity: minOrderQuantity,
+        ),
       );
     }
     notifyListeners();
@@ -54,7 +64,7 @@ class CartProvider with ChangeNotifier {
 
   void removeSingleItem(String productId) {
     if (!_items.containsKey(productId)) return;
-    if (_items[productId]!.quantity > 1) {
+    if (_items[productId]!.quantity > _items[productId]!.minOrderQuantity) {
       _items.update(
         productId,
         (existingItem) => CartItem(
@@ -63,6 +73,7 @@ class CartProvider with ChangeNotifier {
           price: existingItem.price,
           image: existingItem.image,
           quantity: existingItem.quantity - 1,
+          minOrderQuantity: existingItem.minOrderQuantity,
         ),
       );
     } else {

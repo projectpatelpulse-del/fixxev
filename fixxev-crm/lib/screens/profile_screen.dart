@@ -22,6 +22,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   late TextEditingController _nameController;
   late TextEditingController _roleController;
+  late TextEditingController _designationController;
   late TextEditingController _phoneController;
   late TextEditingController _addressController;
   late TextEditingController _gstController;
@@ -56,12 +57,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _activeSection = 'details'; // 'details' or 'security'
 
   Uint8List? _previewImageBytes;
+  Uint8List? _signaturePreviewBytes;
+  bool _isUploadingSignature = false;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController();
     _roleController = TextEditingController();
+    _designationController = TextEditingController();
     _phoneController = TextEditingController();
     _addressController = TextEditingController();
     _gstController = TextEditingController();
@@ -81,6 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void dispose() {
     _nameController.dispose();
     _roleController.dispose();
+    _designationController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
     _gstController.dispose();
@@ -102,6 +107,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (profile != null) {
           _profileManager.setProfile(profile);
           _nameController.text = profile['name'] ?? '';
+          _designationController.text =
+              profile['designation'] ?? 'Administrator';
           final String rawRole = profile['role'] ?? 'super_admin';
           _roleController.text = rawRole.replaceAll('_', ' ').toUpperCase();
 
@@ -187,6 +194,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _pickSignature() async {
+    try {
+      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        setState(() {
+          _signaturePreviewBytes = bytes;
+          _isUploadingSignature = true;
+        });
+
+        try {
+          final imageUrl = await _apiService.uploadProfileImage(
+              bytes, 'signature_${image.name}');
+          if (imageUrl != null) {
+            await _profileManager.updateProfile(signatureUrl: imageUrl);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content: Text('Signature updated successfully!')),
+              );
+            }
+          }
+        } catch (e) {
+          debugPrint('Error uploading signature: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Signature upload failed: $e')),
+            );
+          }
+        } finally {
+          if (mounted) {
+            setState(() {
+              _isUploadingSignature = false;
+              _signaturePreviewBytes = null;
+            });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error picking signature: $e');
+    }
+  }
+
   Future<void> _saveProfile() async {
     setState(() => _isSaving = true);
     try {
@@ -195,6 +245,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       await _profileManager.updateProfile(
         name: _nameController.text,
+        designation: _designationController.text,
         role: rawRole,
         phone: _phoneController.text,
         address: _addressController.text,
@@ -654,7 +705,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SizedBox(
                   width: 250,
                   child: TextField(
-                    controller: _roleController,
+                    controller: _designationController,
                     textAlign: TextAlign.center,
                     autofocus: true,
                     style: TextStyle(
@@ -671,9 +722,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 )
               else
                 Text(
-                  _roleController.text.isEmpty
-                      ? 'Super Admin'
-                      : _roleController.text,
+                  _designationController.text.isEmpty
+                      ? 'Administrator'
+                      : _designationController.text,
                   style: TextStyle(
                     fontSize: 22,
                     color: Colors.white.withOpacity(0.9),
@@ -1099,6 +1150,100 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               );
             },
+          ),
+        ),
+        const SizedBox(height: 32),
+
+        // Digital Signature Group
+        _buildGroupHeader('Authorized Signature', Icons.draw_outlined),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.grey.shade100),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'This signature will be appearing on all Invoices and Proformas.',
+                style: TextStyle(fontSize: 14, color: AppColors.textGray),
+              ),
+              const SizedBox(height: 24),
+              Center(
+                child: Column(
+                  children: [
+                    Container(
+                      height: 120,
+                      width: 300,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.02),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (_profileManager.profile?['signatureUrl'] != null)
+                            Image.network(
+                              _profileManager.profile!['signatureUrl'],
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.error_outline,
+                                  color: Colors.red),
+                            )
+                          else if (_signaturePreviewBytes != null)
+                            Image.memory(_signaturePreviewBytes!,
+                                fit: BoxFit.contain)
+                          else
+                            const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.draw_outlined,
+                                    size: 40, color: AppColors.textGray),
+                                SizedBox(height: 8),
+                                Text('No signature uploaded',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textGray)),
+                              ],
+                            ),
+                          if (_isUploadingSignature)
+                            Container(
+                              color: Colors.white70,
+                              child: const CircularProgressIndicator(),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    OutlinedButton.icon(
+                      onPressed: _isUploadingSignature ? null : _pickSignature,
+                      icon: const Icon(Icons.upload_file),
+                      label: Text(
+                          _profileManager.profile?['signatureUrl'] == null
+                              ? 'Upload Signature'
+                              : 'Change Signature'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],

@@ -25,6 +25,8 @@ class ProfileManager extends ChangeNotifier {
     String? name,
     String? role,
     String? profileImage,
+    String? signatureUrl,
+    String? designation,
     String? phone,
     String? address,
     Map<String, dynamic>? accountingDetails,
@@ -43,6 +45,14 @@ class ProfileManager extends ChangeNotifier {
     if (profileImage != null) {
       _profile!['profileImage'] = profileImage;
       updates['profileImage'] = profileImage;
+    }
+    if (signatureUrl != null) {
+      _profile!['signatureUrl'] = signatureUrl;
+      updates['signatureUrl'] = signatureUrl;
+    }
+    if (designation != null) {
+      _profile!['designation'] = designation;
+      updates['designation'] = designation;
     }
     if (phone != null) {
       _profile!['phone'] = phone;

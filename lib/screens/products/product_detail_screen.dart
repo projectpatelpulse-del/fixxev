@@ -318,6 +318,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             color: Color(0xFF2E7D32),
           ),
         ),
+        if ((p['minOrderQuantity'] ?? 1) > 1) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: Colors.orange.shade200),
+            ),
+            child: Text(
+              'Minimum Order: ${p['minOrderQuantity']} items',
+              style: TextStyle(
+                color: Colors.orange.shade800,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -358,6 +377,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     p['name'],
                     (p['price'] as num).toDouble(),
                     ApiService.getImageUrl(p['image']),
+                    minOrderQuantity: p['minOrderQuantity'] ?? 1,
                   );
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(

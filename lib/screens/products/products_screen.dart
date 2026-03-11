@@ -942,43 +942,59 @@ class _ProductsScreenState extends State<ProductsScreen> {
         ),
         SizedBox(width: isMobile ? 8 : 24),
         // Action
-        if (!hasInCart)
-          OutlinedButton(
-            onPressed: () {
-              cart.addItem(
-                p['_id'],
-                p['name'],
-                (p['price'] as num).toDouble(),
-                ApiService.getImageUrl(p['image']),
-              );
-            },
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.electricBlue,
-              side: const BorderSide(color: AppColors.electricBlue),
-              padding: EdgeInsets.symmetric(
-                horizontal: isMobile ? 10 : 16,
-                vertical: isMobile ? 8 : 12,
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if ((p['minOrderQuantity'] ?? 1) > 1) ...[
+              Text(
+                'Minimum Order: ${p['minOrderQuantity']}',
+                style: TextStyle(
+                  fontSize: isMobile ? 11 : 13,
+                  color: Colors.orange.shade800,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: Row(
-              children: [
-                Text(
-                  'Add to Quote',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: isMobile ? 11 : 14,
+              SizedBox(height: isMobile ? 4 : 8),
+            ],
+            if (!hasInCart)
+              OutlinedButton(
+                onPressed: () {
+                  cart.addItem(
+                    p['_id'],
+                    p['name'],
+                    (p['price'] as num).toDouble(),
+                    ApiService.getImageUrl(p['image']),
+                    minOrderQuantity: p['minOrderQuantity'] ?? 1,
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.electricBlue,
+                  side: const BorderSide(color: AppColors.electricBlue),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isMobile ? 10 : 16,
+                    vertical: isMobile ? 8 : 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                SizedBox(width: isMobile ? 4 : 8),
-                Icon(Icons.add, size: isMobile ? 14 : 18),
-              ],
-            ),
-          )
-        else
-          Container(
+                child: Row(
+                  children: [
+                    Text(
+                      'Add to Quote',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: isMobile ? 11 : 14,
+                      ),
+                    ),
+                    SizedBox(width: isMobile ? 4 : 8),
+                    Icon(Icons.add, size: isMobile ? 14 : 18),
+                  ],
+                ),
+              )
+            else
+              Container(
             height: 40,
             decoration: BoxDecoration(
               border: Border.all(
@@ -992,9 +1008,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 IconButton(
                   onPressed: () => cart.removeSingleItem(p['_id']),
                   icon: Icon(
-                    cartItem.quantity > 1 ? Icons.remove : Icons.delete_outline,
+                    cartItem.quantity > cartItem.minOrderQuantity ? Icons.remove : Icons.delete_outline,
                     size: 18,
-                    color: cartItem.quantity > 1
+                    color: cartItem.quantity > cartItem.minOrderQuantity
                         ? AppColors.electricBlue
                         : AppColors.textGrey,
                   ),
@@ -1029,6 +1045,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     p['name'],
                     (p['price'] as num).toDouble(),
                     ApiService.getImageUrl(p['image']),
+                    minOrderQuantity: p['minOrderQuantity'] ?? 1,
                   ),
                   icon: const Icon(
                     Icons.add,
@@ -1044,6 +1061,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ],
             ),
           ),
+          ],
+        ),
       ],
     );
   }

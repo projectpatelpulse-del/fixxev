@@ -147,7 +147,7 @@ class CartListWidget extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _QtyBtn(
-                            icon: Icons.remove,
+                            icon: item.quantity > item.minOrderQuantity ? Icons.remove : Icons.delete_outline,
                             onPressed: () => cart.removeSingleItem(item.id),
                           ),
                           VerticalDivider(
@@ -177,6 +177,7 @@ class CartListWidget extends StatelessWidget {
                               item.name,
                               item.price,
                               item.image,
+                              minOrderQuantity: item.minOrderQuantity,
                             ),
                           ),
                         ],

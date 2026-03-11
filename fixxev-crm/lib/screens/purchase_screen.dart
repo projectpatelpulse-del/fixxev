@@ -27,8 +27,6 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   final _companyController = TextEditingController();
   final _gstController = TextEditingController();
   final _notesController = TextEditingController();
-  final _accountDetailsController = TextEditingController(
-      text: 'Bank Name: \nAccount Number: \nIFSC Code: \nAccount Name: ');
   List<Map<String, dynamic>> _selectedItems = [];
   List<dynamic> _allProducts = [];
   List<dynamic> _categories = [];
@@ -37,6 +35,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   // Purchase History State
   List<dynamic> _purchaseHistory = [];
   Map<String, dynamic>? _adminProfile;
+  String _supplierSearchQuery = '';
 
   @override
   void initState() {
@@ -524,7 +523,6 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         'totalAmount': total,
         'paymentStatus': _paymentStatus,
         'notes': _notesController.text,
-        'accountDetails': _accountDetailsController.text,
       };
 
       await _api.recordPurchase(purchaseData);
@@ -542,8 +540,6 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         _companyController.clear();
         _gstController.clear();
         _notesController.clear();
-        _accountDetailsController.text =
-            'Bank Name: \nAccount Number: \nIFSC Code: \nAccount Name: ';
         _tabController.animateTo(1); // Switch to history
       });
       _fetchPurchaseHistory();
@@ -683,15 +679,6 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                         border: OutlineInputBorder()),
                     maxLines: 2,
                   ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _accountDetailsController,
-                    decoration: const InputDecoration(
-                        labelText: 'Account Details',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.account_balance_outlined)),
-                    maxLines: 4,
-                  ),
                 ],
               ),
             ),
@@ -803,191 +790,256 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   }
 
   Widget _buildPurchaseHistory() {
-    if (_purchaseHistory.isEmpty) {
-      return const Center(child: Text('No purchase history found'));
+    final filteredHistory = _supplierSearchQuery.isEmpty
+        ? _purchaseHistory
+        : _purchaseHistory.where((p) {
+            final supplierName =
+                (p['supplierName'] ?? '').toString().toLowerCase();
+            final companyName =
+                (p['companyName'] ?? '').toString().toLowerCase();
+            final query = _supplierSearchQuery.toLowerCase();
+            return supplierName.contains(query) || companyName.contains(query);
+          }).toList();
+
+    // Group by supplier
+    final Map<String, List<dynamic>> groupedHistory = {};
+    for (var p in filteredHistory) {
+      final supplierName = p['supplierName'] ?? 'Unknown Supplier';
+      final companyName =
+          p['companyName'] != null && p['companyName'].toString().isNotEmpty
+              ? p['companyName']
+              : '';
+      final key = companyName.isNotEmpty
+          ? '$supplierName ($companyName)'
+          : supplierName;
+      if (!groupedHistory.containsKey(key)) {
+        groupedHistory[key] = [];
+      }
+      groupedHistory[key]!.add(p);
     }
-    return ListView.builder(
-      padding: const EdgeInsets.all(24),
-      itemCount: _purchaseHistory.length,
-      itemBuilder: (context, index) {
-        final p = _purchaseHistory[index];
-        return Card(
-          elevation: 2,
-          margin: const EdgeInsets.only(bottom: 16),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: ExpansionTile(
-            title: Text(
-              'Purchase ID: ${p['purchaseId'] ?? 'N/A'}',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: TextField(
+            decoration: InputDecoration(
+              labelText: 'Search by Supplier or Company Name',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Supplier: ${p['supplierName']} | Company: ${p['companyName'] ?? 'N/A'}',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                ),
-                Text(
-                  'GST: ${p['gstNumber'] ?? 'N/A'} | Date: ${DateFormat('MMM dd, yyyy').format(DateTime.parse(p['purchaseDate']))}',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                ),
-              ],
-            ),
-            trailing: Text(
-              '₹${p['totalAmount']}',
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.green,
-                  fontSize: 16),
-            ),
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Itemized Details',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary)),
-                    const SizedBox(height: 12),
-                    Table(
-                      columnWidths: const {
-                        0: FlexColumnWidth(2),
-                        1: FixedColumnWidth(60),
-                        2: FixedColumnWidth(100),
-                        3: FixedColumnWidth(100),
-                      },
-                      border: TableBorder(
-                          horizontalInside:
-                              BorderSide(color: Colors.grey[200]!)),
-                      children: [
-                        TableRow(
-                          children: [
-                            Text('Product Name',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey[700])),
-                            Text('Qty',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey[700])),
-                            Text('Unit Price',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey[700])),
-                            Text('Subtotal',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey[700])),
-                          ],
-                        ),
-                        ...(p['items'] as List).map((it) => TableRow(
-                              children: [
-                                Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 10),
-                                    child: Text('${it['name']}')),
-                                Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 10),
-                                    child: Text('${it['quantity']}')),
-                                Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 10),
-                                    child: Text('₹${it['unitCost']}')),
-                                Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 10),
-                                    child: Text('₹${it['totalCost']}')),
-                              ],
-                            )),
-                      ],
-                    ),
-                    const Divider(),
-                    if (p['notes'] != null && p['notes'].toString().isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Text('Notes: ${p['notes']}',
-                            style:
-                                const TextStyle(fontStyle: FontStyle.italic)),
-                      ),
-                    if (p['accountDetails'] != null &&
-                        p['accountDetails'].toString().isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Account Details',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
-                            fontSize: 13),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.05),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                              color: AppColors.primary.withOpacity(0.15)),
-                        ),
-                        child: Text(
-                          p['accountDetails'],
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.textBlack),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: (p['paymentStatus'] == 'Paid'
-                                ? Colors.green
-                                : Colors.orange)
-                            .withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Status: ${p['paymentStatus']}',
-                        style: TextStyle(
-                            color: p['paymentStatus'] == 'Paid'
-                                ? Colors.green
-                                : Colors.orange,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 15),
-                    const Text('Documents',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary)),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        _InvoiceButton(
-                          title: 'Purchase Invoice',
-                          icon: Icons.receipt_long,
-                          onPressed: () => _printInvoice(p, 'PURCHASE INVOICE'),
-                        ),
-                        const SizedBox(width: 12),
-                        _InvoiceButton(
-                          title: 'Proforma Invoice',
-                          icon: Icons.description_outlined,
-                          onPressed: () => _printInvoice(p, 'PROFORMA INVOICE'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              )
-            ],
+            onChanged: (value) {
+              setState(() {
+                _supplierSearchQuery = value;
+              });
+            },
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: groupedHistory.isEmpty
+              ? const Center(child: Text('No purchase history found'))
+              : ListView.builder(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  itemCount: groupedHistory.length,
+                  itemBuilder: (context, index) {
+                    final key = groupedHistory.keys.elementAt(index);
+                    final purchases = groupedHistory[key]!;
+                    final totalAmountForSupplier = purchases.fold<double>(
+                        0.0,
+                        (sum, p) =>
+                            sum +
+                            (double.tryParse(p['totalAmount'].toString()) ??
+                                0.0));
+
+                    return Card(
+                      elevation: 2,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      child: ExpansionTile(
+                        initiallyExpanded: groupedHistory.length == 1,
+                        title: Text(
+                          key,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 18),
+                        ),
+                        subtitle: Text(
+                          'Total Purchases: ${purchases.length}',
+                          style: TextStyle(color: Colors.grey[600]),
+                        ),
+                        trailing: Text(
+                          '₹${totalAmountForSupplier.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green,
+                              fontSize: 16),
+                        ),
+                        children: purchases.map((p) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16.0, vertical: 6.0),
+                            child: Card(
+                              elevation: 1,
+                              color: Colors.grey[50],
+                              margin: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              child: ExpansionTile(
+                                title: Text(
+                                  'Purchase ID: ${p['purchaseId'] ?? 'N/A'}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15),
+                                ),
+                                subtitle: Text(
+                                  'Date: ${DateFormat('MMM dd, yyyy').format(DateTime.parse(p['purchaseDate']))} | GST: ${p['gstNumber'] ?? 'N/A'}',
+                                  style: TextStyle(
+                                      color: Colors.grey[600], fontSize: 13),
+                                ),
+                                trailing: Text(
+                                  '₹${p['totalAmount']}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.green,
+                                      fontSize: 15),
+                                ),
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text('Itemized Details',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.primary)),
+                                        const SizedBox(height: 12),
+                                        Table(
+                                          columnWidths: const {
+                                            0: FlexColumnWidth(2),
+                                            1: FixedColumnWidth(60),
+                                            2: FixedColumnWidth(100),
+                                            3: FixedColumnWidth(100),
+                                          },
+                                          border: TableBorder(
+                                              horizontalInside: BorderSide(
+                                                  color: Colors.grey[200]!)),
+                                          children: [
+                                            TableRow(
+                                              children: [
+                                                Text('Product Name',
+                                                    style: TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color:
+                                                            Colors.grey[700])),
+                                                Text('Qty',
+                                                    style: TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color:
+                                                            Colors.grey[700])),
+                                                Text('Unit Price',
+                                                    style: TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color:
+                                                            Colors.grey[700])),
+                                                Text('Subtotal',
+                                                    style: TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color:
+                                                            Colors.grey[700])),
+                                              ],
+                                            ),
+                                            ...(p['items'] as List).map((it) =>
+                                                TableRow(
+                                                  children: [
+                                                    Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                vertical: 10),
+                                                        child: Text(
+                                                            '${it['name']}')),
+                                                    Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                vertical: 10),
+                                                        child: Text(
+                                                            '${it['quantity']}')),
+                                                    Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                vertical: 10),
+                                                        child: Text(
+                                                            '₹${it['unitCost']}')),
+                                                    Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                vertical: 10),
+                                                        child: Text(
+                                                            '₹${it['totalCost']}')),
+                                                  ],
+                                                )),
+                                          ],
+                                        ),
+                                        const Divider(),
+                                        if (p['notes'] != null &&
+                                            p['notes'].toString().isNotEmpty)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 8.0),
+                                            child: Text('Notes: ${p['notes']}',
+                                                style: const TextStyle(
+                                                    fontStyle:
+                                                        FontStyle.italic)),
+                                          ),
+                                        const SizedBox(height: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: (p['paymentStatus'] == 'Paid'
+                                                    ? Colors.green
+                                                    : Colors.orange)
+                                                .withOpacity(0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            'Status: ${p['paymentStatus']}',
+                                            style: TextStyle(
+                                                color:
+                                                    p['paymentStatus'] == 'Paid'
+                                                        ? Colors.green
+                                                        : Colors.orange,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 
@@ -1513,16 +1565,6 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             'accountNumber': accountNumberController.text,
                             'ifscCode': ifscCodeController.text,
                             'accountName': accountNameController.text,
-                            'accountDetails': [
-                              if (bankNameController.text.isNotEmpty)
-                                'Bank Name: ${bankNameController.text}',
-                              if (accountNameController.text.isNotEmpty)
-                                'Account Name: ${accountNameController.text}',
-                              if (accountNumberController.text.isNotEmpty)
-                                'Account No: ${accountNumberController.text}',
-                              if (ifscCodeController.text.isNotEmpty)
-                                'IFSC Code: ${ifscCodeController.text}',
-                            ].join('\n'),
                             'customItems': List.generate(items.length, (idx) {
                               return {
                                 'productId': items[idx]['productId'] ?? '',
@@ -1608,16 +1650,6 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                                 hsnControllers.map((c) => c.text).toList(),
                             customerGst: customerGstController.text,
                             invoiceNumber: invoiceNumberController.text,
-                            accountDetails: [
-                              if (bankNameController.text.isNotEmpty)
-                                'Bank Name: ${bankNameController.text}',
-                              if (accountNameController.text.isNotEmpty)
-                                'Account Name: ${accountNameController.text}',
-                              if (accountNumberController.text.isNotEmpty)
-                                'Account No: ${accountNumberController.text}',
-                              if (ifscCodeController.text.isNotEmpty)
-                                'IFSC Code: ${ifscCodeController.text}',
-                            ].join('\n'),
                           );
                         },
                         style: ElevatedButton.styleFrom(
@@ -1706,8 +1738,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
       List<int>? customQuantities,
       List<String>? customHsnCodes,
       String? customerGst,
-      String? invoiceNumber,
-      String? accountDetails}) async {
+      String? invoiceNumber}) async {
     try {
       final items = (purchase['items'] as List<dynamic>?) ?? [];
       double subtotal = 0;
@@ -1758,7 +1789,6 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         'subtotal': subtotal.toStringAsFixed(2),
         'discount': discount.toStringAsFixed(2),
         'totalAmount': total.toStringAsFixed(2),
-        'accountDetails': accountDetails,
         'items': pdfItems,
       };
 

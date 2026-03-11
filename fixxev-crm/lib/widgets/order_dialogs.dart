@@ -243,6 +243,7 @@ class OrderDialogs {
                             runSpacing: 8,
                             children: [
                               'Pending',
+                              'Payment Received',
                               'Processing',
                               'Shipped',
                               'Completed',
@@ -389,6 +390,7 @@ class OrderDialogs {
       case 'Confirmed':
         return Colors.blue;
       case 'Processing':
+      case 'Payment Received':
       case 'Pending':
         return Colors.orange;
       case 'Shipped':

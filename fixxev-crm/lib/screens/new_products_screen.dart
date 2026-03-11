@@ -19,6 +19,11 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
   List<dynamic> _products = [];
   List<dynamic> _categories = [];
   bool _isLoading = true;
+  bool _isLoadingMore = false;
+  bool _hasMore = false;
+  int _currentPage = 1;
+  int _totalProducts = 0;
+  final int _limit = 20;
 
   String _searchQuery = "";
   String? _selectedCategoryId;
@@ -48,21 +53,56 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
     }
   }
 
-  Future<void> _fetchProducts() async {
-    setState(() => _isLoading = true);
+  Future<void> _fetchProducts({bool loadMore = false}) async {
+    if (loadMore) {
+      if (_isLoadingMore) return;
+      setState(() => _isLoadingMore = true);
+    } else {
+      setState(() {
+        _isLoading = true;
+        _currentPage = 1;
+        _products = [];
+      });
+    }
+
     try {
       final response = await _apiService.getProducts(
         categoryId: _selectedCategoryId,
         search: _searchQuery.isEmpty ? null : _searchQuery,
+        page: _currentPage,
+        limit: _limit,
       );
       if (mounted) {
         setState(() {
-          _products = response['products'] ?? [];
+          final newProducts = response['products'] ?? [];
+          final total = response['total'] ?? 0;
+
+          if (loadMore) {
+            _products.addAll(newProducts);
+          } else {
+            _products = newProducts;
+          }
+
+          _totalProducts = total;
+          _hasMore = _products.length < _totalProducts;
           _isLoading = false;
+          _isLoadingMore = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
+      }
+    }
+  }
+
+  void _loadMore() {
+    if (_hasMore && !_isLoadingMore) {
+      _currentPage++;
+      _fetchProducts(loadMore: true);
     }
   }
 
@@ -468,6 +508,29 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
                                   ),
                                 ),
                     ),
+                    if (_hasMore && !_isLoading)
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: _isLoadingMore
+                              ? const CircularProgressIndicator()
+                              : ElevatedButton(
+                                  onPressed: _loadMore,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 32, vertical: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  child: const Text('Load More',
+                                      style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold)),
+                                ),
+                        ),
+                      ),
                   ],
                 ),
               ),

@@ -47,7 +47,7 @@ router.get('/profile', auth, async (req, res) => {
 // Update Profile (Name, Image, Phone, Address)
 router.patch('/profile', auth, async (req, res) => {
     const updates = Object.keys(req.body);
-    const allowedUpdates = ['name', 'profileImage', 'role', 'phone', 'address', 'accountingDetails'];
+    const allowedUpdates = ['name', 'profileImage', 'signatureUrl', 'designation', 'role', 'phone', 'address', 'accountingDetails'];
     const isValidOperation = updates.every((update) => allowedUpdates.includes(update));
 
     if (!isValidOperation) {
@@ -56,7 +56,7 @@ router.patch('/profile', auth, async (req, res) => {
 
     try {
         // Update Admin fields
-        const adminFields = ['name', 'profileImage', 'role', 'phone', 'address', 'accountingDetails'];
+        const adminFields = ['name', 'profileImage', 'signatureUrl', 'designation', 'role', 'phone', 'address', 'accountingDetails'];
         updates.forEach((update) => {
             if (adminFields.includes(update)) {
                 if (update === 'accountingDetails') {

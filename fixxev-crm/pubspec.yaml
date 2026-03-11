@@ -48,6 +48,7 @@ dependencies:
   path_provider: ^2.1.5
   image_picker: ^1.1.2
   dropdown_search: ^6.0.2
+  image: ^4.5.4
 
 dev_dependencies:
   flutter_test:

@@ -11,7 +11,7 @@ class PdfService {
   static const PdfColor textBlack = PdfColor.fromInt(0xFF333333);
 
   Future<Uint8List> generatePurchaseInvoice(Map<String, dynamic> invoiceData,
-      {String title = 'INVOICE'}) async {
+      {String title = 'INVOICE', Uint8List? signatureImage}) async {
     invoiceData['invoiceTitle'] = title;
     final pdf = pw.Document();
 
@@ -26,6 +26,11 @@ class PdfService {
 
     final font = await PdfGoogleFonts.poppinsRegular();
     final fontBold = await PdfGoogleFonts.poppinsBold();
+
+    pw.ImageProvider? signature;
+    if (signatureImage != null) {
+      signature = pw.MemoryImage(signatureImage);
+    }
 
     pdf.addPage(
       pw.MultiPage(
@@ -61,7 +66,7 @@ class PdfService {
             pw.SizedBox(height: 20),
 
             // FOOTER: Summary, Amount In Words, Signature
-            _buildMainFooter(invoiceData, font, fontBold),
+            _buildMainFooter(invoiceData, font, fontBold, signature),
           ];
         },
       ),
@@ -372,8 +377,8 @@ class PdfService {
     );
   }
 
-  pw.Widget _buildMainFooter(
-      Map<String, dynamic> data, pw.Font font, pw.Font fontBold) {
+  pw.Widget _buildMainFooter(Map<String, dynamic> data, pw.Font font,
+      pw.Font fontBold, pw.ImageProvider? signature) {
     final double subtotal =
         double.tryParse(data['subtotal']?.toString() ?? '0') ?? 0;
     final double total =
@@ -479,7 +484,16 @@ class PdfService {
             children: [
               pw.Text('For: Fixx Ev technologies Pvt Ltd',
                   style: pw.TextStyle(font: fontBold, fontSize: 10)),
-              pw.SizedBox(height: 40),
+              pw.SizedBox(height: 5),
+              if (signature != null)
+                pw.Container(
+                  height: 40,
+                  width: 120,
+                  alignment: pw.Alignment.center,
+                  child: pw.Image(signature, fit: pw.BoxFit.contain),
+                )
+              else
+                pw.SizedBox(height: 40),
               pw.Container(
                 width: 150,
                 decoration: const pw.BoxDecoration(

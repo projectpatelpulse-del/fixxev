@@ -22,6 +22,7 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
   late TextEditingController _priceController;
   late TextEditingController _mrpController;
   late TextEditingController _stockController;
+  late TextEditingController _moqController;
   late TextEditingController _subtitleController;
   late TextEditingController _descriptionController;
   String? _selectedCategoryId;
@@ -46,6 +47,9 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
     );
     _stockController = TextEditingController(
       text: widget.product?['stock']?.toString() ?? '0',
+    );
+    _moqController = TextEditingController(
+      text: widget.product?['minOrderQuantity']?.toString() ?? '1',
     );
     _subtitleController = TextEditingController(
       text: widget.product?['subtitle'] ?? '',
@@ -128,6 +132,7 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
       'price': double.tryParse(_priceController.text) ?? 0,
       'mrp': double.tryParse(_mrpController.text) ?? 0,
       'stock': int.tryParse(_stockController.text) ?? 0,
+      'minOrderQuantity': int.tryParse(_moqController.text) ?? 1,
       'status': _status,
       'image': _imageUrl,
       'subtitle': _subtitleController.text,
@@ -285,6 +290,15 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
                               child: _buildTextField(
                                 'Stock',
                                 _stockController,
+                                isNumber: true,
+                                required: true,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _buildTextField(
+                                'Min Order',
+                                _moqController,
                                 isNumber: true,
                                 required: true,
                               ),

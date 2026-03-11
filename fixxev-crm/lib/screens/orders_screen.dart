@@ -12,6 +12,8 @@ import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/order_dialogs.dart';
 import '../widgets/create_order_dialog.dart';
+import '../services/profile_manager.dart';
+import 'package:http/http.dart' as http;
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -34,7 +36,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String _role = 'super_admin';
   String? _myWarehouseId;
   String? _myStoreId;
-  Map<String, dynamic>? _adminProfile;
+  final ProfileManager _profileManager = ProfileManager();
 
   // Pagination state
   int _currentPage = 1;
@@ -70,11 +72,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
 
     try {
-      final profile = await _apiService.getProfile();
-      if (mounted && profile != null) {
-        setState(() {
-          _adminProfile = profile;
-        });
+      if (_profileManager.profile == null) {
+        final profile = await _apiService.getProfile();
+        if (profile != null) {
+          _profileManager.setProfile(profile);
+        }
       }
     } catch (e) {
       debugPrint('Error fetching admin profile: $e');
@@ -219,7 +221,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       filtered = filtered.where((o) {
         final status = o['status'] ?? '';
         if (_selectedStatus == 'Processing') {
-          return status == 'Processing' || status == 'Pending';
+          return status == 'Processing' || status == 'Pending' || status == 'Payment Received';
         } else if (_selectedStatus == 'Shipped') {
           return status == 'Shipped';
         } else if (_selectedStatus == 'Completed') {
@@ -513,7 +515,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
         TextEditingController(text: invoiceDetails?['customerGst'] ?? autoGst);
 
     // Account Details - 4 separate fields
-    final accountingDetails = _adminProfile?['accountingDetails'] ?? {};
+    final accountingDetails =
+        _profileManager.profile?['accountingDetails'] ?? {};
 
     final bankNameController = TextEditingController(
         text:
@@ -1383,6 +1386,20 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? accountDetails,
       String? invoiceNumber}) async {
     try {
+      Uint8List? signatureBytes;
+      if (_profileManager.profile != null &&
+          _profileManager.profile!['signatureUrl'] != null) {
+        try {
+          final response = await http
+              .get(Uri.parse(_profileManager.profile!['signatureUrl']));
+          if (response.statusCode == 200) {
+            signatureBytes = response.bodyBytes;
+          }
+        } catch (e) {
+          debugPrint('Error fetching signature image: $e');
+        }
+      }
+
       final items = (order['items'] as List<dynamic>?) ?? [];
       double subtotal = 0;
       double totalTax = 0;
@@ -1477,8 +1494,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'accountDetails': accountDetails,
       };
 
-      final pdfBytes =
-          await _pdfService.generatePurchaseInvoice(invoiceData, title: title);
+      final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData,
+          title: title, signatureImage: signatureBytes);
       await Printing.layoutPdf(
         onLayout: (format) async => pdfBytes,
         name:
@@ -2265,6 +2282,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final currentStatus = order['status'] ?? 'Pending';
     final statuses = [
       'Pending',
+      'Payment Received',
       'Processing',
       'Shipped',
       'Completed',

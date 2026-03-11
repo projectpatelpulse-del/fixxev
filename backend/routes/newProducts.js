@@ -9,12 +9,25 @@ const Inventory = require('../models/Inventory');
 // Get all new products
 router.get('/', optionalAuth, async (req, res) => {
     try {
-        const { categoryId, categoryName, search, onlyActiveCategories, onlyMyProducts, stockStatus } = req.query;
+        const { categoryId, categoryName, search, onlyActiveCategories, onlyMyProducts, stockStatus, page, limit } = req.query;
         let query = {};
+
+        const pageNum = parseInt(page) || 1;
+        const limitNum = limit ? parseInt(limit) : 0;
+        const skip = limitNum ? (pageNum - 1) * limitNum : 0;
 
         const mongoose = require('mongoose');
         if (categoryId && mongoose.Types.ObjectId.isValid(categoryId)) {
-            query.categoryId = new mongoose.Types.ObjectId(categoryId);
+            const cat = await Category.findById(categoryId);
+            if (cat) {
+                query.$or = [
+                    { categoryId: new mongoose.Types.ObjectId(categoryId) },
+                    { categoryName: cat.name },
+                    { categoryId: categoryId }
+                ];
+            } else {
+                query.categoryId = new mongoose.Types.ObjectId(categoryId);
+            }
         } else if (categoryId) {
             query.categoryId = categoryId;
         } else if (categoryName) {
@@ -98,6 +111,8 @@ router.get('/', optionalAuth, async (req, res) => {
 
         let products = await NewProduct.find(query)
             .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limitNum)
             .lean();
 
         const total = await NewProduct.countDocuments(query);
@@ -162,6 +177,7 @@ router.post('/', async (req, res) => {
         price: req.body.price,
         mrp: req.body.mrp,
         stock: req.body.stock,
+        minOrderQuantity: req.body.minOrderQuantity || 1,
         status: req.body.status,
         image: req.body.image,
         images: req.body.images,
