@@ -5,14 +5,8 @@ const Category = require('../models/Category');
 // Get all categories
 router.get('/', async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 20;
-        const skip = (page - 1) * limit;
-
         const categories = await Category.find()
             .sort({ order: 1, createdAt: -1 })
-            .skip(skip)
-            .limit(limit)
             .lean();
 
         const NewProduct = require('../models/NewProduct');
@@ -21,14 +15,9 @@ router.get('/', async (req, res) => {
             return { ...cat, count };
         }));
 
-        const total = await Category.countDocuments();
-
         res.json({
             categories: categoriesWithCount,
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit)
+            total: categories.length
         });
     } catch (err) {
         res.status(500).json({ message: err.message });

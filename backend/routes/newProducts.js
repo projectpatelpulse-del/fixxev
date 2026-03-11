@@ -9,10 +9,6 @@ const Inventory = require('../models/Inventory');
 // Get all new products
 router.get('/', optionalAuth, async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 20;
-        const skip = (page - 1) * limit;
-
         const { categoryId, categoryName, search, onlyActiveCategories, onlyMyProducts, stockStatus } = req.query;
         let query = {};
 
@@ -102,8 +98,6 @@ router.get('/', optionalAuth, async (req, res) => {
 
         let products = await NewProduct.find(query)
             .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(limit)
             .lean();
 
         const total = await NewProduct.countDocuments(query);
@@ -141,10 +135,7 @@ router.get('/', optionalAuth, async (req, res) => {
             total,
             availableProducts: availableCount,
             lowStockProducts: lowStockCount,
-            outOfStockProducts: outOfStockCount,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit)
+            outOfStockProducts: outOfStockCount
         });
     } catch (err) {
         res.status(500).json({ message: err.message });

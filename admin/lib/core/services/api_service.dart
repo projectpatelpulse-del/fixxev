@@ -199,6 +199,9 @@ class ApiService {
   Future<List<dynamic>> getProducts() async {
     try {
       final response = await _dio.get('/products');
+      if (response.data is Map && response.data.containsKey('products')) {
+        return response.data['products'];
+      }
       return response.data;
     } catch (e) {
       throw Exception('Failed to load products: $e');
@@ -235,6 +238,9 @@ class ApiService {
   Future<List<dynamic>> getCategories() async {
     try {
       final response = await _dio.get('/categories');
+      if (response.data is Map && response.data.containsKey('categories')) {
+        return response.data['categories'];
+      }
       return response.data;
     } catch (e) {
       throw Exception('Failed to load categories: $e');
@@ -598,6 +604,9 @@ class ApiService {
         '/new-products',
         queryParameters: queryParams,
       );
+      if (response.data is Map && response.data.containsKey('products')) {
+        return response.data['products'];
+      }
       return response.data;
     } catch (e) {
       throw Exception('Failed to load new products: $e');
