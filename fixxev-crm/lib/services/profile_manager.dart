@@ -30,6 +30,7 @@ class ProfileManager extends ChangeNotifier {
     String? phone,
     String? address,
     Map<String, dynamic>? accountingDetails,
+    List<dynamic>? templates,
   }) async {
     if (_profile == null) _profile = {};
 
@@ -68,6 +69,10 @@ class ProfileManager extends ChangeNotifier {
         ...accountingDetails
       };
       updates['accountingDetails'] = accountingDetails;
+    }
+    if (templates != null) {
+      _profile!['templates'] = templates;
+      updates['templates'] = templates;
     }
 
     // Persist locally

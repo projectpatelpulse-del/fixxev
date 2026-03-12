@@ -692,7 +692,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                         fontWeight: FontWeight.bold)),
                               );
                             }).toList(),
-                            onChanged: (v) {
+                            onChanged: (currentStatus == 'Completed' || currentStatus == 'Cancelled') ? null : (v) {
                               if (v != null && v != o['status']) {
                                 _updateOrderStatus(o['_id'], v);
                               }

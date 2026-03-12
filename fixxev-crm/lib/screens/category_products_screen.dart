@@ -20,11 +20,28 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
   final ApiService _api = ApiService();
   Map<String, dynamic> _stats = {};
   bool _isLoading = true;
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey<ProductTableState> _tableKey = GlobalKey<ProductTableState>();
+
+  void _scrollListener() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      _tableKey.currentState?.loadMore();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_scrollListener);
     _fetchStats();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_scrollListener);
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchStats() async {
@@ -65,6 +82,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
             child: Container(
               color: AppColors.mainBackground,
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: EdgeInsets.all(isMobile ? 16 : 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,6 +114,7 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
                     ),
                     const SizedBox(height: 24),
                     ProductTable(
+                      key: _tableKey,
                       initialCategory: widget.categoryName,
                       categoryId: widget.categoryId,
                     ),

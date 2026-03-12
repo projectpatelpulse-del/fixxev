@@ -23,7 +23,11 @@ const AdminSchema = new mongoose.Schema({
         accountNumber: { type: String, default: '' },
         ifscCode: { type: String, default: '' },
         accountHolderName: { type: String, default: '' }
-    }
+    },
+    templates: [{
+        name: { type: String },
+        url: { type: String }
+    }]
 }, { timestamps: true });
 
 // Hash password before saving

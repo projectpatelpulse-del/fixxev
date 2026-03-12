@@ -110,6 +110,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
     });
     try {
       final cats = await _apiService.getCategories();
+
+      // Sort categories alphabetically by name
+      cats.sort((a, b) {
+        final nameA = (a['name'] ?? '').toString().toLowerCase();
+        final nameB = (b['name'] ?? '').toString().toLowerCase();
+        return nameA.compareTo(nameB);
+      });
+
       // Increased limit to 1000 to ensure the full catalog structure is available for scrolling
       const initialLimit = 1000;
       final prods = await _apiService.getNewProducts(
@@ -191,7 +199,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       if (key != null && key.currentContext != null) {
         // Calculate precise landing point: exactly below the pinned header
         final isMobile = MediaQuery.of(context).size.width < 1024;
-        final stickyHeaderHeight = isMobile ? 80.0 : 100.0;
+        final stickyHeaderHeight = isMobile ? 140.0 : 180.0;
 
         final RenderBox? scrollBox =
             _scrollAreaKey.currentContext?.findRenderObject() as RenderBox?;
@@ -402,10 +410,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   horizontal: 40,
                   vertical: 16,
                 ),
-                child: Column(children: [_buildHeaderSection()]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeaderSection(),
+                    const SizedBox(height: 12),
+                    _buildHorizontalCategoryBar(),
+                  ],
+                ),
               ),
-              minHeight: 100,
-              maxHeight: 100,
+              minHeight: 160,
+              maxHeight: 160,
             ),
           ),
         if (isMobile)
@@ -419,10 +434,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     bottom: BorderSide(color: Colors.grey.withOpacity(0.1)),
                   ),
                 ),
-                child: Column(children: [_buildMobileHeader()]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildMobileHeader(),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16, bottom: 8),
+                      child: _buildHorizontalCategoryBar(),
+                    ),
+                  ],
+                ),
               ),
-              minHeight: 80, // Reduced from 125
-              maxHeight: 80,
+              minHeight: 140, // Adjusted for horizontal categories
+              maxHeight: 140,
             ),
           ),
         _buildSliverProductList(context, isMobile),
@@ -587,7 +612,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 100),
+          const SizedBox(height: 40),
           Center(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -668,7 +693,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 100),
+          const SizedBox(height: 40),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
             child: Row(
@@ -729,13 +754,69 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
+  Widget _buildHorizontalCategoryBar() {
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: _categories.length + 1,
+        separatorBuilder: (context, index) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final isAll = index == 0;
+          final cat = isAll ? null : _categories[index - 1];
+          final catId = isAll ? null : (cat['_id'] ?? cat['id'])?.toString();
+          final catName = isAll
+              ? 'ALL SPARE PARTS'
+              : (cat['name'] ?? '').toString().toUpperCase();
+          final isSelected = _selectedCategoryId == catId;
+
+          return InkWell(
+            onTap: () => _filterByCategory(catId),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? AppColors.electricBlue : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.electricBlue
+                      : Colors.grey.withOpacity(0.2),
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  catName,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : AppColors.textDark,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 12,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildSliverProductList(BuildContext context, bool isMobile) {
     // 1. Group and Filter products
     final filteredProds = _products.where((p) {
       if (_searchQuery.isEmpty) return true;
-      return p['name'].toString().toLowerCase().contains(
-        _searchQuery.toLowerCase(),
-      );
+      final query = _searchQuery.toLowerCase();
+      final pName = p['name']?.toString().toLowerCase() ?? '';
+      final pCatName =
+          p['categoryName']?.toString().toLowerCase() ??
+          (p['category'] is Map
+              ? p['category']['name']?.toString().toLowerCase()
+              : '') ??
+          '';
+
+      return pName.contains(query) || pCatName.contains(query);
     }).toList();
 
     // 2. Prepare a flat list of items (headers and products) for the SliverList
@@ -748,7 +829,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
       if (catId == null) continue;
 
       final catProds = filteredProds.where((p) {
-        // The backend uses 'categoryId' for the ID string, and 'category' for the object
         final prodCatId =
             (p['categoryId'] ??
                     (p['category'] is Map
@@ -760,6 +840,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
         return prodCatId.trim() == catId.trim();
       }).toList();
 
+      // Skip this category header entirely if searching and no products found
+      if (_searchQuery.isNotEmpty && catProds.isEmpty) continue;
+
       // Remove matched products from unassigned
       if (catProds.isNotEmpty) {
         final catProdIds = catProds
@@ -770,7 +853,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         );
       }
 
-      // Always add Category Header
+      // Add Category Header
       itemsToRender.add({
         'type': 'header',
         'id': catId,
@@ -778,8 +861,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
       });
 
       if (catProds.isEmpty) {
-        // Show empty placeholder for this category
-        itemsToRender.add({'type': 'empty_category'});
+        // Show empty placeholder ONLY when not searching
+        if (_searchQuery.isEmpty) {
+          itemsToRender.add({'type': 'empty_category'});
+        }
       } else {
         // Add Products for this category
         for (int i = 0; i < catProds.length; i++) {
@@ -995,72 +1080,74 @@ class _ProductsScreenState extends State<ProductsScreen> {
               )
             else
               Container(
-            height: 40,
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: AppColors.electricBlue.withOpacity(0.2),
-              ),
-              borderRadius: BorderRadius.circular(8),
-              color: AppColors.electricBlue.withOpacity(0.05),
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () => cart.removeSingleItem(p['_id']),
-                  icon: Icon(
-                    cartItem.quantity > cartItem.minOrderQuantity ? Icons.remove : Icons.delete_outline,
-                    size: 18,
-                    color: cartItem.quantity > cartItem.minOrderQuantity
-                        ? AppColors.electricBlue
-                        : AppColors.textGrey,
+                height: 40,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: AppColors.electricBlue.withOpacity(0.2),
                   ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 40,
-                    minHeight: 40,
-                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.electricBlue.withOpacity(0.05),
                 ),
-                VerticalDivider(
-                  width: 1,
-                  color: AppColors.electricBlue.withOpacity(0.2),
-                ),
-                Container(
-                  width: 40,
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${cartItem.quantity}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.electricBlue,
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => cart.removeSingleItem(p['_id']),
+                      icon: Icon(
+                        cartItem.quantity > cartItem.minOrderQuantity
+                            ? Icons.remove
+                            : Icons.delete_outline,
+                        size: 18,
+                        color: cartItem.quantity > cartItem.minOrderQuantity
+                            ? AppColors.electricBlue
+                            : AppColors.textGrey,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
                     ),
-                  ),
+                    VerticalDivider(
+                      width: 1,
+                      color: AppColors.electricBlue.withOpacity(0.2),
+                    ),
+                    Container(
+                      width: 40,
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${cartItem.quantity}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.electricBlue,
+                        ),
+                      ),
+                    ),
+                    VerticalDivider(
+                      width: 1,
+                      color: AppColors.electricBlue.withOpacity(0.2),
+                    ),
+                    IconButton(
+                      onPressed: () => cart.addItem(
+                        p['_id'],
+                        p['name'],
+                        (p['price'] as num).toDouble(),
+                        ApiService.getImageUrl(p['image']),
+                        minOrderQuantity: p['minOrderQuantity'] ?? 1,
+                      ),
+                      icon: const Icon(
+                        Icons.add,
+                        size: 18,
+                        color: AppColors.electricBlue,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
+                    ),
+                  ],
                 ),
-                VerticalDivider(
-                  width: 1,
-                  color: AppColors.electricBlue.withOpacity(0.2),
-                ),
-                IconButton(
-                  onPressed: () => cart.addItem(
-                    p['_id'],
-                    p['name'],
-                    (p['price'] as num).toDouble(),
-                    ApiService.getImageUrl(p['image']),
-                    minOrderQuantity: p['minOrderQuantity'] ?? 1,
-                  ),
-                  icon: const Icon(
-                    Icons.add,
-                    size: 18,
-                    color: AppColors.electricBlue,
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 40,
-                    minHeight: 40,
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
           ],
         ),
       ],

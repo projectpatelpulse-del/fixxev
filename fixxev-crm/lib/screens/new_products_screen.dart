@@ -24,6 +24,14 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
   int _currentPage = 1;
   int _totalProducts = 0;
   final int _limit = 20;
+  final ScrollController _scrollController = ScrollController();
+
+  void _scrollListener() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      _loadMore();
+    }
+  }
 
   String _searchQuery = "";
   String? _selectedCategoryId;
@@ -33,12 +41,15 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_scrollListener);
     _fetchCategories();
     _fetchProducts();
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_scrollListener);
+    _scrollController.dispose();
     _searchController.dispose();
     _debounce?.cancel();
     super.dispose();
@@ -200,6 +211,7 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
             child: Container(
               color: AppColors.mainBackground,
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: EdgeInsets.all(isMobile ? 16 : 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -508,27 +520,11 @@ class _NewProductsScreenState extends State<NewProductsScreen> {
                                   ),
                                 ),
                     ),
-                    if (_hasMore && !_isLoading)
-                      Center(
+                    if (_isLoadingMore)
+                      const Center(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
-                          child: _isLoadingMore
-                              ? const CircularProgressIndicator()
-                              : ElevatedButton(
-                                  onPressed: _loadMore,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 32, vertical: 12),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                  child: const Text('Load More',
-                                      style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold)),
-                                ),
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: CircularProgressIndicator(),
                         ),
                       ),
                   ],

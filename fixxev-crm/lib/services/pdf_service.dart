@@ -11,7 +11,9 @@ class PdfService {
   static const PdfColor textBlack = PdfColor.fromInt(0xFF333333);
 
   Future<Uint8List> generatePurchaseInvoice(Map<String, dynamic> invoiceData,
-      {String title = 'INVOICE', Uint8List? signatureImage}) async {
+      {String title = 'INVOICE',
+      Uint8List? signatureImage,
+      String? templateUrl}) async {
     invoiceData['invoiceTitle'] = title;
     final pdf = pw.Document();
 
@@ -32,10 +34,31 @@ class PdfService {
       signature = pw.MemoryImage(signatureImage);
     }
 
+    pw.ImageProvider? backgroundTemplate;
+    if (templateUrl != null && templateUrl.isNotEmpty) {
+      try {
+        final response = await NetworkAssetBundle(Uri.parse(templateUrl)).load("");
+        backgroundTemplate = pw.MemoryImage(response.buffer.asUint8List());
+      } catch (e) {
+        print('Could not load background template: $e');
+      }
+    }
+
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(32),
+          buildBackground: (pw.Context context) {
+            if (backgroundTemplate != null) {
+              return pw.FullPage(
+                ignoreMargins: true,
+                child: pw.Image(backgroundTemplate, fit: pw.BoxFit.fill),
+              );
+            }
+            return pw.SizedBox();
+          },
+        ),
         footer: (pw.Context context) {
           return pw.Container(
             alignment: pw.Alignment.centerLeft,

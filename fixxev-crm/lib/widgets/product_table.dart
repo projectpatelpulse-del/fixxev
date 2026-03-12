@@ -161,7 +161,7 @@ class ProductTableState extends State<ProductTable> {
     }
   }
 
-  void _loadMore() {
+  void loadMore() {
     if (_hasMore && !_isLoadingMore) {
       _currentPage++;
       _fetchProducts(loadMore: true);
@@ -346,27 +346,11 @@ class ProductTableState extends State<ProductTable> {
                   ),
                 ),
               ),
-              if (_hasMore)
-                Center(
+              if (_isLoadingMore)
+                const Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: _isLoadingMore
-                        ? const CircularProgressIndicator()
-                        : ElevatedButton(
-                            onPressed: _loadMore,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 32, vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: const Text('Load More',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold)),
-                          ),
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: CircularProgressIndicator(),
                   ),
                 ),
             ],

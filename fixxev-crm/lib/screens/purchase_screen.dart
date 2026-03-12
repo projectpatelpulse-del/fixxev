@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'dart:typed_data';
 import '../constants/colors.dart';
 import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
@@ -49,21 +52,60 @@ class _PurchaseScreenState extends State<PurchaseScreen>
 
   Future<void> _loadSessionInfo() async {
     try {
-      final profile = await _api.getProfile();
-      if (mounted && profile != null) {
-        setState(() {
-          _adminProfile = profile;
-        });
+      if (_adminProfile == null) {
+        final profile = await _api.getProfile();
+        if (mounted && profile != null) {
+          setState(() {
+            _adminProfile = profile;
+          });
+        }
       }
     } catch (e) {
       debugPrint('Error fetching admin profile: $e');
     }
   }
 
+  String _getFormattedInvoiceNumber(Map<String, dynamic> purchase,
+      {int? sequenceNumber}) {
+    try {
+      final now = purchase['purchaseDate'] != null
+          ? DateTime.parse(purchase['purchaseDate'].toString()).toLocal()
+          : DateTime.now();
+
+      int year = now.year % 100;
+      int nextYear = (year + 1) % 100;
+      int prevYear = (year - 1) % 100;
+
+      String fy = now.month >= 4
+          ? "${year.toString().padLeft(2, '0')}${nextYear.toString().padLeft(2, '0')}"
+          : "${prevYear.toString().padLeft(2, '0')}${year.toString().padLeft(2, '0')}";
+
+      String sequence = '001';
+      if (sequenceNumber != null) {
+        sequence = sequenceNumber.toString().padLeft(3, '0');
+      } else {
+        final id = purchase['purchaseId']?.toString() ?? '';
+        if (id.isNotEmpty) {
+          final numbers = id.replaceAll(RegExp(r'[^0-9]'), '');
+          if (numbers.length >= 3) {
+            sequence = numbers.substring(numbers.length - 3);
+          } else if (numbers.isNotEmpty) {
+            sequence = numbers.padLeft(3, '0');
+          }
+        }
+      }
+
+      return "FIXX/$fy/$sequence";
+    } catch (e) {
+      return purchase['purchaseId']?.toString() ??
+          'FIXX/${DateTime.now().year % 100}${DateTime.now().year % 100 + 1}/001';
+    }
+  }
+
   Future<void> _fetchCategories() async {
     try {
-      final response = await _api.getCategories();
-      setState(() => _categories = response['categories'] ?? []);
+      final response = await _api.getCategories(limit: 1000);
+      if (mounted) setState(() => _categories = response['categories'] ?? []);
     } catch (e) {
       debugPrint('Error fetching categories: $e');
     }
@@ -71,8 +113,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
 
   Future<void> _fetchProducts() async {
     try {
-      final response = await _api.getProducts();
-      setState(() => _allProducts = response['products'] ?? []);
+      final response = await _api.getProducts(limit: 1000);
+      if (mounted) setState(() => _allProducts = response['products'] ?? []);
     } catch (e) {
       debugPrint('Error fetching products: $e');
     }
@@ -81,7 +123,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   Future<void> _fetchPurchaseHistory() async {
     try {
       final history = await _api.getPurchases();
-      setState(() => _purchaseHistory = history);
+      if (mounted) setState(() => _purchaseHistory = history);
     } catch (e) {
       debugPrint('Error fetching history: $e');
     }
@@ -91,22 +133,35 @@ class _PurchaseScreenState extends State<PurchaseScreen>
     showDialog(
       context: context,
       builder: (context) {
-        bool isNewProduct = false;
-        bool isNewCategory = false;
         String? selectedProductId;
-        String? selectedCategoryId;
-        String? selectedCategoryName;
+        String? searchCategoryId;
 
-        final nameController = TextEditingController();
-        final productSearchController = TextEditingController();
-        List<dynamic> filteredProducts = [];
-        final newCategoryController = TextEditingController();
         final qtyController = TextEditingController(text: '1');
         final costController = TextEditingController(text: '0');
-        final sellingPriceController = TextEditingController(text: '0');
-        final mrpController = TextEditingController(text: '0');
+        final taxController = TextEditingController(text: '0');
 
         return StatefulBuilder(builder: (context, setStateDialog) {
+          // Resolve selected category name for fallback name-matching
+          final selectedCat = searchCategoryId == null
+              ? null
+              : _categories.cast<dynamic>().firstWhere(
+                  (c) => c['_id']?.toString() == searchCategoryId,
+                  orElse: () => null);
+          final selectedCatName =
+              selectedCat?['name']?.toString().toLowerCase();
+
+          final filteredProducts = searchCategoryId == null
+              ? List<dynamic>.from(_allProducts)
+              : _allProducts.where((p) {
+                  final pCatId = p['categoryId']?.toString();
+                  if (pCatId != null && pCatId == searchCategoryId) return true;
+                  final pCatName = p['categoryName']?.toString().toLowerCase();
+                  if (selectedCatName != null &&
+                      pCatName != null &&
+                      pCatName == selectedCatName) return true;
+                  return false;
+                }).toList();
+
           return Dialog(
             backgroundColor: Colors.transparent,
             child: Container(
@@ -125,7 +180,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Custom Header
+                  // Header
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 24, vertical: 20),
@@ -141,11 +196,9 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                         const Icon(Icons.add_shopping_cart,
                             color: Colors.white, size: 24),
                         const SizedBox(width: 12),
-                        Text(
-                          isNewProduct
-                              ? 'Purchase New Product'
-                              : 'Add Existing Product',
-                          style: const TextStyle(
+                        const Text(
+                          'Add Product to Purchase',
+                          style: TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -159,252 +212,157 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                       ],
                     ),
                   ),
+
+                  // Body
                   Flexible(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('New Product?',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.bold)),
-                              Switch(
-                                  value: isNewProduct,
-                                  activeColor: AppColors.primary,
-                                  onChanged: (val) =>
-                                      setStateDialog(() => isNewProduct = val)),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          if (!isNewProduct) ...[
-                            TextField(
-                              controller: productSearchController,
-                              onChanged: (val) {
-                                setStateDialog(() {
-                                  filteredProducts = _allProducts
-                                      .where((p) => (p['name'] ?? '')
-                                          .toString()
-                                          .toLowerCase()
-                                          .contains(val.toLowerCase()))
-                                      .toList();
-                                });
-                              },
-                              decoration: InputDecoration(
-                                labelText: 'Search Product',
-                                hintText: 'Type product name...',
-                                border: const OutlineInputBorder(),
-                                prefixIcon: const Icon(Icons.search),
-                                suffixIcon:
-                                    productSearchController.text.isNotEmpty
-                                        ? IconButton(
-                                            icon: const Icon(Icons.clear),
-                                            onPressed: () {
-                                              setStateDialog(() {
-                                                productSearchController.clear();
-                                                filteredProducts = [];
-                                                selectedProductId = null;
-                                              });
-                                            },
-                                          )
-                                        : null,
-                              ),
-                            ),
-                            if (filteredProducts.isNotEmpty)
-                              Container(
-                                margin: const EdgeInsets.only(top: 8),
-                                constraints:
-                                    const BoxConstraints(maxHeight: 200),
-                                decoration: BoxDecoration(
-                                  border:
-                                      Border.all(color: Colors.grey.shade300),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: ListView.builder(
-                                  shrinkWrap: true,
-                                  itemCount: filteredProducts.length,
-                                  itemBuilder: (context, index) {
-                                    final p = filteredProducts[index];
-                                    return ListTile(
-                                      title: Text(p['name'] ?? 'Unknown'),
-                                      subtitle: Text('Rate: ₹${p['price']}'),
-                                      onTap: () {
-                                        setStateDialog(() {
-                                          selectedProductId = p['_id'];
-                                          costController.text =
-                                              (p['price'] ?? 0).toString();
-                                          productSearchController.text =
-                                              p['name'] ?? '';
-                                          filteredProducts = [];
-                                        });
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
-                            const SizedBox(height: 20),
-                            DropdownSearch<dynamic>(
-                              items: (String filter, LoadProps? loadProps) =>
-                                  _allProducts,
-                              itemAsString: (item) => item['name'] ?? 'Unknown',
-                              selectedItem: selectedProductId != null
-                                  ? _allProducts.cast<dynamic>().firstWhere(
-                                      (p) => p['_id'] == selectedProductId,
-                                      orElse: () => null)
-                                  : null,
-                              filterFn: (item, filter) => (item['name'] ?? '')
-                                  .toString()
-                                  .toLowerCase()
-                                  .contains(filter.toLowerCase()),
-                              compareFn: (item, selectedItem) =>
-                                  item?['_id'] == selectedItem?['_id'],
-                              decoratorProps: const DropDownDecoratorProps(
-                                decoration: InputDecoration(
-                                  labelText: 'Select Product',
-                                  border: OutlineInputBorder(),
-                                  contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 12),
-                                ),
-                              ),
-                              popupProps: const PopupProps.menu(
-                                showSearchBox: false,
-                              ),
-                              onChanged: (val) {
-                                setStateDialog(() {
-                                  selectedProductId = val?['_id'];
-                                  if (val != null) {
-                                    costController.text =
-                                        (val['price'] ?? 0).toString();
-                                    productSearchController.text =
-                                        val['name'] ?? '';
-                                  }
-                                });
-                              },
-                            ),
-                          ] else ...[
-                            TextField(
-                              controller: nameController,
-                              decoration: const InputDecoration(
-                                  labelText: 'Product Name',
-                                  border: OutlineInputBorder(),
-                                  prefixIcon:
-                                      Icon(Icons.shopping_bag_outlined)),
-                            ),
-                            const SizedBox(height: 20),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('New Category?',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.bold)),
-                                Switch(
-                                    value: isNewCategory,
-                                    activeColor: AppColors.primary,
-                                    onChanged: (val) => setStateDialog(
-                                        () => isNewCategory = val)),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            if (isNewCategory)
-                              TextField(
-                                controller: newCategoryController,
-                                decoration: const InputDecoration(
-                                    labelText: 'Category Name',
-                                    border: OutlineInputBorder(),
-                                    prefixIcon: Icon(Icons.category_outlined)),
-                              )
-                            else
-                              DropdownSearch<dynamic>(
-                                items: (String filter, LoadProps? loadProps) =>
-                                    _categories,
-                                itemAsString: (item) =>
-                                    item['name'] ?? 'Unknown',
-                                filterFn: (item, filter) => (item['name'] ?? '')
+                          // Step 1: Category Filter
+                          const Text('Filter by Category (Optional)',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: AppColors.textGray)),
+                          const SizedBox(height: 8),
+                          DropdownSearch<dynamic>(
+                            items: (String filter, LoadProps? loadProps) =>
+                                _categories,
+                            itemAsString: (item) => item['name'] ?? 'Unknown',
+                            filterFn: (item, filter) =>
+                                (item['name'] ?? '')
                                     .toString()
                                     .toLowerCase()
                                     .contains(filter.toLowerCase()),
-                                compareFn: (item, selectedItem) =>
-                                    item?['_id'] == selectedItem?['_id'],
-                                decoratorProps: const DropDownDecoratorProps(
-                                  decoration: InputDecoration(
-                                    labelText: 'Category',
-                                    border: OutlineInputBorder(),
-                                    contentPadding: EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 12),
-                                  ),
-                                ),
-                                popupProps: PopupProps.menu(
-                                  showSearchBox: true,
-                                  searchFieldProps: TextFieldProps(
-                                    decoration: InputDecoration(
-                                      hintText: 'Search category...',
-                                      prefixIcon: const Icon(Icons.search),
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                onChanged: (val) {
-                                  setStateDialog(() {
-                                    selectedCategoryId = val?['_id'];
-                                    selectedCategoryName = val?['name'];
-                                  });
-                                },
+                            compareFn: (item, selectedItem) =>
+                                item?['_id'] == selectedItem?['_id'],
+                            decoratorProps: DropDownDecoratorProps(
+                              decoration: InputDecoration(
+                                hintText: 'All Categories',
+                                prefixIcon: const Icon(
+                                    Icons.category_outlined,
+                                    size: 20,
+                                    color: AppColors.primary),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 12),
                               ),
-                            const SizedBox(height: 20),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: sellingPriceController,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Selling Price (Rate)',
-                                        border: OutlineInputBorder(),
-                                        prefixIcon: Icon(
-                                            Icons.currency_rupee_outlined)),
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: TextField(
-                                    controller: mrpController,
-                                    decoration: const InputDecoration(
-                                        labelText: 'MRP',
-                                        border: OutlineInputBorder(),
-                                        prefixIcon: Icon(
-                                            Icons.currency_rupee_outlined)),
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                ),
-                              ],
                             ),
-                          ],
+                            popupProps: const PopupProps.menu(
+                                showSearchBox: true),
+                            onChanged: (val) {
+                              setStateDialog(() {
+                                searchCategoryId = val?['_id'];
+                                selectedProductId = null;
+                                costController.text = '0';
+                                taxController.text = '0';
+                              });
+                            },
+                          ),
                           const SizedBox(height: 20),
+
+                          // Step 2: Product Select (filtered by category)
+                          const Text('Select Product',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: AppColors.textGray)),
+                          const SizedBox(height: 8),
+                          DropdownSearch<dynamic>(
+                            key: ValueKey(searchCategoryId),
+                            items: (String filter, LoadProps? loadProps) =>
+                                filteredProducts,
+                            itemAsString: (item) => item['name'] ?? 'Unknown',
+                            selectedItem: selectedProductId != null
+                                ? _allProducts.cast<dynamic>().firstWhere(
+                                    (p) => p['_id'] == selectedProductId,
+                                    orElse: () => null)
+                                : null,
+                            filterFn: (item, filter) =>
+                                (item['name'] ?? '')
+                                    .toString()
+                                    .toLowerCase()
+                                    .contains(filter.toLowerCase()),
+                            compareFn: (item, selectedItem) =>
+                                item?['_id'] == selectedItem?['_id'],
+                            decoratorProps: DropDownDecoratorProps(
+                              decoration: InputDecoration(
+                                hintText: 'Search & Select Product',
+                                prefixIcon: const Icon(
+                                    Icons.inventory_2_outlined,
+                                    size: 20,
+                                    color: AppColors.primary),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 12),
+                              ),
+                            ),
+                            popupProps: const PopupProps.menu(
+                                showSearchBox: true),
+                            onChanged: (val) {
+                              setStateDialog(() {
+                                selectedProductId = val?['_id'];
+                                if (val != null) {
+                                  costController.text =
+                                      (val['price'] ?? 0).toString();
+                                  taxController.text =
+                                      (val['tax'] ?? 0).toString();
+                                }
+                              });
+                            },
+                          ),
+
+                          const SizedBox(height: 24),
+                          const Divider(),
+                          const SizedBox(height: 16),
+
+                          // Step 3: Qty / Cost / Tax
                           Row(
                             children: [
                               Expanded(
                                 child: TextField(
                                   controller: qtyController,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Quantity',
-                                      border: OutlineInputBorder(),
-                                      prefixIcon: Icon(Icons.numbers_outlined)),
+                                  decoration: InputDecoration(
+                                    labelText: 'Quantity',
+                                    prefixIcon:
+                                        const Icon(Icons.numbers_outlined),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                  ),
                                   keyboardType: TextInputType.number,
                                 ),
                               ),
-                              const SizedBox(width: 16),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: TextField(
                                   controller: costController,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Price',
-                                      border: OutlineInputBorder(),
-                                      prefixIcon:
-                                          Icon(Icons.currency_rupee_outlined)),
+                                  decoration: InputDecoration(
+                                    labelText: 'Cost Price',
+                                    prefixIcon: const Icon(
+                                        Icons.currency_rupee_outlined),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextField(
+                                  controller: taxController,
+                                  decoration: InputDecoration(
+                                    labelText: 'Tax (%)',
+                                    prefixIcon: const Icon(Icons.percent),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                  ),
                                   keyboardType: TextInputType.number,
                                 ),
                               ),
@@ -414,7 +372,8 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                       ),
                     ),
                   ),
-                  // Footer Actions
+
+                  // Footer
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Row(
@@ -428,53 +387,31 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                         const SizedBox(width: 16),
                         ElevatedButton(
                           onPressed: () {
-                            final qty = int.tryParse(qtyController.text) ?? 0;
+                            if (selectedProductId == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Please select a product')),
+                              );
+                              return;
+                            }
+                            final qty =
+                                int.tryParse(qtyController.text) ?? 1;
                             final cost =
                                 double.tryParse(costController.text) ?? 0.0;
-
-                            if (isNewProduct) {
-                              if (nameController.text.isEmpty) return;
-                              if (!isNewCategory && selectedCategoryId == null)
-                                return;
-                              if (isNewCategory &&
-                                  newCategoryController.text.isEmpty) return;
-
-                              setState(() {
-                                _selectedItems.add({
-                                  'isNew': true,
-                                  'name': nameController.text,
-                                  'isNewCategory': isNewCategory,
-                                  'newCategoryName': isNewCategory
-                                      ? newCategoryController.text
-                                      : null,
-                                  'categoryId': selectedCategoryId,
-                                  'categoryName': isNewCategory
-                                      ? newCategoryController.text
-                                      : selectedCategoryName,
-                                  'price': double.tryParse(
-                                          sellingPriceController.text) ??
-                                      cost * 1.2,
-                                  'mrp': double.tryParse(mrpController.text) ??
-                                      cost * 1.5,
-                                  'quantity': qty,
-                                  'unitCost': cost,
-                                  'totalCost': qty * cost,
-                                });
+                            final tax =
+                                double.tryParse(taxController.text) ?? 0.0;
+                            final product = _allProducts.firstWhere(
+                                (p) => p['_id'] == selectedProductId);
+                            setState(() {
+                              _selectedItems.add({
+                                'productId': selectedProductId,
+                                'name': product['name'],
+                                'quantity': qty,
+                                'unitCost': cost,
+                                'tax': tax,
+                                'totalCost': (qty * cost) * (1 + tax / 100),
                               });
-                            } else {
-                              if (selectedProductId == null) return;
-                              final product = _allProducts.firstWhere(
-                                  (p) => p['_id'] == selectedProductId);
-                              setState(() {
-                                _selectedItems.add({
-                                  'productId': selectedProductId,
-                                  'name': product['name'],
-                                  'quantity': qty,
-                                  'unitCost': cost,
-                                  'totalCost': qty * cost,
-                                });
-                              });
-                            }
+                            });
                             Navigator.pop(context);
                           },
                           style: ElevatedButton.styleFrom(
@@ -483,11 +420,11 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 32, vertical: 16),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                                borderRadius: BorderRadius.circular(12)),
                           ),
                           child: const Text('Add Product',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
+                              style:
+                                  TextStyle(fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),
@@ -733,6 +670,10 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             style: TextStyle(fontWeight: FontWeight.bold))),
                     Padding(
                         padding: EdgeInsets.all(12),
+                        child: Text('Tax (%)',
+                            style: TextStyle(fontWeight: FontWeight.bold))),
+                    Padding(
+                        padding: EdgeInsets.all(12),
                         child: Text('Total',
                             style: TextStyle(fontWeight: FontWeight.bold))),
                     Padding(
@@ -757,7 +698,10 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                           child: Text('₹${item['unitCost']}')),
                       Padding(
                           padding: const EdgeInsets.all(12),
-                          child: Text('₹${item['totalCost']}')),
+                          child: Text('${item['tax']}%')),
+                      Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text('₹${item['totalCost'].toStringAsFixed(2)}')),
                       IconButton(
                           icon: const Icon(Icons.delete,
                               color: Colors.red, size: 20),
@@ -781,7 +725,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                 child: _isLoading
                     ? const CircularProgressIndicator(color: Colors.white)
                     : Text(
-                        'Complete Purchase & Update Stock (Total: ₹${_selectedItems.fold(0.0, (sum, i) => sum + i['totalCost'])})'),
+                        'Complete Purchase & Update Stock (Total: ₹${_selectedItems.fold(0.0, (sum, i) => sum + i['totalCost']).toStringAsFixed(2)})'),
               ),
             ),
         ],
@@ -878,6 +822,11 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                               fontSize: 16),
                         ),
                         children: purchases.map((p) {
+                          final globalIndex = _purchaseHistory.indexOf(p);
+                          final rank = globalIndex != -1
+                              ? _purchaseHistory.length - globalIndex
+                              : 0;
+
                           return Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16.0, vertical: 6.0),
@@ -888,6 +837,21 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8)),
                               child: ExpansionTile(
+                                leading: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary.withOpacity(0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    rank.toString().padLeft(2, '0'),
+                                    style: const TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
                                 title: Text(
                                   'Purchase ID: ${p['purchaseId'] ?? 'N/A'}',
                                   style: const TextStyle(
@@ -895,7 +859,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                                       fontSize: 15),
                                 ),
                                 subtitle: Text(
-                                  'Date: ${DateFormat('MMM dd, yyyy').format(DateTime.parse(p['purchaseDate']))} | GST: ${p['gstNumber'] ?? 'N/A'}',
+                                  'Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(p['purchaseDate']))} | GST: ${p['gstNumber'] ?? 'N/A'}',
                                   style: TextStyle(
                                       color: Colors.grey[600], fontSize: 13),
                                 ),
@@ -1003,28 +967,52 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                                                     fontStyle:
                                                         FontStyle.italic)),
                                           ),
-                                        const SizedBox(height: 8),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 6),
-                                          decoration: BoxDecoration(
-                                            color: (p['paymentStatus'] == 'Paid'
-                                                    ? Colors.green
-                                                    : Colors.orange)
-                                                .withOpacity(0.1),
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            'Status: ${p['paymentStatus']}',
-                                            style: TextStyle(
-                                                color:
-                                                    p['paymentStatus'] == 'Paid'
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 12, vertical: 6),
+                                              decoration: BoxDecoration(
+                                                color: (p['paymentStatus'] == 'Paid'
                                                         ? Colors.green
-                                                        : Colors.orange,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 12),
-                                          ),
+                                                        : Colors.orange)
+                                                    .withOpacity(0.1),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                'Status: ${p['paymentStatus']}',
+                                                style: TextStyle(
+                                                    color:
+                                                        p['paymentStatus'] == 'Paid'
+                                                            ? Colors.green
+                                                            : Colors.orange,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 12),
+                                              ),
+                                            ),
+                                            const Spacer(),
+                                            _InvoiceButton(
+                                              title: 'Invoice',
+                                              icon: Icons.receipt_outlined,
+                                              onPressed: () =>
+                                                  _showInvoiceDetailsDialog(p,
+                                                      invoiceType:
+                                                          'Purchase Invoice',
+                                                      sequenceNumber: rank),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            _InvoiceButton(
+                                              title: 'Proforma',
+                                              icon: Icons.description_outlined,
+                                              onPressed: () =>
+                                                  _showInvoiceDetailsDialog(p,
+                                                      invoiceType:
+                                                          'PROFORMA INVOICE',
+                                                      sequenceNumber: rank),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
@@ -1043,12 +1031,9 @@ class _PurchaseScreenState extends State<PurchaseScreen>
     );
   }
 
-  void _printInvoice(dynamic p, String title) {
-    _showInvoiceDetailsDialog(p, invoiceType: title);
-  }
 
   Future<void> _showInvoiceDetailsDialog(Map<String, dynamic> purchase,
-      {String invoiceType = 'All'}) async {
+      {String invoiceType = 'All', int? sequenceNumber}) async {
     final invoiceDetailsMap = purchase['invoiceDetails'] is Map
         ? purchase['invoiceDetails'] as Map<String, dynamic>
         : null;
@@ -1079,8 +1064,10 @@ class _PurchaseScreenState extends State<PurchaseScreen>
             'No Address Provided');
     final customerGstController = TextEditingController(
         text: invoiceDetails?['customerGst'] ?? purchase['gstNumber'] ?? '');
+    final defaultInvoiceId =
+        _getFormattedInvoiceNumber(purchase, sequenceNumber: sequenceNumber);
     final invoiceNumberController = TextEditingController(
-        text: invoiceDetails?['invoiceNumber'] ?? purchase['purchaseId'] ?? '');
+        text: invoiceDetails?['invoiceNumber'] ?? defaultInvoiceId);
     // Account Details - 4 separate fields
     final accountingDetails = _adminProfile?['accountingDetails'] ?? {};
 
@@ -1101,6 +1088,9 @@ class _PurchaseScreenState extends State<PurchaseScreen>
 
     final items = (purchase['items'] as List<dynamic>?) ?? [];
     final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
+
+    final templates = _adminProfile?['templates'] as List<dynamic>? ?? [];
+    String? selectedTemplateUrl;
 
     final priceControllers = items.asMap().entries.map((entry) {
       final idx = entry.key;
@@ -1301,7 +1291,60 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             ),
                           ],
                         ),
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 24),
+
+                        // Template Selection
+                        if (templates.isNotEmpty) ...[
+                          const Row(
+                            children: [
+                              Icon(Icons.style_outlined,
+                                  color: AppColors.primary, size: 20),
+                              SizedBox(width: 8),
+                              Text(
+                                'Choose Background Template',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 16),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          StatefulBuilder(builder: (context, setDialogState) {
+                            return Container(
+                              height: 120,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: templates.length + 1,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(width: 12),
+                                itemBuilder: (context, index) {
+                                  if (index == 0) {
+                                    // Default Template (None)
+                                    final isSelected =
+                                        selectedTemplateUrl == null;
+                                    return GestureDetector(
+                                      onTap: () => setDialogState(
+                                          () => selectedTemplateUrl = null),
+                                      child: _buildTemplatePickerItem(
+                                          'Standard', null, isSelected),
+                                    );
+                                  }
+                                  final t = templates[index - 1];
+                                  final isSelected =
+                                      selectedTemplateUrl == t['url'];
+                                  return GestureDetector(
+                                    onTap: () => setDialogState(
+                                        () => selectedTemplateUrl = t['url']),
+                                    child: _buildTemplatePickerItem(
+                                        t['name'], t['url'], isSelected),
+                                  );
+                                },
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: 32),
+                        ],
+
+                        // Item Prices Section
                         const Text(
                           'Invoice Settings',
                           style: TextStyle(
@@ -1627,30 +1670,32 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                       ElevatedButton.icon(
                         onPressed: () {
                           Navigator.pop(ctx);
-                          _downloadPdf(
-                            purchase,
-                            title: invoiceType,
-                            name: nameController.text,
-                            designation: designationController.text,
-                            email: emailController.text,
-                            phone: '+91 ${phoneController.text}',
-                            address: addressController.text,
-                            discount:
-                                double.tryParse(discountController.text) ?? 0.0,
-                            taxPercents: taxControllers
-                                .map((c) => double.tryParse(c.text) ?? 0.0)
-                                .toList(),
-                            customPrices: priceControllers
-                                .map((c) => double.tryParse(c.text) ?? 0.0)
-                                .toList(),
-                            customQuantities: qtyControllers
-                                .map((c) => int.tryParse(c.text) ?? 1)
-                                .toList(),
-                            customHsnCodes:
-                                hsnControllers.map((c) => c.text).toList(),
-                            customerGst: customerGstController.text,
-                            invoiceNumber: invoiceNumberController.text,
-                          );
+                            _downloadPdf(
+                              purchase,
+                              title: invoiceType,
+                              name: nameController.text,
+                              designation: designationController.text,
+                              email: emailController.text,
+                              phone: '+91 ${phoneController.text}',
+                              address: addressController.text,
+                              discount:
+                                  double.tryParse(discountController.text) ?? 0.0,
+                              taxPercents: taxControllers
+                                  .map((c) => double.tryParse(c.text) ?? 0.0)
+                                  .toList(),
+                              customPrices: priceControllers
+                                  .map((c) => double.tryParse(c.text) ?? 0.0)
+                                  .toList(),
+                              customQuantities: qtyControllers
+                                  .map((c) => int.tryParse(c.text) ?? 1)
+                                  .toList(),
+                              customHsnCodes:
+                                  hsnControllers.map((c) => c.text).toList(),
+                              customerGst: customerGstController.text,
+                              invoiceNumber: invoiceNumberController.text,
+                              sequenceNumber: sequenceNumber,
+                              templateUrl: selectedTemplateUrl,
+                            );
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.teal,
@@ -1672,6 +1717,56 @@ class _PurchaseScreenState extends State<PurchaseScreen>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTemplatePickerItem(String name, String? url, bool isSelected) {
+    return Container(
+      width: 100,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isSelected ? AppColors.primary : Colors.grey[200]!,
+          width: isSelected ? 2 : 1,
+        ),
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                    color: AppColors.primary.withOpacity(0.2), blurRadius: 8)
+              ]
+            : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Expanded(
+            child: url != null
+                ? Image.network(url, fit: BoxFit.cover)
+                : Container(
+                    color: Colors.grey[50],
+                    child: const Icon(Icons.description_outlined,
+                        color: Colors.grey),
+                  ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            width: double.infinity,
+            child: Text(
+              name,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: isSelected ? Colors.white : AppColors.textGray,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1738,8 +1833,23 @@ class _PurchaseScreenState extends State<PurchaseScreen>
       List<int>? customQuantities,
       List<String>? customHsnCodes,
       String? customerGst,
-      String? invoiceNumber}) async {
+      String? invoiceNumber,
+      int? sequenceNumber,
+      String? templateUrl}) async {
     try {
+      final PdfService _pdfService = PdfService();
+      Uint8List? signatureBytes;
+      if (_adminProfile != null && _adminProfile!['signatureUrl'] != null) {
+        try {
+          final response =
+              await http.get(Uri.parse(_adminProfile!['signatureUrl']));
+          if (response.statusCode == 200) {
+            signatureBytes = response.bodyBytes;
+          }
+        } catch (e) {
+          debugPrint('Error fetching signature image: $e');
+        }
+      }
       final items = (purchase['items'] as List<dynamic>?) ?? [];
       double subtotal = 0;
       double totalTax = 0;
@@ -1776,9 +1886,11 @@ class _PurchaseScreenState extends State<PurchaseScreen>
 
       final total = (subtotal - discount) + totalTax;
 
-      final data = {
-        'invoiceNumber': invoiceNumber ?? purchase['purchaseId'],
-        'date': DateFormat('dd/MM/yyyy')
+      final invoiceData = {
+        'invoiceNumber': invoiceNumber ??
+            _getFormattedInvoiceNumber(purchase,
+                sequenceNumber: sequenceNumber),
+        'date': DateFormat('dd-MM-yyyy')
             .format(DateTime.parse(purchase['purchaseDate'])),
         'customerName': name ?? purchase['supplierName'],
         'customerTitle': designation ?? 'Managing Director',
@@ -1792,8 +1904,10 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         'items': pdfItems,
       };
 
-      final pdfBytes =
-          await PdfService().generatePurchaseInvoice(data, title: title);
+      final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData,
+          title: title,
+          signatureImage: signatureBytes,
+          templateUrl: templateUrl);
       await Printing.layoutPdf(onLayout: (format) => pdfBytes);
     } catch (e) {
       debugPrint('Error generating PDF: $e');

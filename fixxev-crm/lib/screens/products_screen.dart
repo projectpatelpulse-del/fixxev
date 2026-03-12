@@ -35,13 +35,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
   String _role = 'super_admin';
   bool _onlyMyProducts = false;
   final GlobalKey<ProductTableState> _tableKey = GlobalKey<ProductTableState>();
+  final ScrollController _scrollController = ScrollController();
+
+  void _scrollListener() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      _tableKey.currentState?.loadMore();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _localSearchQuery = widget.searchQuery ?? '';
     _selectedStatus = widget.initialStatus ?? 'All';
+    _scrollController.addListener(_scrollListener);
     _initialize();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_scrollListener);
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _initialize() async {
@@ -124,6 +140,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: Container(
               color: AppColors.mainBackground,
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: EdgeInsets.all(isMobile ? 16 : 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:dropdown_search/dropdown_search.dart';
+import 'package:image_picker/image_picker.dart';
 import '../constants/colors.dart';
 import '../services/api_service.dart';
 
@@ -18,6 +19,8 @@ class ProductDialogs {
         TextEditingController(text: product['mrp']?.toString() ?? '0');
     final stockController =
         TextEditingController(text: product['stock']?.toString() ?? '0');
+    final minOrderController =
+        TextEditingController(text: product['minOrderQuantity']?.toString() ?? '1');
     final descController =
         TextEditingController(text: product['description']?.toString() ?? '');
     final subtitleController =
@@ -33,6 +36,7 @@ class ProductDialogs {
     List<dynamic> categories = [];
     bool isLoadingCats = true;
     bool isSaving = false;
+    bool isUploadingImage = false;
 
     // Load categories
     api.getCategories().then((response) {
@@ -126,8 +130,70 @@ class ProductDialogs {
                           _buildTextField('Subtitle', subtitleController,
                               Icons.subtitles_outlined),
                           const SizedBox(height: 20),
-                          _buildTextField('Image URL', imageController,
-                              Icons.image_outlined),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildTextField('Image URL', imageController,
+                                    Icons.image_outlined),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                children: [
+                                  const Text('', style: TextStyle(fontSize: 13)), // alignment spacer
+                                  const SizedBox(height: 8),
+                                  ElevatedButton.icon(
+                                    onPressed: isUploadingImage
+                                        ? null
+                                        : () async {
+                                            final picker = ImagePicker();
+                                            final image = await picker.pickImage(
+                                                source: ImageSource.gallery);
+                                            if (image != null) {
+                                              setState(() => isUploadingImage = true);
+                                              try {
+                                                final bytes = await image.readAsBytes();
+                                                final url = await api.uploadProfileImage(
+                                                    bytes, image.name);
+                                                if (url != null) {
+                                                  setState(() {
+                                                    imageController.text = url;
+                                                    isUploadingImage = false;
+                                                  });
+                                                } else {
+                                                  setState(() => isUploadingImage = false);
+                                                }
+                                              } catch (e) {
+                                                setState(() => isUploadingImage = false);
+                                                if (ctx.mounted) {
+                                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                                    SnackBar(content: Text('Upload failed: $e')),
+                                                  );
+                                                }
+                                              }
+                                            }
+                                          },
+                                    icon: isUploadingImage
+                                        ? const SizedBox(
+                                            height: 16,
+                                            width: 16,
+                                            child: CircularProgressIndicator(
+                                                color: Colors.white, strokeWidth: 2))
+                                        : const Icon(Icons.upload_file, size: 16),
+                                    label: const Text('Upload'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 16),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 8),
                           if (imageController.text.isNotEmpty)
                             Center(
@@ -183,6 +249,17 @@ class ProductDialogs {
                                       (val) {
                                 setState(() => selectedStatus = val!);
                               })),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                  child: _buildTextField(
+                                      'Min Order Qty',
+                                      minOrderController,
+                                      Icons.shopping_basket_outlined,
+                                      isNumber: true)),
                             ],
                           ),
                           const SizedBox(height: 20),
@@ -260,6 +337,9 @@ class ProductDialogs {
                                         'stock': int.tryParse(
                                                 stockController.text) ??
                                             10,
+                                        'minOrderQuantity': int.tryParse(
+                                                minOrderController.text) ??
+                                            1,
                                         'status': selectedStatus,
                                         'categoryId': selectedCategoryId,
                                         'categoryName': selectedCategoryName,

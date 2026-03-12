@@ -22,6 +22,7 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
   late TextEditingController _subtitleController;
   late TextEditingController _hsnController;
   late TextEditingController _descriptionController;
+  late TextEditingController _taxController;
   String? _selectedCategoryId;
   String? _selectedCategoryName;
   String? _imageUrl;
@@ -53,6 +54,9 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
     );
     _descriptionController = TextEditingController(
       text: widget.product?['description'] ?? '',
+    );
+    _taxController = TextEditingController(
+      text: widget.product?['tax']?.toString() ?? '0',
     );
     _selectedCategoryId = widget.product?['categoryId'];
     _selectedCategoryName = widget.product?['categoryName'];
@@ -125,6 +129,7 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
       'subtitle': _subtitleController.text,
       'hsn': _hsnController.text,
       'description': _descriptionController.text,
+      'tax': double.tryParse(_taxController.text) ?? 0,
     };
 
     try {
@@ -267,6 +272,14 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
                                 _stockController,
                                 isNumber: true,
                                 required: true,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _buildTextField(
+                                'Tax (%)',
+                                _taxController,
+                                isNumber: true,
                               ),
                             ),
                           ],

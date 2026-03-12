@@ -208,6 +208,14 @@ router.put('/:id/status', async (req, res) => {
 
         const oldStatus = order.status;
 
+        if (oldStatus === 'Completed' && status !== 'Completed') {
+            return res.status(400).json({ message: 'Cannot change status of a completed order' });
+        }
+
+        if (oldStatus === 'Cancelled' && status !== 'Cancelled') {
+            return res.status(400).json({ message: 'Cannot change status of a cancelled order' });
+        }
+
         // Use updateOne instead of save() to avoid triggering full validation on other fields 
         // like 'source', which can fail if the data was created with a value no longer matching
         // the current enum or if the server is running with an outdated model definition.

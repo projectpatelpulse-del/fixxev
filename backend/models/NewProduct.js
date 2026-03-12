@@ -15,6 +15,7 @@ const newProductSchema = new mongoose.Schema({
     features: [{ type: String }],
     subtitle: { type: String },
     hsn: { type: String },
+    tax: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 

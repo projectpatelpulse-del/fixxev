@@ -467,6 +467,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Icons.lock_outline,
             'security',
           ),
+          const SizedBox(height: 12),
+          _buildSelectorItem(
+            'Invoicing Templates',
+            'Upload custom invoice designs',
+            Icons.description_outlined,
+            'templates',
+          ),
         ],
       ),
     );
@@ -549,6 +556,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildDetailsSection(isMobile),
           const SizedBox(height: 32),
           _buildAccountingSection(isMobile),
+        ] else if (_activeSection == 'templates') ...[
+          _buildTemplatesSection(isMobile),
         ] else ...[
           _buildSecuritySection(isMobile),
         ],
@@ -1300,5 +1309,275 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ],
     );
+  }
+
+  Widget _buildTemplatesSection(bool isMobile) {
+    final templates =
+        _profileManager.profile?['templates'] as List<dynamic>? ?? [];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.grey[100]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.description_outlined, color: AppColors.primary),
+                      SizedBox(width: 12),
+                      Text(
+                        'PDF Invoice Templates',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textBlack,
+                        ),
+                      ),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _pickAndUploadTemplate,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add Template'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Upload your custom letterheads or background designs (A4 size images). These templates can be selected when generating Invoices or Proformas.',
+                style: TextStyle(fontSize: 14, color: AppColors.textGray),
+              ),
+              const SizedBox(height: 32),
+              if (templates.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(48.0),
+                    child: Column(
+                      children: [
+                        Icon(Icons.style_outlined,
+                            size: 64, color: Colors.grey[200]),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'No custom templates uploaded yet',
+                          style:
+                              TextStyle(color: AppColors.textGray, fontSize: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: isMobile ? 1 : 3,
+                    crossAxisSpacing: 20,
+                    mainAxisSpacing: 20,
+                    childAspectRatio: 0.8,
+                  ),
+                  itemCount: templates.length,
+                  itemBuilder: (context, index) {
+                    final template = templates[index];
+                    return _buildTemplateCard(template, index);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTemplateCard(Map<String, dynamic> template, int index) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey[200]!),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Image.network(
+                    template['url'],
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Center(
+                        child: Icon(Icons.broken_image_outlined,
+                            size: 40, color: Colors.grey)),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    onPressed: () => _deleteTemplate(index),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      padding: const EdgeInsets.all(4),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.image_outlined,
+                    size: 16, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    template['name'] ?? 'Untilted Template',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: AppColors.textBlack,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickAndUploadTemplate() async {
+    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+    if (image == null) return;
+
+    final nameController = TextEditingController(text: 'New Template');
+    final BuildContext currentContext = context;
+
+    final templateName = await showDialog<String>(
+      context: currentContext,
+      builder: (context) => AlertDialog(
+        title: const Text('Template Name'),
+        content: TextField(
+          controller: nameController,
+          decoration: const InputDecoration(hintText: 'Enter template name'),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, nameController.text),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            child: const Text('Upload'),
+          ),
+        ],
+      ),
+    );
+
+    if (templateName == null || templateName.isEmpty) return;
+
+    setState(() => _isSaving = true);
+    try {
+      final bytes = await image.readAsBytes();
+      final url = await _apiService.uploadProfileImage(
+          bytes, 'template_${DateTime.now().millisecondsSinceEpoch}.png');
+
+      if (url != null) {
+        final currentTemplates = List<Map<String, dynamic>>.from(
+            _profileManager.profile?['templates'] ?? []);
+        currentTemplates.add({'name': templateName, 'url': url});
+
+        await _profileManager.updateProfile(templates: currentTemplates);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Template uploaded successfully!')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upload failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _deleteTemplate(int index) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Template'),
+        content: const Text('Are you sure you want to delete this template?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete', style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    setState(() => _isSaving = true);
+    try {
+      final currentTemplates = List<Map<String, dynamic>>.from(
+          _profileManager.profile?['templates'] ?? []);
+      currentTemplates.removeAt(index);
+
+      await _profileManager.updateProfile(templates: currentTemplates);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Template deleted successfully!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Delete failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 }

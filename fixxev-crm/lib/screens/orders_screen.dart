@@ -48,13 +48,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
   bool _hasMore = false;
   final int _limit = 20;
   bool _isLoadingMore = false;
+  final ScrollController _scrollController = ScrollController();
+
+  void _scrollListener() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      _loadMore();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _loadSessionInfo();
+    _scrollController.addListener(_scrollListener);
     _fetchOrders();
     _fetchCategories();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_scrollListener);
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadSessionInfo() async {
@@ -152,6 +168,42 @@ class _OrdersScreenState extends State<OrdersScreen> {
       }
     } catch (e) {
       debugPrint('Error fetching categories: $e');
+    }
+  }
+
+  String _getFormattedInvoiceNumber(Map<String, dynamic> order, {int? sequenceNumber}) {
+    try {
+      final now = order['createdAt'] != null
+          ? DateTime.parse(order['createdAt'].toString()).toLocal()
+          : DateTime.now();
+
+      int year = now.year % 100;
+      int nextYear = (year + 1) % 100;
+      int prevYear = (year - 1) % 100;
+
+      String fy = now.month >= 4
+          ? "${year.toString().padLeft(2, '0')}${nextYear.toString().padLeft(2, '0')}"
+          : "${prevYear.toString().padLeft(2, '0')}${year.toString().padLeft(2, '0')}";
+
+      String sequence = '001';
+      if (sequenceNumber != null) {
+        sequence = sequenceNumber.toString().padLeft(3, '0');
+      } else {
+        final id = order['orderId']?.toString() ?? '';
+        if (id.isNotEmpty) {
+          final numbers = id.replaceAll(RegExp(r'[^0-9]'), '');
+          if (numbers.length >= 3) {
+            sequence = numbers.substring(numbers.length - 3);
+          } else if (numbers.isNotEmpty) {
+            sequence = numbers.padLeft(3, '0');
+          }
+        }
+      }
+
+      return "FIXX/$fy/$sequence";
+    } catch (e) {
+      return order['orderId']?.toString() ??
+          'FIXX/${DateTime.now().year % 100}${DateTime.now().year % 100 + 1}/001';
     }
   }
 
@@ -324,8 +376,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
-  Future<void> _showDownloadDialog(Map<String, dynamic> order,
-      {String invoiceType = 'All'}) async {
+  Future<void> _showDownloadDialog(
+    Map<String, dynamic> order, {
+    String invoiceType = 'All',
+    int? sequenceNumber,
+  }) async {
     // Extract franchise/warehouse data for auto-fill
     final franchise = order['franchiseId'] is Map
         ? order['franchiseId'] as Map<String, dynamic>
@@ -532,11 +587,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
         text: invoiceDetails?['accountName'] ??
             accountingDetails['accountHolderName'] ??
             '');
+    final defaultInvoiceId =
+        _getFormattedInvoiceNumber(order, sequenceNumber: sequenceNumber);
     final invoiceIdController = TextEditingController(
-        text: invoiceDetails?['invoiceNumber'] ?? order['orderId'] ?? '');
+        text: invoiceDetails?['invoiceNumber'] ?? defaultInvoiceId);
 
     final items = (order['items'] as List<dynamic>?) ?? [];
     final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
+
+    final templates =
+        _profileManager.profile?['templates'] as List<dynamic>? ?? [];
+    String? selectedTemplateUrl;
 
     final priceControllers = items.asMap().entries.map((entry) {
       final idx = entry.key;
@@ -895,6 +956,58 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           ),
                         ],
                         const SizedBox(height: 32),
+
+                        // Template Selection
+                        if (templates.isNotEmpty) ...[
+                          const Row(
+                            children: [
+                              Icon(Icons.style_outlined,
+                                  color: AppColors.primary, size: 20),
+                              SizedBox(width: 8),
+                              Text(
+                                'Choose Background Template',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 16),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          StatefulBuilder(builder: (context, setDialogState) {
+                            return Container(
+                              height: 120,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: templates.length + 1,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(width: 12),
+                                itemBuilder: (context, index) {
+                                  if (index == 0) {
+                                    // Default Template (None)
+                                    final isSelected = selectedTemplateUrl == null;
+                                    return GestureDetector(
+                                      onTap: () => setDialogState(
+                                          () => selectedTemplateUrl = null),
+                                      child: _buildTemplatePickerItem(
+                                          'Standard', null, isSelected),
+                                    );
+                                  }
+                                  final t = templates[index - 1];
+                                  final isSelected =
+                                      selectedTemplateUrl == t['url'];
+                                  return GestureDetector(
+                                    onTap: () => setDialogState(
+                                        () => selectedTemplateUrl = t['url']),
+                                    child: _buildTemplatePickerItem(
+                                        t['name'], t['url'], isSelected),
+                                  );
+                                },
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: 32),
+                        ],
+
+                        // Item Prices Section
                         const Row(
                           children: [
                             Icon(Icons.shopping_bag_outlined,
@@ -1222,6 +1335,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   'IFSC Code: ${ifscCodeController.text}',
                               ].join('\n'),
                               invoiceNumber: invoiceIdController.text,
+                              sequenceNumber: sequenceNumber,
+                              templateUrl: selectedTemplateUrl,
                             );
                           },
                           style: ElevatedButton.styleFrom(
@@ -1280,6 +1395,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   'IFSC Code: ${ifscCodeController.text}',
                               ].join('\n'),
                               invoiceNumber: invoiceIdController.text,
+                              sequenceNumber: sequenceNumber,
+                              templateUrl: selectedTemplateUrl,
                             );
                           },
                           style: ElevatedButton.styleFrom(
@@ -1339,6 +1456,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   'IFSC Code: ${ifscCodeController.text}',
                               ].join('\n'),
                               invoiceNumber: invoiceIdController.text,
+                              sequenceNumber: sequenceNumber,
+                              templateUrl: selectedTemplateUrl,
                             );
                           },
                           style: ElevatedButton.styleFrom(
@@ -1367,7 +1486,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Future<void> _downloadPdf(Map<String, dynamic> order,
-      {String title = 'INVOICE',
+      {required String title,
       String? name,
       String? designation,
       String? email,
@@ -1384,7 +1503,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? paymentTerms,
       String? declaration,
       String? accountDetails,
-      String? invoiceNumber}) async {
+      String? invoiceNumber,
+      int? sequenceNumber,
+      String? templateUrl}) async {
     try {
       Uint8List? signatureBytes;
       if (_profileManager.profile != null &&
@@ -1454,9 +1575,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       final invoiceData = {
         'currency': '₹',
         'invoiceNumber': invoiceNumber ??
-            order['orderId'] ??
-            'ORD-${DateTime.now().millisecondsSinceEpoch}',
-        'date': DateFormat('MMM dd, yyyy').format(DateTime.parse(
+            _getFormattedInvoiceNumber(order, sequenceNumber: sequenceNumber),
+        'date': DateFormat('dd-MM-yyyy').format(DateTime.parse(
                 order['createdAt'] ?? DateTime.now().toIso8601String())
             .toLocal()),
         'customerName': name ?? order['customerName'] ?? 'Guest',
@@ -1495,7 +1615,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
       };
 
       final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData,
-          title: title, signatureImage: signatureBytes);
+          title: title,
+          signatureImage: signatureBytes,
+          templateUrl: templateUrl);
       await Printing.layoutPdf(
         onLayout: (format) async => pdfBytes,
         name:
@@ -1542,6 +1664,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             child: Container(
               color: AppColors.mainBackground,
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: EdgeInsets.all(isMobile ? 16 : 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2089,7 +2212,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       ),
                       child: const Row(
                         children: [
-                          Expanded(flex: 15, child: _HeaderCell('Order ID')),
+                          Expanded(flex: 6, child: _HeaderCell('Sl.')),
+                          Expanded(flex: 12, child: _HeaderCell('Order ID')),
                           Expanded(flex: 10, child: _HeaderCell('Source')),
                           Expanded(flex: 15, child: _HeaderCell('Customer')),
                           Expanded(flex: 12, child: _HeaderCell('Date')),
@@ -2101,25 +2225,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                     const SizedBox(height: 4),
                     // Table Rows
-                    ...orders.map((order) => _buildOrderRow(order)),
-                    if (_hasMore) ...[
+                    ...orders.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final order = entry.value;
+                      final slNo =
+                          _totalOrders - ((_currentPage - 1) * _limit + index);
+                      return _buildOrderRow(order, slNo);
+                    }),
+                    if (_isLoadingMore) ...[
                       const SizedBox(height: 24),
-                      Center(
-                        child: _isLoadingMore
-                            ? const CircularProgressIndicator()
-                            : ElevatedButton.icon(
-                                onPressed: _loadMore,
-                                icon: const Icon(Icons.add, size: 18),
-                                label: const Text('Load More Orders'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.secondary,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 24, vertical: 14),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
+                      const Center(
+                        child: CircularProgressIndicator(),
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -2132,7 +2248,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget _buildOrderRow(Map<String, dynamic> order) {
+  Widget _buildOrderRow(Map<String, dynamic> order, int slNo) {
     final id = order['orderId'] ?? 'ID';
     final source = order['source'] ?? 'Offline';
     final customer = order['customerName'] ?? 'Guest';
@@ -2162,7 +2278,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
             // Use GestureDetector around children to stop row tap
             children: [
               Expanded(
-                flex: 15,
+                flex: 6,
+                child: Text(
+                  slNo.toString().padLeft(2, '0'),
+                  style: TextStyle(
+                    color: Colors.grey[600],
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 12,
                 child: Text(
                   id,
                   style: const TextStyle(
@@ -2242,19 +2369,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         tooltip: 'Download Proforma Invoice',
                         color: AppColors.secondary,
                         onTap: () => _showDownloadDialog(order,
-                            invoiceType: 'Proforma Invoice'),
+                            invoiceType: 'Proforma Invoice',
+                            sequenceNumber: slNo),
                       ),
                       const SizedBox(width: 8),
-                      // Download Invoice (locked until Completed)
+                      // Download Invoice (locked until Payment Received)
                       _ActionIconButton(
                         icon: Icons.receipt_long_outlined,
                         tooltip: 'Download Invoice',
                         color: Colors.teal,
-                        isDisabled: status != 'Completed',
+                        isDisabled: status != 'Payment Received',
                         disabledTooltip:
-                            'Invoice available only after order is Completed',
+                            'Invoice available only after Payment Received',
                         onTap: () => _showDownloadDialog(order,
-                            invoiceType: 'Purchase Invoice'),
+                            invoiceType: 'Purchase Invoice',
+                            sequenceNumber: slNo),
                       ),
                       const SizedBox(width: 8),
                       // Quick Status Update dropdown
@@ -2289,8 +2418,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
       'Cancelled'
     ];
 
+    final isLocked = currentStatus == 'Completed' || currentStatus == 'Cancelled';
+
     return PopupMenuButton<String>(
-      tooltip: 'Change Status',
+      tooltip: isLocked ? 'Status cannot be changed' : 'Change Status',
+      enabled: !isLocked,
       onSelected: (newStatus) => _updateStatus(order, newStatus),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       offset: const Offset(0, 36),
@@ -2335,9 +2467,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.grey[300]!),
+          border: Border.all(color: isLocked ? Colors.grey[200]! : Colors.grey[300]!),
         ),
-        child: const Icon(Icons.edit_note, size: 16, color: AppColors.textGray),
+        child: Icon(Icons.edit_note, size: 16, color: isLocked ? Colors.grey[300] : AppColors.textGray),
       ),
     );
   }
@@ -2350,6 +2482,56 @@ class _OrdersScreenState extends State<OrdersScreen> {
       onOrderCreated: () {
         _fetchOrders();
       },
+    );
+  }
+
+  Widget _buildTemplatePickerItem(String name, String? url, bool isSelected) {
+    return Container(
+      width: 100,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isSelected ? AppColors.primary : Colors.grey[200]!,
+          width: isSelected ? 2 : 1,
+        ),
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                    color: AppColors.primary.withOpacity(0.2), blurRadius: 8)
+              ]
+            : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Expanded(
+            child: url != null
+                ? Image.network(url, fit: BoxFit.cover)
+                : Container(
+                    color: Colors.grey[50],
+                    child: const Icon(Icons.description_outlined,
+                        color: Colors.grey),
+                  ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            width: double.infinity,
+            child: Text(
+              name,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: isSelected ? Colors.white : AppColors.textGray,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
