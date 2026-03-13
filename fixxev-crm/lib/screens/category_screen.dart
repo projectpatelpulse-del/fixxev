@@ -20,6 +20,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   bool _isLoading = true;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   // Pagination state
   int _currentPage = 1;
@@ -32,11 +33,22 @@ class _CategoryScreenState extends State<CategoryScreen> {
   void initState() {
     super.initState();
     _fetchCategories();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      if (_hasMore && !_isLoadingMore && !_isLoading) {
+        _loadMore();
+      }
+    }
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -736,6 +748,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             child: Container(
               color: AppColors.mainBackground,
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: EdgeInsets.all(isMobile ? 16 : 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -859,26 +872,11 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                   },
                                 );
                               }),
-                    if (_hasMore)
-                      Center(
+                    if (_isLoadingMore)
+                      const Center(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
-                          child: _isLoadingMore
-                              ? const CircularProgressIndicator()
-                              : ElevatedButton(
-                                  onPressed: _loadMore,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 32, vertical: 12),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                  child: const Text('Load More',
-                                      style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold)),
-                                ),
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: CircularProgressIndicator(),
                         ),
                       ),
                   ],

@@ -28,14 +28,27 @@ class ApiService {
     if (imagePath == null || imagePath.isEmpty) return '';
     if (imagePath.startsWith('http')) return imagePath;
 
-    // Remove /api from baseUrl to get the server root
-    final root = baseUrl.replaceAll('/api', '');
-
-    // Ensure relative paths work correctly
-    if (imagePath.startsWith('/')) {
-      return '$root$imagePath';
+    // If we are running locally but the images are relative, 
+    // they are almost certainly on the production server unless a local backend is used.
+    String root = baseUrl.replaceAll('/api', '');
+    if (root.contains('localhost') || root.contains('127.0.0.1')) {
+      // If we are testing locally, relative paths should point to the live server
+      // so images actually show up.
+      root = 'https://api.fixxev.in';
     }
-    return '$root/$imagePath';
+
+    // Ensure relative paths work correctly and handle 'public/' if present
+    String cleanPath = imagePath;
+    if (cleanPath.startsWith('public/')) {
+      cleanPath = cleanPath.substring(7);
+    } else if (cleanPath.startsWith('/public/')) {
+      cleanPath = cleanPath.substring(8);
+    }
+
+    if (cleanPath.startsWith('/')) {
+      return '$root$cleanPath';
+    }
+    return '$root/$cleanPath';
   }
 
   Future<Map<String, String>> _getHeaders() async {

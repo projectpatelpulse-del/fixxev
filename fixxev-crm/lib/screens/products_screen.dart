@@ -318,6 +318,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       key: _tableKey,
                       searchQuery: _localSearchQuery,
                       statusFilter: _selectedStatus,
+                      onRefresh: _fetchStats,
                     ),
                   ],
                 ),

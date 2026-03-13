@@ -10,12 +10,14 @@ class ProductTable extends StatefulWidget {
   final String? statusFilter;
   final String? initialCategory;
   final String? categoryId;
+  final VoidCallback? onRefresh;
   const ProductTable({
     super.key,
     this.searchQuery,
     this.statusFilter,
     this.initialCategory,
     this.categoryId,
+    this.onRefresh,
   });
 
   @override
@@ -178,6 +180,7 @@ class ProductTableState extends State<ProductTable> {
           duration: Duration(seconds: 5),
         ));
         _fetchProducts();
+        widget.onRefresh?.call();
       }
     } catch (e) {
       if (mounted) {
@@ -621,7 +624,10 @@ class ProductTableState extends State<ProductTable> {
           ProductDialogs.showEditProduct(
             context: context,
             product: product,
-            onUpdate: _fetchProducts,
+            onUpdate: () {
+              _fetchProducts();
+              widget.onRefresh?.call();
+            },
           );
         } else if (value == 'stock') {
           _showStockBreakdown(product);

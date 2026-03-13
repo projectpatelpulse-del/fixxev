@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -597,7 +598,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     final templates =
         _profileManager.profile?['templates'] as List<dynamic>? ?? [];
-    String? selectedTemplateUrl;
+    String? selectedTemplateUrl = templates.isNotEmpty ? templates.first['url'] : null;
 
     final priceControllers = items.asMap().entries.map((entry) {
       final idx = entry.key;
@@ -645,14 +646,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return showDialog(
       context: context,
       builder: (ctx) {
-        final bool isDesktop = Responsive.isDesktop(ctx);
-        final bool isMobile = Responsive.isMobile(ctx);
+        bool isLoadingPdf = false;
+        return StatefulBuilder(builder: (ctx, setDialogState) {
+          final bool isDesktop = Responsive.isDesktop(ctx);
+          final bool isMobile = Responsive.isMobile(ctx);
 
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 12 : 24, vertical: 24),
-          child: Container(
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: EdgeInsets.symmetric(
+                horizontal: isMobile ? 12 : 24, vertical: 24),
+            child: Container(
             width: isDesktop ? 800 : (isMobile ? double.infinity : 600),
             constraints:
                 BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
@@ -972,38 +975,36 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          StatefulBuilder(builder: (context, setDialogState) {
-                            return Container(
-                              height: 120,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: templates.length + 1,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(width: 12),
-                                itemBuilder: (context, index) {
-                                  if (index == 0) {
-                                    // Default Template (None)
-                                    final isSelected = selectedTemplateUrl == null;
-                                    return GestureDetector(
-                                      onTap: () => setDialogState(
-                                          () => selectedTemplateUrl = null),
-                                      child: _buildTemplatePickerItem(
-                                          'Standard', null, isSelected),
-                                    );
-                                  }
-                                  final t = templates[index - 1];
-                                  final isSelected =
-                                      selectedTemplateUrl == t['url'];
+                          Container(
+                            height: 120,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: templates.length + 1,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: 12),
+                              itemBuilder: (context, index) {
+                                if (index == 0) {
+                                  // Default Template (None)
+                                  final isSelected = selectedTemplateUrl == null;
                                   return GestureDetector(
                                     onTap: () => setDialogState(
-                                        () => selectedTemplateUrl = t['url']),
+                                        () => selectedTemplateUrl = null),
                                     child: _buildTemplatePickerItem(
-                                        t['name'], t['url'], isSelected),
+                                        'Standard', null, isSelected),
                                   );
-                                },
-                              ),
-                            );
-                          }),
+                                }
+                                final t = templates[index - 1];
+                                final isSelected =
+                                    selectedTemplateUrl == t['url'];
+                                return GestureDetector(
+                                  onTap: () => setDialogState(
+                                      () => selectedTemplateUrl = t['url']),
+                                  child: _buildTemplatePickerItem(
+                                      t['name'], t['url'], isSelected),
+                                );
+                              },
+                            ),
+                          ),
                           const SizedBox(height: 32),
                         ],
 
@@ -1193,8 +1194,34 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                     border: Border(top: BorderSide(color: Colors.grey[200]!)),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  child: isLoadingPdf 
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(
+                                height: 24,
+                                width: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 3,
+                                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Generating PDF...',
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
@@ -1297,182 +1324,197 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           invoiceType == 'Purchase Invoice') ...[
                         const SizedBox(width: 12),
                         ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _downloadPdf(
-                              order,
-                              title: 'INVOICE',
-                              name: nameController.text,
-                              designation: designationController.text,
-                              email: emailController.text,
-                              phone: '+91 ${phoneController.text}',
-                              address: addressController.text,
-                              discount:
-                                  double.tryParse(discountController.text) ??
-                                      0.0,
-                              taxPercents: taxControllers
-                                  .map((c) => double.tryParse(c.text) ?? 18.0)
-                                  .toList(),
-                              customPrices: priceControllers
-                                  .map((c) => double.tryParse(c.text) ?? 0.0)
-                                  .toList(),
-                              customQuantities: qtyControllers
-                                  .map((c) => int.tryParse(c.text) ?? 1)
-                                  .toList(),
-                              customHsnCodes:
-                                  hsnControllers.map((c) => c.text).toList(),
-                              customerGst: customerGstController.text.isEmpty
-                                  ? null
-                                  : customerGstController.text,
-                              accountDetails: [
-                                if (bankNameController.text.isNotEmpty)
-                                  'Bank Name: ${bankNameController.text}',
-                                if (accountNameController.text.isNotEmpty)
-                                  'Account Name: ${accountNameController.text}',
-                                if (accountNumberController.text.isNotEmpty)
-                                  'Account No: ${accountNumberController.text}',
-                                if (ifscCodeController.text.isNotEmpty)
-                                  'IFSC Code: ${ifscCodeController.text}',
-                              ].join('\n'),
-                              invoiceNumber: invoiceIdController.text,
-                              sequenceNumber: sequenceNumber,
-                              templateUrl: selectedTemplateUrl,
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.teal,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 16),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                            elevation: 0,
-                          ),
-                          icon: const Icon(Icons.receipt_outlined, size: 20),
-                          label: const Text('Invoice',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
-                        ),
+                              onPressed: () async {
+                                setDialogState(() => isLoadingPdf = true);
+                                try {
+                                  await _downloadPdf(
+                                    order,
+                                    title: 'INVOICE',
+                                    name: nameController.text,
+                                    designation: designationController.text,
+                                    email: emailController.text,
+                                    phone: '+91 ${phoneController.text}',
+                                    address: addressController.text,
+                                    discount:
+                                        double.tryParse(discountController.text) ??
+                                            0.0,
+                                    taxPercents: taxControllers
+                                        .map((c) => double.tryParse(c.text) ?? 18.0)
+                                        .toList(),
+                                    customPrices: priceControllers
+                                        .map((c) => double.tryParse(c.text) ?? 0.0)
+                                        .toList(),
+                                    customQuantities: qtyControllers
+                                        .map((c) => int.tryParse(c.text) ?? 1)
+                                        .toList(),
+                                    customHsnCodes:
+                                        hsnControllers.map((c) => c.text).toList(),
+                                    customerGst: customerGstController.text.isEmpty
+                                        ? null
+                                        : customerGstController.text,
+                                    accountDetails: [
+                                      if (bankNameController.text.isNotEmpty)
+                                        'Bank Name: ${bankNameController.text}',
+                                      if (accountNameController.text.isNotEmpty)
+                                        'Account Name: ${accountNameController.text}',
+                                      if (accountNumberController.text.isNotEmpty)
+                                        'Account No: ${accountNumberController.text}',
+                                      if (ifscCodeController.text.isNotEmpty)
+                                        'IFSC Code: ${ifscCodeController.text}',
+                                    ].join('\n'),
+                                    invoiceNumber: invoiceIdController.text,
+                                    sequenceNumber: sequenceNumber,
+                                    templateUrl: selectedTemplateUrl,
+                                  );
+                                  if (context.mounted) Navigator.pop(ctx);
+                                } finally {
+                                  if (context.mounted) setDialogState(() => isLoadingPdf = false);
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.teal,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                                elevation: 0,
+                              ),
+                              icon: const Icon(Icons.receipt_outlined, size: 20),
+                              label: const Text('Invoice',
+                                  style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
                       ],
                       if (invoiceType == 'All' ||
                           invoiceType == 'Proforma Invoice') ...[
                         const SizedBox(width: 8),
                         ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _downloadPdf(
-                              order,
-                              title: 'PROFORMA INVOICE',
-                              name: nameController.text,
-                              designation: designationController.text,
-                              email: emailController.text,
-                              phone: '+91 ${phoneController.text}',
-                              address: addressController.text,
-                              discount:
-                                  double.tryParse(discountController.text) ??
-                                      0.0,
-                              taxPercents: taxControllers
-                                  .map((c) => double.tryParse(c.text) ?? 18.0)
-                                  .toList(),
-                              customPrices: priceControllers
-                                  .map((c) => double.tryParse(c.text) ?? 0.0)
-                                  .toList(),
-                              customQuantities: qtyControllers
-                                  .map((c) => int.tryParse(c.text) ?? 1)
-                                  .toList(),
-                              customHsnCodes:
-                                  hsnControllers.map((c) => c.text).toList(),
-                              customerGst: customerGstController.text.isEmpty
-                                  ? null
-                                  : customerGstController.text,
-                              accountDetails: [
-                                if (bankNameController.text.isNotEmpty)
-                                  'Bank Name: ${bankNameController.text}',
-                                if (accountNameController.text.isNotEmpty)
-                                  'Account Name: ${accountNameController.text}',
-                                if (accountNumberController.text.isNotEmpty)
-                                  'Account No: ${accountNumberController.text}',
-                                if (ifscCodeController.text.isNotEmpty)
-                                  'IFSC Code: ${ifscCodeController.text}',
-                              ].join('\n'),
-                              invoiceNumber: invoiceIdController.text,
-                              sequenceNumber: sequenceNumber,
-                              templateUrl: selectedTemplateUrl,
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.secondary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 16),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                            elevation: 0,
-                          ),
-                          icon:
-                              const Icon(Icons.description_outlined, size: 20),
-                          label: const Text('Proforma',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
-                        ),
+                              onPressed: () async {
+                                setDialogState(() => isLoadingPdf = true);
+                                try {
+                                  await _downloadPdf(
+                                    order,
+                                    title: 'PROFORMA INVOICE',
+                                    name: nameController.text,
+                                    designation: designationController.text,
+                                    email: emailController.text,
+                                    phone: '+91 ${phoneController.text}',
+                                    address: addressController.text,
+                                    discount:
+                                        double.tryParse(discountController.text) ??
+                                            0.0,
+                                    taxPercents: taxControllers
+                                        .map((c) => double.tryParse(c.text) ?? 18.0)
+                                        .toList(),
+                                    customPrices: priceControllers
+                                        .map((c) => double.tryParse(c.text) ?? 0.0)
+                                        .toList(),
+                                    customQuantities: qtyControllers
+                                        .map((c) => int.tryParse(c.text) ?? 1)
+                                        .toList(),
+                                    customHsnCodes:
+                                        hsnControllers.map((c) => c.text).toList(),
+                                    customerGst: customerGstController.text.isEmpty
+                                        ? null
+                                        : customerGstController.text,
+                                    accountDetails: [
+                                      if (bankNameController.text.isNotEmpty)
+                                        'Bank Name: ${bankNameController.text}',
+                                      if (accountNameController.text.isNotEmpty)
+                                        'Account Name: ${accountNameController.text}',
+                                      if (accountNumberController.text.isNotEmpty)
+                                        'Account No: ${accountNumberController.text}',
+                                      if (ifscCodeController.text.isNotEmpty)
+                                        'IFSC Code: ${ifscCodeController.text}',
+                                    ].join('\n'),
+                                    invoiceNumber: invoiceIdController.text,
+                                    sequenceNumber: sequenceNumber,
+                                    templateUrl: selectedTemplateUrl,
+                                  );
+                                  if (context.mounted) Navigator.pop(ctx);
+                                } finally {
+                                  if (context.mounted) setDialogState(() => isLoadingPdf = false);
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.secondary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                                elevation: 0,
+                              ),
+                              icon:
+                                  const Icon(Icons.description_outlined, size: 20),
+                              label: const Text('Proforma',
+                                  style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
                       ],
                       if (invoiceType == 'All') ...[
                         const SizedBox(width: 8),
                         // Existing Download Invoice button
                         ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _downloadPdf(
-                              order,
-                              title: 'INVOICE',
-                              name: nameController.text,
-                              designation: designationController.text,
-                              email: emailController.text,
-                              phone: '+91 ${phoneController.text}',
-                              address: addressController.text,
-                              discount:
-                                  double.tryParse(discountController.text) ??
-                                      0.0,
-                              taxPercents: taxControllers
-                                  .map((c) => double.tryParse(c.text) ?? 18.0)
-                                  .toList(),
-                              customPrices: priceControllers
-                                  .map((c) => double.tryParse(c.text) ?? 0.0)
-                                  .toList(),
-                              customQuantities: qtyControllers
-                                  .map((c) => int.tryParse(c.text) ?? 1)
-                                  .toList(),
-                              customHsnCodes:
-                                  hsnControllers.map((c) => c.text).toList(),
-                              customerGst: customerGstController.text.isEmpty
-                                  ? null
-                                  : customerGstController.text,
-                              accountDetails: [
-                                if (bankNameController.text.isNotEmpty)
-                                  'Bank Name: ${bankNameController.text}',
-                                if (accountNameController.text.isNotEmpty)
-                                  'Account Name: ${accountNameController.text}',
-                                if (accountNumberController.text.isNotEmpty)
-                                  'Account No: ${accountNumberController.text}',
-                                if (ifscCodeController.text.isNotEmpty)
-                                  'IFSC Code: ${ifscCodeController.text}',
-                              ].join('\n'),
-                              invoiceNumber: invoiceIdController.text,
-                              sequenceNumber: sequenceNumber,
-                              templateUrl: selectedTemplateUrl,
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 16),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                            elevation: 0,
-                          ),
-                          icon: const Icon(Icons.download_rounded, size: 20),
-                          label: const Text('Invoice',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
-                        ),
+                              onPressed: () async {
+                                setDialogState(() => isLoadingPdf = true);
+                                try {
+                                  await _downloadPdf(
+                                    order,
+                                    title: 'INVOICE',
+                                    name: nameController.text,
+                                    designation: designationController.text,
+                                    email: emailController.text,
+                                    phone: '+91 ${phoneController.text}',
+                                    address: addressController.text,
+                                    discount:
+                                        double.tryParse(discountController.text) ??
+                                            0.0,
+                                    taxPercents: taxControllers
+                                        .map((c) => double.tryParse(c.text) ?? 18.0)
+                                        .toList(),
+                                    customPrices: priceControllers
+                                        .map((c) => double.tryParse(c.text) ?? 0.0)
+                                        .toList(),
+                                    customQuantities: qtyControllers
+                                        .map((c) => int.tryParse(c.text) ?? 1)
+                                        .toList(),
+                                    customHsnCodes:
+                                        hsnControllers.map((c) => c.text).toList(),
+                                    customerGst: customerGstController.text.isEmpty
+                                        ? null
+                                        : customerGstController.text,
+                                    accountDetails: [
+                                      if (bankNameController.text.isNotEmpty)
+                                        'Bank Name: ${bankNameController.text}',
+                                      if (accountNameController.text.isNotEmpty)
+                                        'Account Name: ${accountNameController.text}',
+                                      if (accountNumberController.text.isNotEmpty)
+                                        'Account No: ${accountNumberController.text}',
+                                      if (ifscCodeController.text.isNotEmpty)
+                                        'IFSC Code: ${ifscCodeController.text}',
+                                    ].join('\n'),
+                                    invoiceNumber: invoiceIdController.text,
+                                    sequenceNumber: sequenceNumber,
+                                    templateUrl: selectedTemplateUrl,
+                                  );
+                                  if (context.mounted) Navigator.pop(ctx);
+                                } finally {
+                                  if (context.mounted) setDialogState(() => isLoadingPdf = false);
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.teal,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                                elevation: 0,
+                              ),
+                              icon: const Icon(Icons.receipt_outlined, size: 20),
+                              label: const Text('Invoice',
+                                  style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
                       ],
                     ],
                   ),
@@ -1481,9 +1523,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ),
           ),
         );
-      },
-    );
-  }
+      });
+    },
+  );
+}
 
   Future<void> _downloadPdf(Map<String, dynamic> order,
       {required String title,
@@ -2228,8 +2271,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ...orders.asMap().entries.map((entry) {
                       final index = entry.key;
                       final order = entry.value;
-                      final slNo =
-                          _totalOrders - ((_currentPage - 1) * _limit + index);
+                      final slNo = math.max(_totalOrders, orders.length) - index;
                       return _buildOrderRow(order, slNo);
                     }),
                     if (_isLoadingMore) ...[
@@ -2507,7 +2549,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
         children: [
           Expanded(
             child: url != null
-                ? Image.network(url, fit: BoxFit.cover)
+                ? (url.toLowerCase().endsWith('.pdf')
+                    ? Container(
+                        color: Colors.red.withOpacity(0.05),
+                        child: const Center(
+                          child: Icon(Icons.picture_as_pdf,
+                              color: Colors.red, size: 30),
+                        ),
+                      )
+                    : Image.network(url,
+                        fit: BoxFit.cover,
+                        errorBuilder: (ctx, _, __) => Container(
+                              color: Colors.grey[50],
+                              child: const Icon(Icons.broken_image_outlined,
+                                  color: Colors.grey),
+                            )))
                 : Container(
                     color: Colors.grey[50],
                     child: const Icon(Icons.description_outlined,

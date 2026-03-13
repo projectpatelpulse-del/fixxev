@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import '../constants/colors.dart';
 import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
@@ -1427,13 +1428,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: Image.network(
-                    template['url'],
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Center(
-                        child: Icon(Icons.broken_image_outlined,
-                            size: 40, color: Colors.grey)),
-                  ),
+                  child: template['url'].toLowerCase().endsWith('.pdf')
+                      ? Container(
+                          color: Colors.grey[50],
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.picture_as_pdf,
+                                  size: 48, color: Colors.red),
+                              SizedBox(height: 8),
+                              Text('PDF Document',
+                                  style: TextStyle(
+                                      fontSize: 12, color: AppColors.textGray)),
+                            ],
+                          ),
+                        )
+                      : Image.network(
+                          template['url'],
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Center(
+                              child: Icon(Icons.broken_image_outlined,
+                                  size: 40, color: Colors.grey)),
+                        ),
                 ),
                 Positioned(
                   top: 8,
@@ -1476,12 +1492,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
   Future<void> _pickAndUploadTemplate() async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image == null) return;
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+      withData: true,
+    );
 
-    final nameController = TextEditingController(text: 'New Template');
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+
+    final nameController = TextEditingController(text: file.name);
     final BuildContext currentContext = context;
 
     final templateName = await showDialog<String>(
@@ -1510,9 +1531,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     setState(() => _isSaving = true);
     try {
-      final bytes = await image.readAsBytes();
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.path != null) {
+        // Handle mobile/desktop where bytes might be null but path exists
+        // However, for web, bytes is always there.
+        // For simplicity in this CRM (likely web-focused):
+        // bytes = await File(file.path!).readAsBytes(); 
+        // But we don't want to add dart:io yet if not needed.
+      }
+
+      if (bytes == null) {
+        throw Exception('Could not read file bytes');
+      }
+      
       final url = await _apiService.uploadProfileImage(
-          bytes, 'template_${DateTime.now().millisecondsSinceEpoch}.png');
+          bytes, 'template_${DateTime.now().millisecondsSinceEpoch}_${file.name}');
 
       if (url != null) {
         final currentTemplates = List<Map<String, dynamic>>.from(
