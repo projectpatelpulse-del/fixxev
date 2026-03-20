@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import '../constants/colors.dart';
+import '../widgets/sidebar.dart';
+import '../widgets/dashboard_header.dart';
+import '../widgets/responsive.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDesktop = Responsive.isDesktop(context);
+    final bool isMobile = Responsive.isMobile(context);
+
+    return Scaffold(
+      drawer: !isDesktop
+          ? const Drawer(child: Sidebar(activePage: 'Settings', isDrawer: true))
+          : null,
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isDesktop)
+            const SizedBox(width: 250, child: Sidebar(activePage: 'Settings')),
+          Expanded(
+            child: Container(
+              color: AppColors.mainBackground,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(isMobile ? 16 : 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const DashboardHeader(showSearch: false),
+                    const SizedBox(height: 32),
+                    Text(
+                      'Account Settings',
+                      style: (isMobile
+                              ? Theme.of(context).textTheme.headlineSmall
+                              : Theme.of(context).textTheme.headlineMedium)
+                          ?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textBlack,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _buildSettingsSection('Profile Information', [
+                      _buildSettingTile(
+                          Icons.person_outline,
+                          'Personal Details',
+                          'Update your name and profile picture', () {
+                        Navigator.pushNamed(context, '/profile');
+                      }),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingsSection(String title, List<Widget> children) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingTile(
+      IconData icon, String title, String subtitle, VoidCallback onTap) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.1), shape: BoxShape.circle),
+        child: Icon(icon, color: AppColors.primary, size: 20),
+      ),
+      title: Text(title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+      subtitle: Text(subtitle,
+          style: const TextStyle(color: AppColors.textGray, fontSize: 13)),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.textGray),
+      onTap: onTap,
+    );
+  }
+}
