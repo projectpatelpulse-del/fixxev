@@ -3,12 +3,19 @@ const router = express.Router();
 const Purchase = require('../models/Purchase');
 const NewProduct = require('../models/NewProduct');
 const Category = require('../models/Category');
+const Inventory = require('../models/Inventory');
+const StockMovement = require('../models/StockMovement');
 const auth = require('../middleware/auth');
 
 // Create a new purchase and update product stock
 router.post('/', auth, async (req, res) => {
+    console.log("DEBUG: Received Purchase Body:", req.body);
     try {
-        const { supplierName, companyName, gstNumber, items, totalAmount, paymentStatus, notes } = req.body;
+        let { supplierName, companyName, gstNumber, invoiceNumber, items, totalAmount, paymentStatus, notes, warehouseId, storeId } = req.body;
+
+        // Automatically assign warehouse/store if not provided and user has a role-specific ID
+        if (!warehouseId && req.role === 'warehouse_admin') warehouseId = req.warehouseId;
+        if (!storeId && req.role === 'franchise_admin') storeId = req.storeId;
 
         const purchaseItems = [];
 
@@ -61,6 +68,32 @@ router.post('/', auth, async (req, res) => {
                     stock: newStock,
                     status: status
                 });
+
+                // 2b. Update warehouse-specific inventory if applicable
+                if (warehouseId) {
+                    let inventory = await Inventory.findOne({ productId, warehouseId: warehouseId });
+                    if (!inventory) {
+                        inventory = new Inventory({
+                            productId,
+                            warehouseId: warehouseId,
+                            quantity: Number(item.quantity)
+                        });
+                    } else {
+                        inventory.quantity += Number(item.quantity);
+                    }
+                    await inventory.save();
+
+                    // Log movement
+                    const movement = new StockMovement({
+                        productId,
+                        toWarehouseId: warehouseId,
+                        type: 'Purchase',
+                        quantity: Number(item.quantity),
+                        notes: `Automatically created from Purchase: ${invoiceNumber || 'N/A'}`,
+                        performedBy: req.admin._id
+                    });
+                    await movement.save();
+                }
             }
 
             purchaseItems.push({
@@ -77,10 +110,13 @@ router.post('/', auth, async (req, res) => {
             supplierName,
             companyName,
             gstNumber,
+            invoiceNumber,
             items: purchaseItems,
             totalAmount,
             paymentStatus,
-            notes
+            notes,
+            warehouseId,
+            storeId
         });
 
         const savedPurchase = await purchase.save();
@@ -98,7 +134,16 @@ router.post('/', auth, async (req, res) => {
 // Get purchase history
 router.get('/', auth, async (req, res) => {
     try {
-        const purchases = await Purchase.find()
+        let query = {};
+
+        // Filter by warehouse or store based on role
+        if (req.role === 'warehouse_admin' && req.warehouseId) {
+            query.warehouseId = req.warehouseId;
+        } else if (req.role === 'franchise_admin' && req.storeId) {
+            query.storeId = req.storeId;
+        }
+
+        const purchases = await Purchase.find(query)
             .populate('items.productId', 'name image SKU')
             .sort({ purchaseDate: -1 });
         res.json(purchases);

@@ -29,6 +29,7 @@ app.use(cors({
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use('/uploads', express.static('uploads'));
+app.use('/invoice-templates', express.static('invoice_templates'));
 
 // Request logger
 app.use((req, res, next) => {
@@ -73,6 +74,7 @@ app.use('/api/warehouses', require('./routes/warehouses'));
 app.use('/api/inventory', require('./routes/inventory'));
 app.use('/api/purchases', require('./routes/purchases'));
 app.use('/api/parties', require('./routes/parties'));
+app.use('/api/invoice-templates', require('./routes/invoiceTemplates'));
 
 // Seed Default Admin
 const Admin = require('./models/Admin');

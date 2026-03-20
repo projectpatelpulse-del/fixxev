@@ -39,7 +39,17 @@ class SocketService {
 
       socket.on('new_order', (data) {
         debugPrint('New Order Received: $data');
-        onNewOrder(data);
+        onNewOrder({'type': 'new_order', 'data': data});
+      });
+
+      socket.on('orderAssigned', (data) {
+        debugPrint('Order Assigned Received: $data');
+        onNewOrder({'type': 'order_assigned', 'data': data});
+      });
+
+      socket.on('dashboardUpdate', (data) {
+        debugPrint('Dashboard Update Received: $data');
+        onNewOrder({'type': 'dashboard_update', 'data': data});
       });
 
       socket.onDisconnect((_) => debugPrint('Disconnected from Socket.io'));

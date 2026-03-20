@@ -24,6 +24,7 @@ const purchaseSchema = new mongoose.Schema({
         default: 'Paid'
     },
     purchaseDate: { type: Date, default: Date.now },
+    invoiceNumber: { type: String },
     notes: { type: String },
     // New fields to store invoice/proforma custom details
     invoiceDetails: {
@@ -31,6 +32,8 @@ const purchaseSchema = new mongoose.Schema({
         of: mongoose.Schema.Types.Mixed,
         default: {}
     },
+    warehouseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Warehouse' },
+    storeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Franchise' },
     createdAt: { type: Date, default: Date.now }
 });
 

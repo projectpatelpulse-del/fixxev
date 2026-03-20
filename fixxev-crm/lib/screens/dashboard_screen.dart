@@ -49,8 +49,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         NotificationManager().notificationsStream.listen((notifications) {
       if (notifications.isNotEmpty) {
         final lastNotif = notifications.first;
-        // If it's a new order notification "Just now", refresh the stats
-        if (lastNotif['type'] == 'order' && lastNotif['time'] == 'Just now') {
+        // Refresh on new orders or specific refresh triggers (status updates)
+        if ((lastNotif['type'] == 'order' && lastNotif['time'] == 'Just now') ||
+            lastNotif['type'] == 'refresh_trigger') {
           _fetchStats();
         }
       }

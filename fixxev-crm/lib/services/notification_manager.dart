@@ -41,7 +41,10 @@ class NotificationManager {
     await fetchNotifications();
 
     // Initialize socket
-    _socketService.initSocket((data) async {
+    _socketService.initSocket((payload) async {
+      final type = payload['type'];
+      final data = payload['data'];
+
       // Play sound
       try {
         await _audioPlayer.play(UrlSource(
@@ -50,20 +53,52 @@ class NotificationManager {
         debugPrint('Error playing sound: $e');
       }
 
-      final newNotification = {
-        'id': data['_id'] ?? DateTime.now().millisecondsSinceEpoch,
-        'title': 'New Order Received',
-        'message':
-            'Order #${data["orderId"] ?? "Unknown"} from ${data["customerName"] ?? "Customer"}',
-        'time': 'Just now',
-        'isRead': false,
-        'type': 'order',
-        'data': data
-      };
+      Map<String, dynamic> newNotification;
+      if (type == 'dashboard_update') {
+        // Just trigger a stream update to refresh dashboards, no new visible notification item
+        _notificationsController.add(List.from(_notifications));
+        _notificationsController.add([
+          {'type': 'refresh_trigger', 'timestamp': DateTime.now()}
+        ]);
+        return;
+      } else if (type == 'order_assigned') {
+        newNotification = {
+          'id': data['orderId'] ?? DateTime.now().millisecondsSinceEpoch,
+          'title': 'Order Assigned',
+          'message': data['message'] ?? 'A new order has been assigned to you',
+          'time': 'Just now',
+          'isRead': false,
+          'type': 'order',
+          'data': data
+        };
+      } else {
+        newNotification = {
+          'id': data['_id'] ?? DateTime.now().millisecondsSinceEpoch,
+          'title': 'New Order Received',
+          'message':
+              'Order #${data["orderId"] ?? "Unknown"} from ${data["customerName"] ?? "Customer"}',
+          'time': 'Just now',
+          'isRead': false,
+          'type': 'order',
+          'data': data
+        };
+      }
 
       _notifications.insert(0, newNotification);
-      _notificationsController.add(_notifications);
+      _notificationsController.add(List.from(_notifications));
     });
+
+    // Join room for real-time notifications
+    final prefs = await SharedPreferences.getInstance();
+    final role = prefs.getString('role');
+    final warehouseId = prefs.getString('warehouseId');
+    final storeId = prefs.getString('storeId');
+
+    if (role == 'warehouse_admin' && warehouseId != null) {
+      _socketService.socket.emit('join', warehouseId);
+    } else if (role == 'franchise_admin' && storeId != null) {
+      _socketService.socket.emit('join', storeId);
+    }
   }
 
   Future<void> fetchNotifications() async {

@@ -4,13 +4,12 @@ const Order = require('../models/Order');
 const NewProduct = require('../models/NewProduct');
 const Franchise = require('../models/Franchise');
 const Warehouse = require('../models/Warehouse');
+const Inventory = require('../models/Inventory');
+const StockMovement = require('../models/StockMovement');
 const auth = require('../middleware/auth');
 
 // Update inventory logic
 const updateInventory = async (order, isCompleted) => {
-    const Inventory = require('../models/Inventory');
-    const StockMovement = require('../models/StockMovement');
-
     const promises = order.items.map(async (item) => {
         if (!item.productId) return;
 
@@ -86,6 +85,7 @@ router.get('/', auth, async (req, res) => {
         if (req.admin.role === 'franchise_admin') {
             query = { franchiseId: req.admin.storeId };
         } else if (req.admin.role === 'warehouse_admin') {
+            // Show all orders assigned to this warehouse (Online, Offline, or Warehouse Request)
             query = { warehouseId: req.admin.warehouseId };
         }
 
@@ -212,8 +212,50 @@ router.put('/:id/status', async (req, res) => {
             return res.status(400).json({ message: 'Cannot change status of a completed order' });
         }
 
-        if (oldStatus === 'Cancelled' && status !== 'Cancelled') {
-            return res.status(400).json({ message: 'Cannot change status of a cancelled order' });
+        if (oldStatus === 'Cancelled' && status === 'Cancelled') {
+            return res.status(400).json({ message: 'Order is already cancelled' });
+        }
+
+        // STOCK VALIDATION: Only allow transitioning TO 'Completed' if stock is available
+        if (oldStatus !== 'Completed' && status === 'Completed') {
+            const outOfStockItems = [];
+            
+            for (const item of order.items) {
+                if (!item.productId) continue;
+
+                let availableStock = 0;
+                let contextName = "Global Stock";
+
+                if (order.warehouseId) {
+                    const inv = await Inventory.findOne({ productId: item.productId, warehouseId: order.warehouseId });
+                    availableStock = inv ? inv.quantity : 0;
+                    contextName = "Warehouse Inventory";
+                } else {
+                    const prod = await NewProduct.findById(item.productId);
+                    availableStock = prod ? prod.stock : 0;
+                }
+
+                if (availableStock < item.quantity) {
+                    outOfStockItems.push({
+                        name: item.name || 'Unknown Product',
+                        required: item.quantity,
+                        available: availableStock,
+                        location: contextName
+                    });
+                }
+            }
+
+            if (outOfStockItems.length > 0) {
+                const itemMessages = outOfStockItems.map(it => 
+                    `- ${it.name}: Needs ${it.required}, has ${it.available} (${it.location})`
+                ).join('\n');
+
+                return res.status(400).json({ 
+                    errorType: 'STOCK_ERROR',
+                    message: `Inventory Shortage:\n${itemMessages}`,
+                    items: outOfStockItems
+                });
+            }
         }
 
         // Use updateOne instead of save() to avoid triggering full validation on other fields 
@@ -231,6 +273,55 @@ router.put('/:id/status', async (req, res) => {
             await updateInventory(order, false);
         }
 
+
+        // Emit Socket Event for Dashboard Refresh
+        const io = req.app.get('io');
+        if (io) {
+            const updatePayload = {
+                type: 'order_status_update',
+                orderId: order._id,
+                status: status
+            };
+
+            // Notify specific warehouse
+            if (order.warehouseId) {
+                io.to(order.warehouseId.toString()).emit('dashboardUpdate', updatePayload);
+            }
+            // Notify specific franchise
+            if (order.franchiseId) {
+                io.to(order.franchiseId.toString()).emit('dashboardUpdate', updatePayload);
+            }
+            // Broad emit for super admins
+            io.emit('dashboardUpdate', { ...updatePayload, scope: 'global' });
+        }
+
+        res.json(order);
+    } catch (err) {
+        res.status(400).json({ message: err.message });
+    }
+});
+
+// Assign Warehouse
+router.put('/:id/assign-warehouse', async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        const newWarehouseId = req.body.warehouseId || null;
+        order.warehouseId = newWarehouseId;
+        await order.save();
+
+        // Emit notification to the assigned warehouse
+        if (newWarehouseId) {
+            const io = req.app.get('io');
+            if (io) {
+                io.to(newWarehouseId.toString()).emit('orderAssigned', {
+                    orderId: order._id,
+                    orderNumber: order.orderId,
+                    message: `New order #${order.orderId} assigned to your warehouse`
+                });
+            }
+        }
 
         res.json(order);
     } catch (err) {

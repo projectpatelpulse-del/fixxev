@@ -509,7 +509,7 @@ class PdfService {
             decoration: pw.BoxDecoration(color: headerColor),
             children: [
               _tableHeader('#', fontBold),
-              _tableHeader('DESCRIPTION', fontBold),
+              _tableHeader('ITEM NAME', fontBold),
               _tableHeader('HSN/ SAC', fontBold),
               _tableHeader('COUNT', fontBold),
               _tableHeader('QUANTITY', fontBold),
@@ -744,10 +744,46 @@ class PdfService {
                                   style: pw.TextStyle(
                                       font: fontBold,
                                       fontSize: 10,
-                                      color: hasCustomTemplate ? PdfColors.black : PdfColors.white)),
+                                      color: hasCustomTemplate
+                                          ? PdfColors.black
+                                          : PdfColors.white)),
                             ),
                           ),
                         ],
+                      ),
+                    ],
+                  ),
+                  pw.SizedBox(height: 30),
+                  // Signature Block moved here
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.center,
+                    children: [
+                      pw.Text('For: Fixx Ev technologies Pvt Ltd',
+                          style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                      pw.SizedBox(height: 5),
+                      if (signature != null)
+                        pw.Container(
+                          height: 35,
+                          width: 100,
+                          alignment: pw.Alignment.center,
+                          child: pw.Image(signature, fit: pw.BoxFit.contain),
+                        )
+                      else
+                        pw.SizedBox(height: 35),
+                      pw.Container(
+                        width: 130,
+                        decoration: const pw.BoxDecoration(
+                          border: pw.Border(
+                              top: pw.BorderSide(color: PdfColors.grey300)),
+                        ),
+                        child: pw.Padding(
+                          padding: const pw.EdgeInsets.only(top: 2),
+                          child: pw.Center(
+                            child: pw.Text('Authorized Signatory',
+                                style: pw.TextStyle(
+                                    font: fontBold, fontSize: 10)),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -755,42 +791,6 @@ class PdfService {
               ),
             ),
           ],
-        ),
-        pw.SizedBox(height: 30),
-        // Signature Block
-        pw.Align(
-          alignment: pw.Alignment.centerRight,
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.center,
-            children: [
-              pw.Text('For: Fixx Ev technologies Pvt Ltd',
-                  style: pw.TextStyle(font: fontBold, fontSize: 10)),
-              pw.SizedBox(height: 5),
-              if (signature != null)
-                pw.Container(
-                  height: 40,
-                  width: 120,
-                  alignment: pw.Alignment.center,
-                  child: pw.Image(signature, fit: pw.BoxFit.contain),
-                )
-              else
-                pw.SizedBox(height: 40),
-              pw.Container(
-                width: 150,
-                decoration: const pw.BoxDecoration(
-                  border:
-                      pw.Border(top: pw.BorderSide(color: PdfColors.grey300)),
-                ),
-                child: pw.Padding(
-                  padding: const pw.EdgeInsets.only(top: 4),
-                  child: pw.Center(
-                    child: pw.Text('Authorized Signatory',
-                        style: pw.TextStyle(font: fontBold, fontSize: 10)),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     );
@@ -816,7 +816,50 @@ class PdfService {
   }
 
   String _amountToWords(double amount) {
-    // Very basic placeholder for amount to words
-    return "Rupees ${amount.toStringAsFixed(2)} Only";
+    if (amount == 0) return "Rupees Zero Only";
+
+    final int wholePart = amount.floor();
+    final int fractionalPart = ((amount - wholePart) * 100).round();
+
+    String result = _convertNumberToWords(wholePart);
+    result = "Rupees $result";
+
+    if (fractionalPart > 0) {
+      result += " and ${_convertNumberToWords(fractionalPart)} Paise";
+    }
+
+    return "$result Only";
+  }
+
+  String _convertNumberToWords(int number) {
+    if (number == 0) return "Zero";
+
+    final List<String> units = [
+      "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+      "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+      "Seventeen", "Eighteen", "Nineteen"
+    ];
+
+    final List<String> tens = [
+      "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"
+    ];
+
+    String convert(int n) {
+      if (n < 20) {
+        return units[n];
+      } else if (n < 100) {
+        return tens[n ~/ 10] + (n % 10 != 0 ? " ${units[n % 10]}" : "");
+      } else if (n < 1000) {
+        return "${units[n ~/ 100]} Hundred" + (n % 100 != 0 ? " and ${convert(n % 100)}" : "");
+      } else if (n < 100000) {
+        return "${convert(n ~/ 1000)} Thousand" + (n % 1000 != 0 ? " ${convert(n % 1000)}" : "");
+      } else if (n < 10000000) {
+        return "${convert(n ~/ 100000)} Lakh" + (n % 100000 != 0 ? " ${convert(n % 100000)}" : "");
+      } else {
+        return "${convert(n ~/ 10000000)} Crore" + (n % 10000000 != 0 ? " ${convert(n % 10000000)}" : "");
+      }
+    }
+
+    return convert(number);
   }
 }

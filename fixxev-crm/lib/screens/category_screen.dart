@@ -747,140 +747,151 @@ class _CategoryScreenState extends State<CategoryScreen> {
           Expanded(
             child: Container(
               color: AppColors.mainBackground,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
                 controller: _scrollController,
-                padding: EdgeInsets.all(isMobile ? 16 : 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DashboardHeader(
-                      onSearch: (query) {
-                        setState(() {
-                          _searchQuery = query;
-                          _searchController.text = query;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 32),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Categories Management',
-                          style: isMobile
-                              ? Theme.of(context)
-                                  .textTheme
-                                  .headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold)
-                              : Theme.of(context)
-                                  .textTheme
-                                  .headlineMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            CategoryDialogs.showCategoryDialog(context,
-                                onSave: _addCategory);
+                physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics()),
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.all(isMobile ? 16 : 24),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        DashboardHeader(
+                          onSearch: (query) {
+                            setState(() {
+                              _searchQuery = query;
+                              _searchController.text = query;
+                            });
                           },
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Add Category'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 12),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
+                        ),
+                        const SizedBox(height: 32),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Categories Management',
+                              style: isMobile
+                                  ? Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.bold)
+                                  : Theme.of(context)
+                                      .textTheme
+                                      .headlineMedium
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                CategoryDialogs.showCategoryDialog(context,
+                                    onSave: _addCategory);
+                              },
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Add Category'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border:
+                                Border.all(color: Colors.grey.withOpacity(0.1)),
+                          ),
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (value) {
+                              setState(() {
+                                _searchQuery = value;
+                              });
+                            },
+                            decoration: const InputDecoration(
+                              hintText: 'Search categories by name...',
+                              border: InputBorder.none,
+                              icon: Icon(Icons.search,
+                                  size: 20, color: AppColors.textGray),
+                              hintStyle: TextStyle(
+                                  fontSize: 14, color: AppColors.textGray),
+                            ),
                           ),
                         ),
-                      ],
+                        const SizedBox(height: 24),
+                      ]),
                     ),
-                    const SizedBox(height: 24),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.grey.withOpacity(0.1)),
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: (value) {
-                          setState(() {
-                            _searchQuery = value;
-                          });
-                        },
-                        decoration: const InputDecoration(
-                          hintText: 'Search categories by name...',
-                          border: InputBorder.none,
-                          icon: Icon(Icons.search,
-                              size: 20, color: AppColors.textGray),
-                          hintStyle: TextStyle(
-                              fontSize: 14, color: AppColors.textGray),
+                  ),
+                  if (_isLoading)
+                    const SliverToBoxAdapter(
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_filteredCategories.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Center(child: Text('No categories found')),
+                    )
+                  else
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: isMobile ? 16 : 24),
+                      sliver: SliverGrid(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: isMobile
+                              ? 1
+                              : (MediaQuery.of(context).size.width < 1100
+                                  ? 2
+                                  : 4),
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                          childAspectRatio: isMobile ? 1.4 : 1.8,
+                        ),
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            return CategoryCard(
+                              data: _filteredCategories[index],
+                              onEdit: () {
+                                CategoryDialogs.showCategoryDialog(
+                                  context,
+                                  category: _filteredCategories[index],
+                                  onSave: (data) => _updateCategory(
+                                      _filteredCategories[index]['_id'], data),
+                                );
+                              },
+                              onDelete: () {
+                                _deleteCategory(
+                                    _filteredCategories[index]['_id']);
+                              },
+                              onToggleStatus: () {
+                                _toggleStatus(
+                                    _filteredCategories[index]['_id']);
+                              },
+                              onAddProduct: () {
+                                _showAddProductDialog(
+                                    _filteredCategories[index]);
+                              },
+                            );
+                          },
+                          childCount: _filteredCategories.length,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    _isLoading
-                        ? const Center(child: CircularProgressIndicator())
-                        : _filteredCategories.isEmpty
-                            ? const Center(child: Text('No categories found'))
-                            : LayoutBuilder(builder: (context, constraints) {
-                                int crossAxisCount = 4;
-                                if (constraints.maxWidth < 600) {
-                                  crossAxisCount = 1;
-                                } else if (constraints.maxWidth < 1100) {
-                                  crossAxisCount = 2;
-                                }
-
-                                return GridView.builder(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  gridDelegate:
-                                      SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: crossAxisCount,
-                                    crossAxisSpacing: 16,
-                                    mainAxisSpacing: 16,
-                                    childAspectRatio: isMobile ? 2.5 : 1.8,
-                                  ),
-                                  itemCount: _filteredCategories.length,
-                                  itemBuilder: (context, index) {
-                                    return CategoryCard(
-                                      data: _filteredCategories[index],
-                                      onEdit: () {
-                                        CategoryDialogs.showCategoryDialog(
-                                          context,
-                                          category: _filteredCategories[index],
-                                          onSave: (data) => _updateCategory(
-                                              _filteredCategories[index]['_id'],
-                                              data),
-                                        );
-                                      },
-                                      onDelete: () {
-                                        _deleteCategory(
-                                            _filteredCategories[index]['_id']);
-                                      },
-                                      onToggleStatus: () {
-                                        _toggleStatus(
-                                            _filteredCategories[index]['_id']);
-                                      },
-                                      onAddProduct: () {
-                                        _showAddProductDialog(
-                                            _filteredCategories[index]);
-                                      },
-                                    );
-                                  },
-                                );
-                              }),
-                    if (_isLoadingMore)
-                      const Center(
+                  if (_isLoadingMore)
+                    const SliverToBoxAdapter(
+                      child: Center(
                         child: Padding(
                           padding: EdgeInsets.symmetric(vertical: 24),
                           child: CircularProgressIndicator(),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 48)),
+                ],
               ),
             ),
           ),

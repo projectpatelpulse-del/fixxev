@@ -82,10 +82,34 @@ io.on('connection', (socket) => {
 
 // Middleware
 app.use(cors({
-    origin: '*',
+    origin: (origin, callback) => {
+        // Allow all origins for now as requested, but handle it properly for credentials
+        callback(null, true);
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
+    credentials: true,
+    exposedHeaders: ['Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy']
 }));
+
+// Manual CORS fallback for extra safety
+app.use((req, res, next) => {
+    res.header('Access-Control-Allow-Origin', req.headers.origin || '*');
+    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH');
+    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+    res.header('Access-Control-Allow-Credentials', 'true');
+    
+    // Add these headers to help with Google Sign-In popups if served by this backend
+    // Note: This helps if the app is hosted on the same domain as the API
+    if (req.url.includes('google') || req.url.includes('auth')) {
+        res.header('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    }
+
+    if (req.method === 'OPTIONS') {
+        return res.sendStatus(200);
+    }
+    next();
+});
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use('/uploads', express.static('uploads'));

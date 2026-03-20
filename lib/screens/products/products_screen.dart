@@ -64,15 +64,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
     // Scroll Spy Logic - Optimized to minimize setState calls
     if (!_isAutoScrolling && _currentFilterId == null) {
       String? foundCategoryId;
-      final isMobile = MediaQuery.of(context).size.width < 900;
-      final threshold = isMobile ? 200.0 : 180.0;
+      final isMobile = MediaQuery.of(context).size.width < 1024;
+      final threshold = isMobile ? 126.0 : 140.0;
 
       for (var entry in _categoryKeys.entries) {
         final context = entry.value.currentContext;
         if (context != null) {
           final RenderBox box = context.findRenderObject() as RenderBox;
           final position = box.localToGlobal(Offset.zero).dy;
-          if (position <= threshold + 20) {
+          if (position <= threshold + 10) {
             foundCategoryId = entry.key;
           }
         }
@@ -198,8 +198,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       final key = _categoryKeys[categoryId];
       if (key != null && key.currentContext != null) {
         // Calculate precise landing point: exactly below the pinned header
-        final isMobile = MediaQuery.of(context).size.width < 1024;
-        final stickyHeaderHeight = isMobile ? 140.0 : 180.0;
+      final isMobile = MediaQuery.of(context).size.width < 1024;
+      final stickyHeaderHeight = isMobile ? 126.0 : 140.0;
 
         final RenderBox? scrollBox =
             _scrollAreaKey.currentContext?.findRenderObject() as RenderBox?;
@@ -272,11 +272,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     if (foundIndex != -1) {
       // Refined height estimates for pixel-perfect landing
-      final headerH = isMobile ? 48 : 80; // matching AppTextStyles + padding
-      final productH = isMobile ? 56 : 80; // matching imgSize
-      final dividerH = isMobile ? 24 : 48; // matching Divider widget
-      final spacerH = isMobile ? 16 : 30; // matching group_spacer
-      final emptyH = isMobile ? 24 : 33; // matching empty placeholder
+      // THESE MUST MATCH THE ACTUAL WIDGET HEIGHTS EXACTLY
+      final headerH = isMobile ? 44.0 : 80.0;
+      final productH = isMobile ? 92.0 : 100.0; // Increased to prevent overflow
+      final dividerH = isMobile ? 24.0 : 48.0;
+      final spacerH = isMobile ? 16.0 : 30.0;
+      final emptyH = isMobile ? 24.0 : 33.0;
 
       double calculatedScrollOffset = 0;
       for (int i = 0; i < foundIndex; i++) {
@@ -293,10 +294,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
           calculatedScrollOffset += emptyH;
       }
 
-      // Formula: SliverPaddingTop + OffsetInItems
-      // (items start at SliverPaddingTop offset within the product list sliver)
-      final sliverPaddingTop = isMobile ? 32.0 : 56.0;
-      final targetScrollPosition = sliverPaddingTop + calculatedScrollOffset;
+      // Formula: SliverPaddingTop + OffsetInItems - StickyHeaderHeight
+      // (Subtracting stickyHeaderHeight ensures the item stops exactly BELOW the header)
+      final sliverPaddingTop = isMobile ? 16.0 : 56.0;
+      final stickyHeaderHeight = isMobile ? 126.0 : 140.0;
+      final targetScrollPosition = (sliverPaddingTop + calculatedScrollOffset) - stickyHeaderHeight;
 
       _scrollController
           .animateTo(
@@ -419,8 +421,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ],
                 ),
               ),
-              minHeight: 160,
-              maxHeight: 160,
+              minHeight: 140,
+              maxHeight: 140,
             ),
           ),
         if (isMobile)
@@ -446,8 +448,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ],
                 ),
               ),
-              minHeight: 140, // Adjusted for horizontal categories
-              maxHeight: 140,
+              minHeight: 128, // Increased slightly to prevent sub-pixel overflow
+              maxHeight: 128,
             ),
           ),
         _buildSliverProductList(context, isMobile),
@@ -908,7 +910,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       padding: EdgeInsets.only(
         left: isMobile ? 12 : 40,
         right: isMobile ? 12 : 40,
-        top: isMobile ? 32 : 56, // Added extra top margin
+        top: isMobile ? 16 : 56, // Added extra top margin
         bottom: isMobile ? 12 : 24,
       ),
       sliver: SliverList(
@@ -918,12 +920,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
           if (item['type'] == 'header') {
             return Container(
               key: _categoryKeys[item['id']],
-              padding: EdgeInsets.symmetric(vertical: isMobile ? 12 : 24),
+              height: isMobile ? 44 : 80, // Forced fixed height for precise landing calculation
+              alignment: Alignment.centerLeft,
               child: Text(
                 item['name'],
                 style: AppTextStyles.heading3.copyWith(
                   color: AppColors.textDark,
-                  fontSize: isMobile ? 16 : 22,
+                  fontSize: isMobile ? 15 : 22,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -945,7 +948,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
           } else if (item['type'] == 'group_spacer') {
             return SizedBox(height: isMobile ? 16 : 30);
           } else {
-            return _buildProductListItem(context, item['data']);
+            return SizedBox(
+              height: isMobile ? 92 : 100, // Matching calculation and logic
+              child: _buildProductListItem(context, item['data']),
+            );
           }
         }, childCount: itemsToRender.length),
       ),
@@ -956,81 +962,86 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final cart = Provider.of<CartProvider>(context);
     final cartItem = cart.items[p['_id']];
     final hasInCart = cartItem != null;
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final isMobile = MediaQuery.of(context).size.width < 1024;
     final imgSize = isMobile ? 56.0 : 80.0;
 
-    return Row(
-      children: [
-        // Image + Description clickable area
-        Expanded(
-          child: InkWell(
-            onTap: () => context.push('/product-detail', extra: p),
-            child: Row(
-              children: [
-                // Image
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: ApiService.getImageUrl(p['image']).isEmpty
-                      ? Container(
-                          width: imgSize,
-                          height: imgSize,
-                          color: Colors.grey.shade100,
-                          child: const Icon(
-                            Icons.inventory_2_outlined,
-                            color: Colors.grey,
-                          ),
-                        )
-                      : Image.network(
-                          ApiService.getImageUrl(p['image']),
-                          width: imgSize,
-                          height: imgSize,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: isMobile ? 8 : 4),
+      child: Row(
+        children: [
+          // Image + Description clickable area
+          Expanded(
+            child: InkWell(
+              onTap: () => context.push('/product-detail', extra: p),
+              child: Row(
+                children: [
+                  // Image
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: ApiService.getImageUrl(p['image']).isEmpty
+                        ? Container(
                             width: imgSize,
                             height: imgSize,
                             color: Colors.grey.shade100,
                             child: const Icon(
-                              Icons.broken_image,
+                              Icons.inventory_2_outlined,
                               color: Colors.grey,
                             ),
+                          )
+                        : Image.network(
+                            ApiService.getImageUrl(p['image']),
+                            width: imgSize,
+                            height: imgSize,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: imgSize,
+                              height: imgSize,
+                              color: Colors.grey.shade100,
+                              child: const Icon(
+                                Icons.broken_image,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ),
+                  ),
+                  SizedBox(width: isMobile ? 12 : 24),
+                  // Description + Price
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          p['name'] ?? '',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyLarge.copyWith(
+                            fontWeight: FontWeight.bold,
+                            fontSize: isMobile ? 13 : 16,
                           ),
                         ),
-                ),
-                SizedBox(width: isMobile ? 12 : 24),
-                // Description + Price
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p['name'] ?? '',
-                        style: AppTextStyles.bodyLarge.copyWith(
-                          fontWeight: FontWeight.bold,
-                          fontSize: isMobile ? 13 : 16,
+                        const SizedBox(height: 4),
+                        Text(
+                          '₹${(p['price'] as num?)?.toStringAsFixed(2) ?? '0.00'}',
+                          style: TextStyle(
+                            fontSize: isMobile ? 14 : 17,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF2E7D32),
+                          ),
                         ),
-                      ),
-                      SizedBox(height: isMobile ? 4 : 8),
-                      Text(
-                        '₹${(p['price'] as num?)?.toStringAsFixed(2) ?? '0.00'}',
-                        style: TextStyle(
-                          fontSize: isMobile ? 14 : 17,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF2E7D32),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        SizedBox(width: isMobile ? 8 : 24),
-        // Action
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
+          SizedBox(width: isMobile ? 8 : 24),
+          // Action
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
             if ((p['minOrderQuantity'] ?? 1) > 1) ...[
               Text(
                 'Minimum Order: ${p['minOrderQuantity']}',
@@ -1151,8 +1162,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ],
         ),
       ],
-    );
-  }
+    ),
+  );
+}
 
   void _showMobileCart() {
     showModalBottomSheet(

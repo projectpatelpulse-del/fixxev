@@ -61,6 +61,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Uint8List? _signaturePreviewBytes;
   bool _isUploadingSignature = false;
 
+  List<dynamic> _invoiceTemplates = [];
+  bool _isLoadingTemplates = false;
+
   @override
   void initState() {
     super.initState();
@@ -80,258 +83,355 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _confirmPasswordController = TextEditingController();
 
     _fetchProfile();
+    _fetchTemplates();
   }
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _roleController.dispose();
-    _designationController.dispose();
-    _phoneController.dispose();
-    _addressController.dispose();
-    _gstController.dispose();
-    _bankNameController.dispose();
-    _accountNumberController.dispose();
-    _ifscController.dispose();
-    _accountHolderController.dispose();
-
-    _oldPasswordController.dispose();
-    _newPasswordController.dispose();
-    _confirmPasswordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _fetchProfile() async {
+  Future<void> _fetchTemplates() async {
+    setState(() => _isLoadingTemplates = true);
     try {
-      final profile = await _apiService.getProfile();
-      if (mounted) {
-        if (profile != null) {
-          _profileManager.setProfile(profile);
-          _nameController.text = profile['name'] ?? '';
-          _designationController.text =
-              profile['designation'] ?? 'Administrator';
-          final String rawRole = profile['role'] ?? 'super_admin';
-          _roleController.text = rawRole.replaceAll('_', ' ').toUpperCase();
-
-          // Handle Role-based details
-          if (rawRole == 'warehouse_admin' && profile['warehouseId'] != null) {
-            final w = profile['warehouseId'];
-            _phoneController.text = w['phone'] ?? '';
-            _addressController.text = w['location']?['address'] ?? '';
-            _gstController.text = w['gstNumber'] ?? '';
-          } else if (rawRole == 'franchise_admin' &&
-              profile['storeId'] != null) {
-            final f = profile['storeId'];
-            _phoneController.text = f['mobile'] ?? '';
-            _addressController.text = f['address'] ?? f['location'] ?? '';
-            _gstController.text = f['gstNumber'] ?? '';
-          } else {
-            _phoneController.text = profile['phone'] ?? '+91 98765 43210';
-            _addressController.text =
-                profile['address'] ?? 'Sector 44, Gurugram, Haryana, India';
-          }
-
-          // Fetch Accounting Details (Nested in Admin)
-          final acc = profile['accountingDetails'] ?? {};
-          if (acc.isNotEmpty ||
-              (rawRole == 'super_admin' &&
-                  profile['accountingDetails'] != null)) {
-            _gstController.text = acc['gstNumber'] ?? _gstController.text;
-            _bankNameController.text = acc['bankName'] ?? '';
-            _accountNumberController.text = acc['accountNumber'] ?? '';
-            _ifscController.text = acc['ifscCode'] ?? '';
-            _accountHolderController.text = acc['accountHolderName'] ?? '';
-          }
-        }
-        setState(() => _isLoading = false);
-      }
+      final templates = await _apiService.getInvoiceTemplates();
+      setState(() {
+        _invoiceTemplates = templates;
+        _isLoadingTemplates = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      debugPrint('Error fetching templates: $e');
+      setState(() => _isLoadingTemplates = false);
     }
   }
 
-  Future<void> _pickImage() async {
-    try {
-      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-      if (image != null) {
-        final bytes = await image.readAsBytes();
-        setState(() {
-          _previewImageBytes = bytes;
-          _isSaving = true;
-        });
+  Future<void> _pickAndUploadTemplate() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+      withData: true,
+    );
 
-        try {
-          final imageUrl =
-              await _apiService.uploadProfileImage(bytes, image.name);
-          if (imageUrl != null) {
-            await _profileManager.updateProfile(profileImage: imageUrl);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                    content: Text('Profile image updated successfully!')),
-              );
-            }
-          }
-        } catch (e) {
-          debugPrint('Error uploading image: $e');
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Upload failed: $e')),
-            );
-          }
-        } finally {
-          if (mounted) {
-            setState(() {
-              _isSaving = false;
-              _previewImageBytes = null;
-            });
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('Error picking image: $e');
-    }
-  }
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
 
-  Future<void> _pickSignature() async {
-    try {
-      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-      if (image != null) {
-        final bytes = await image.readAsBytes();
-        setState(() {
-          _signaturePreviewBytes = bytes;
-          _isUploadingSignature = true;
-        });
+    final nameController = TextEditingController(text: file.name);
+    bool isDefault = false;
 
-        try {
-          final imageUrl = await _apiService.uploadProfileImage(
-              bytes, 'signature_${image.name}');
-          if (imageUrl != null) {
-            await _profileManager.updateProfile(signatureUrl: imageUrl);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                    content: Text('Signature updated successfully!')),
-              );
-            }
-          }
-        } catch (e) {
-          debugPrint('Error uploading signature: $e');
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Signature upload failed: $e')),
-            );
-          }
-        } finally {
-          if (mounted) {
-            setState(() {
-              _isUploadingSignature = false;
-              _signaturePreviewBytes = null;
-            });
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('Error picking signature: $e');
-    }
-  }
+    final uploadData = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add Template'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration:
+                    const InputDecoration(hintText: 'Enter template name'),
+                autofocus: true,
+              ),
+              const SizedBox(height: 16),
+              CheckboxListTile(
+                title: const Text('Set as default template'),
+                value: isDefault,
+                onChanged: (val) {
+                  setDialogState(() => isDefault = val ?? false);
+                },
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, {
+                'name': nameController.text,
+                'isDefault': isDefault,
+              }),
+              style:
+                  ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              child: const Text('Upload'),
+            ),
+          ],
+        ),
+      ),
+    );
 
-  Future<void> _saveProfile() async {
+    if (uploadData == null) return;
+
     setState(() => _isSaving = true);
     try {
-      // Get the raw role from original profile to avoid issues with capitalized display text
-      final rawRole = _profileManager.profile?['role'] ?? 'super_admin';
+      Uint8List? bytes = file.bytes;
+      if (bytes == null) {
+        throw Exception('Could not read file bytes');
+      }
 
-      await _profileManager.updateProfile(
-        name: _nameController.text,
-        designation: _designationController.text,
-        role: rawRole,
-        phone: _phoneController.text,
-        address: _addressController.text,
-        accountingDetails: {
-          'gstNumber': _gstController.text,
-          'bankName': _bankNameController.text,
-          'accountNumber': _accountNumberController.text,
-          'ifscCode': _ifscController.text,
-          'accountHolderName': _accountHolderController.text,
-        },
+      await _apiService.uploadInvoiceTemplate(
+        bytes: bytes,
+        fileName: file.name,
+        name: uploadData['name'],
+        isDefault: uploadData['isDefault'],
       );
 
-      setState(() {
-        _isEditingName = false;
-        _isEditingRole = false;
-        _isEditingPhone = false;
-        _isEditingAddress = false;
-        _isEditingGST = false;
-        _isEditingBankName = false;
-        _isEditingAccountNumber = false;
-        _isEditingIFSC = false;
-        _isEditingAccountHolder = false;
-      });
+      await _fetchTemplates();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Profile details updated successfully!')),
+          const SnackBar(content: Text('Template uploaded successfully!')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating profile: $e')),
+          SnackBar(content: Text('Upload failed: $e')),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  Future<void> _changePassword() async {
-    if (_newPasswordController.text != _confirmPasswordController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('New passwords do not match!')),
-      );
-      return;
-    }
+  Future<void> _deleteTemplate(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Template'),
+        content: const Text('Are you sure you want to delete this template?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete', style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
 
-    if (_newPasswordController.text.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Password must be at least 6 characters!')),
-      );
-      return;
-    }
+    if (confirmed != true) return;
 
-    setState(() => _isChangingPassword = true);
+    setState(() => _isSaving = true);
     try {
-      await _apiService.changePassword(
-        _oldPasswordController.text,
-        _newPasswordController.text,
-      );
-
+      await _apiService.deleteInvoiceTemplate(id);
+      await _fetchTemplates();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Password updated successfully!')),
+          const SnackBar(content: Text('Template deleted')),
         );
-        _oldPasswordController.clear();
-        _newPasswordController.clear();
-        _confirmPasswordController.clear();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating password: $e')),
+          SnackBar(content: Text('Error: $e')),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isChangingPassword = false);
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Widget _buildTemplatesSection(bool isMobile) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.grey[100]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.description_outlined,
+                          color: AppColors.primary),
+                      SizedBox(width: 12),
+                      Text(
+                        'PDF Invoice Templates',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textBlack,
+                        ),
+                      ),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _pickAndUploadTemplate,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add Template'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Upload your custom letterheads or background designs (A4 size images). These templates can be selected when generating Invoices or Proformas.',
+                style: TextStyle(fontSize: 14, color: AppColors.textGray),
+              ),
+              const SizedBox(height: 32),
+              if (_isLoadingTemplates)
+                const Center(child: CircularProgressIndicator())
+              else if (_invoiceTemplates.isEmpty)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(48.0),
+                    child: Column(
+                      children: [
+                        Icon(Icons.style_outlined,
+                            size: 64, color: Colors.grey[200]),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'No custom templates uploaded yet',
+                          style:
+                              TextStyle(color: AppColors.textGray, fontSize: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: isMobile ? 1 : 3,
+                    crossAxisSpacing: 20,
+                    mainAxisSpacing: 20,
+                    childAspectRatio: 0.8,
+                  ),
+                  itemCount: _invoiceTemplates.length,
+                  itemBuilder: (context, index) {
+                    final template = _invoiceTemplates[index];
+                    return _buildTemplateCard(template, index);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTemplateCard(Map<String, dynamic> template, int index) {
+    final bool isDefault = template['isDefault'] ?? false;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: isDefault ? AppColors.primary : Colors.grey[200]!,
+            width: isDefault ? 2 : 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: template['fileType'] == 'pdf'
+                      ? Container(
+                          color: Colors.grey[50],
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.picture_as_pdf,
+                                  size: 48, color: Colors.red),
+                              SizedBox(height: 8),
+                              Text('PDF Document',
+                                  style: TextStyle(
+                                      fontSize: 12, color: AppColors.textGray)),
+                            ],
+                          ),
+                        )
+                      : Image.network(
+                          template['fileUrl'],
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Center(
+                              child: Icon(Icons.broken_image_outlined,
+                                  size: 40, color: Colors.grey)),
+                        ),
+                ),
+                if (isDefault)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'DEFAULT',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    onPressed: () => _deleteTemplate(template['_id']),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      padding: const EdgeInsets.all(4),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.image_outlined,
+                    size: 16, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    template['name'] ?? 'Untitled Template',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: AppColors.textBlack,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -1312,305 +1412,255 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildTemplatesSection(bool isMobile) {
-    final templates =
-        _profileManager.profile?['templates'] as List<dynamic>? ?? [];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(32),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.grey[100]!),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.description_outlined, color: AppColors.primary),
-                      SizedBox(width: 12),
-                      Text(
-                        'PDF Invoice Templates',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textBlack,
-                        ),
-                      ),
-                    ],
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: _pickAndUploadTemplate,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add Template'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Upload your custom letterheads or background designs (A4 size images). These templates can be selected when generating Invoices or Proformas.',
-                style: TextStyle(fontSize: 14, color: AppColors.textGray),
-              ),
-              const SizedBox(height: 32),
-              if (templates.isEmpty)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(48.0),
-                    child: Column(
-                      children: [
-                        Icon(Icons.style_outlined,
-                            size: 64, color: Colors.grey[200]),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No custom templates uploaded yet',
-                          style:
-                              TextStyle(color: AppColors.textGray, fontSize: 16),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: isMobile ? 1 : 3,
-                    crossAxisSpacing: 20,
-                    mainAxisSpacing: 20,
-                    childAspectRatio: 0.8,
-                  ),
-                  itemCount: templates.length,
-                  itemBuilder: (context, index) {
-                    final template = templates[index];
-                    return _buildTemplateCard(template, index);
-                  },
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTemplateCard(Map<String, dynamic> template, int index) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey[200]!),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: template['url'].toLowerCase().endsWith('.pdf')
-                      ? Container(
-                          color: Colors.grey[50],
-                          child: const Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.picture_as_pdf,
-                                  size: 48, color: Colors.red),
-                              SizedBox(height: 8),
-                              Text('PDF Document',
-                                  style: TextStyle(
-                                      fontSize: 12, color: AppColors.textGray)),
-                            ],
-                          ),
-                        )
-                      : Image.network(
-                          template['url'],
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Center(
-                              child: Icon(Icons.broken_image_outlined,
-                                  size: 40, color: Colors.grey)),
-                        ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: () => _deleteTemplate(index),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      padding: const EdgeInsets.all(4),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                const Icon(Icons.image_outlined,
-                    size: 16, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    template['name'] ?? 'Untilted Template',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: AppColors.textBlack,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  Future<void> _pickAndUploadTemplate() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
-      withData: true,
-    );
-
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-
-    final nameController = TextEditingController(text: file.name);
-    final BuildContext currentContext = context;
-
-    final templateName = await showDialog<String>(
-      context: currentContext,
-      builder: (context) => AlertDialog(
-        title: const Text('Template Name'),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(hintText: 'Enter template name'),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, nameController.text),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text('Upload'),
-          ),
-        ],
-      ),
-    );
-
-    if (templateName == null || templateName.isEmpty) return;
-
-    setState(() => _isSaving = true);
+  Future<void> _fetchProfile() async {
     try {
-      Uint8List? bytes = file.bytes;
-      if (bytes == null && file.path != null) {
-        // Handle mobile/desktop where bytes might be null but path exists
-        // However, for web, bytes is always there.
-        // For simplicity in this CRM (likely web-focused):
-        // bytes = await File(file.path!).readAsBytes(); 
-        // But we don't want to add dart:io yet if not needed.
+      final profile = await _apiService.getProfile();
+      if (mounted) {
+        if (profile != null) {
+          _profileManager.setProfile(profile);
+          _nameController.text = profile['name'] ?? '';
+          _designationController.text =
+              profile['designation'] ?? 'Administrator';
+          final String rawRole = profile['role'] ?? 'super_admin';
+          _roleController.text = rawRole.replaceAll('_', ' ').toUpperCase();
+
+          // Handle Role-based details
+          if (rawRole == 'warehouse_admin' && profile['warehouseId'] != null) {
+            final w = profile['warehouseId'];
+            _phoneController.text = w['phone'] ?? '';
+            _addressController.text = w['location']?['address'] ?? '';
+            _gstController.text = w['gstNumber'] ?? '';
+          } else if (rawRole == 'franchise_admin' &&
+              profile['storeId'] != null) {
+            final f = profile['storeId'];
+            _phoneController.text = f['mobile'] ?? '';
+            _addressController.text = f['address'] ?? f['location'] ?? '';
+            _gstController.text = f['gstNumber'] ?? '';
+          } else {
+            _phoneController.text = profile['phone'] ?? '+91 98765 43210';
+            _addressController.text =
+                profile['address'] ?? 'Sector 44, Gurugram, Haryana, India';
+          }
+
+          // Fetch Accounting Details (Nested in Admin)
+          final acc = profile['accountingDetails'] ?? {};
+          if (acc.isNotEmpty ||
+              (rawRole == 'super_admin' &&
+                  profile['accountingDetails'] != null)) {
+            _gstController.text = acc['gstNumber'] ?? _gstController.text;
+            _bankNameController.text = acc['bankName'] ?? '';
+            _accountNumberController.text = acc['accountNumber'] ?? '';
+            _ifscController.text = acc['ifscCode'] ?? '';
+            _accountHolderController.text = acc['accountHolderName'] ?? '';
+          }
+        }
+        setState(() => _isLoading = false);
       }
-
-      if (bytes == null) {
-        throw Exception('Could not read file bytes');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
       }
-      
-      final url = await _apiService.uploadProfileImage(
-          bytes, 'template_${DateTime.now().millisecondsSinceEpoch}_${file.name}');
+    }
+  }
 
-      if (url != null) {
-        final currentTemplates = List<Map<String, dynamic>>.from(
-            _profileManager.profile?['templates'] ?? []);
-        currentTemplates.add({'name': templateName, 'url': url});
+  Future<void> _pickImage() async {
+    try {
+      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        setState(() {
+          _previewImageBytes = bytes;
+          _isSaving = true;
+        });
 
-        await _profileManager.updateProfile(templates: currentTemplates);
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Template uploaded successfully!')),
-          );
+        try {
+          final imageUrl =
+              await _apiService.uploadProfileImage(bytes, image.name);
+          if (imageUrl != null) {
+            await _profileManager.updateProfile(profileImage: imageUrl);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content: Text('Profile image updated successfully!')),
+              );
+            }
+          }
+        } catch (e) {
+          debugPrint('Error uploading image: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Upload failed: $e')),
+            );
+          }
+        } finally {
+          if (mounted) {
+            setState(() {
+              _isSaving = false;
+              _previewImageBytes = null;
+            });
+          }
         }
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upload failed: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
+      debugPrint('Error picking image: $e');
     }
   }
 
-  Future<void> _deleteTemplate(int index) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Template'),
-        content: const Text('Are you sure you want to delete this template?'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Delete', style: TextStyle(color: Colors.red))),
-        ],
-      ),
-    );
+  Future<void> _pickSignature() async {
+    try {
+      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        setState(() {
+          _signaturePreviewBytes = bytes;
+          _isUploadingSignature = true;
+        });
 
-    if (confirmed != true) return;
+        try {
+          final imageUrl = await _apiService.uploadProfileImage(
+              bytes, 'signature_${image.name}');
+          if (imageUrl != null) {
+            await _profileManager.updateProfile(signatureUrl: imageUrl);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content: Text('Signature updated successfully!')),
+              );
+            }
+          }
+        } catch (e) {
+          debugPrint('Error uploading signature: $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Signature upload failed: $e')),
+            );
+          }
+        } finally {
+          if (mounted) {
+            setState(() {
+              _isUploadingSignature = false;
+              _signaturePreviewBytes = null;
+            });
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error picking signature: $e');
+    }
+  }
 
+  Future<void> _saveProfile() async {
     setState(() => _isSaving = true);
     try {
-      final currentTemplates = List<Map<String, dynamic>>.from(
-          _profileManager.profile?['templates'] ?? []);
-      currentTemplates.removeAt(index);
+      // Get the raw role from original profile to avoid issues with capitalized display text
+      final rawRole = _profileManager.profile?['role'] ?? 'super_admin';
 
-      await _profileManager.updateProfile(templates: currentTemplates);
+      await _profileManager.updateProfile(
+        name: _nameController.text,
+        designation: _designationController.text,
+        role: rawRole,
+        phone: _phoneController.text,
+        address: _addressController.text,
+        accountingDetails: {
+          'gstNumber': _gstController.text,
+          'bankName': _bankNameController.text,
+          'accountNumber': _accountNumberController.text,
+          'ifscCode': _ifscController.text,
+          'accountHolderName': _accountHolderController.text,
+        },
+      );
+
+      setState(() {
+        _isEditingName = false;
+        _isEditingRole = false;
+        _isEditingPhone = false;
+        _isEditingAddress = false;
+        _isEditingGST = false;
+        _isEditingBankName = false;
+        _isEditingAccountNumber = false;
+        _isEditingIFSC = false;
+        _isEditingAccountHolder = false;
+      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Template deleted successfully!')),
+          const SnackBar(
+              content: Text('Profile details updated successfully!')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Delete failed: $e')),
+          SnackBar(content: Text('Error updating profile: $e')),
         );
       }
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
+  }
+
+  Future<void> _changePassword() async {
+    if (_newPasswordController.text != _confirmPasswordController.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('New passwords do not match!')),
+      );
+      return;
+    }
+
+    if (_newPasswordController.text.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Password must be at least 6 characters!')),
+      );
+      return;
+    }
+
+    setState(() => _isChangingPassword = true);
+    try {
+      await _apiService.changePassword(
+        _oldPasswordController.text,
+        _newPasswordController.text,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Password updated successfully!')),
+        );
+        _oldPasswordController.clear();
+        _newPasswordController.clear();
+        _confirmPasswordController.clear();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error updating password: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isChangingPassword = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _roleController.dispose();
+    _designationController.dispose();
+    _phoneController.dispose();
+    _addressController.dispose();
+    _gstController.dispose();
+    _bankNameController.dispose();
+    _accountNumberController.dispose();
+    _ifscController.dispose();
+    _accountHolderController.dispose();
+
+    _oldPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
   }
 }

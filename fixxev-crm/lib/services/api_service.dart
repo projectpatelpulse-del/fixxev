@@ -354,7 +354,29 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
-      throw Exception('Failed to update order status: ${response.body}');
+      try {
+        final errorData = json.decode(response.body);
+        throw Exception(errorData['message'] ?? 'Failed to update order status');
+      } catch (e) {
+        if (e is Exception && e.toString().contains('Exception: ')) {
+          rethrow;
+        }
+        throw Exception('Failed to update order status: ${response.body}');
+      }
+    }
+  }
+
+  Future<dynamic> assignWarehouseToOrder(String id, String? warehouseId) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/orders/$id/assign-warehouse'),
+      headers: await _getHeaders(),
+      body: json.encode({'warehouseId': warehouseId}),
+    );
+
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to assign warehouse: ${response.body}');
     }
   }
 
@@ -797,5 +819,65 @@ class ApiService {
     if (response.statusCode != 200) {
       throw Exception('Failed to delete party: ${response.body}');
     }
+  }
+
+  // --- Invoice Templates ---
+  Future<List<dynamic>> getInvoiceTemplates() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/invoice-templates'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load invoice templates');
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadInvoiceTemplate({
+    required Uint8List bytes,
+    required String fileName,
+    required String name,
+    bool isDefault = false,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    if (token == null) throw Exception('No authentication token found');
+
+    var request = http.MultipartRequest(
+        'POST', Uri.parse('$baseUrl/invoice-templates/upload'));
+    request.headers['Authorization'] = 'Bearer $token';
+
+    request.fields['name'] = name;
+    request.fields['isDefault'] = isDefault.toString();
+
+    request.files.add(
+        http.MultipartFile.fromBytes('template', bytes, filename: fileName));
+
+    var streamedResponse = await request.send();
+    var response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return json.decode(response.body);
+    }
+    throw Exception('Failed to upload template: ${response.body}');
+  }
+
+  Future<void> deleteInvoiceTemplate(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/invoice-templates/$id'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete template: ${response.body}');
+    }
+  }
+
+  String getInvoiceDownloadUrl(String orderId, {String? templateId}) {
+    String url = '$baseUrl/invoice-templates/generate/$orderId';
+    if (templateId != null) {
+      url += '?templateId=$templateId';
+    }
+    return url;
   }
 }

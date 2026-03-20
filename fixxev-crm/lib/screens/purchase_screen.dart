@@ -30,6 +30,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   final _supplierController = TextEditingController();
   final _companyController = TextEditingController();
   final _gstController = TextEditingController();
+  final _invoiceController = TextEditingController();
   final _notesController = TextEditingController();
   List<Map<String, dynamic>> _selectedItems = [];
   List<dynamic> _allProducts = [];
@@ -421,6 +422,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         'supplierName': _supplierController.text,
         'companyName': _companyController.text,
         'gstNumber': _gstController.text,
+        'invoiceNumber': _invoiceController.text,
         'items': _selectedItems,
         'totalAmount': total,
         'paymentStatus': _paymentStatus,
@@ -441,6 +443,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
         _supplierController.clear();
         _companyController.clear();
         _gstController.clear();
+        _invoiceController.clear();
         _notesController.clear();
         _tabController.animateTo(1); // Switch to history
       });
@@ -598,6 +601,18 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                             labelText: 'GST Number',
                             border: OutlineInputBorder(),
                             prefixIcon: Icon(Icons.receipt_long),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: TextField(
+                          controller: _invoiceController,
+                          decoration: const InputDecoration(
+                            labelText: 'Invoice Number',
+                            hintText: 'e.g. INV-2024-001',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.tag_outlined),
                           ),
                         ),
                       ),
@@ -894,7 +909,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                                       fontSize: 15),
                                 ),
                                 subtitle: Text(
-                                  'Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(p['purchaseDate']))} | GST: ${p['gstNumber'] ?? 'N/A'}',
+                                  'Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(p['purchaseDate']))} | GST: ${p['gstNumber'] ?? 'N/A'} | Invoice: ${p['invoiceNumber']?.toString().isNotEmpty == true ? p['invoiceNumber'] : 'N/A'}',
                                   style: TextStyle(
                                       color: Colors.grey[600], fontSize: 13),
                                 ),
@@ -1027,6 +1042,35 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                                                     fontSize: 12),
                                               ),
                                             ),
+                                            if ((p['invoiceNumber'] ?? '').toString().isNotEmpty) ...[
+                                              const SizedBox(width: 10),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                    horizontal: 12, vertical: 6),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.indigo.withOpacity(0.08),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  border: Border.all(
+                                                      color: Colors.indigo.withOpacity(0.2)),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(Icons.tag_outlined,
+                                                        size: 14,
+                                                        color: Colors.indigo),
+                                                    const SizedBox(width: 5),
+                                                    Text(
+                                                      'Invoice: ${p['invoiceNumber']}',
+                                                      style: const TextStyle(
+                                                          color: Colors.indigo,
+                                                          fontWeight: FontWeight.bold,
+                                                          fontSize: 12),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
                                             const Spacer(),
                                           ],
                                         ),

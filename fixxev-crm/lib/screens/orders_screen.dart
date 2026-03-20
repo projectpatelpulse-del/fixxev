@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/order_dialogs.dart';
 import '../widgets/create_order_dialog.dart';
 import '../services/profile_manager.dart';
+import '../services/notification_manager.dart';
 import 'package:http/http.dart' as http;
 
 class OrdersScreen extends StatefulWidget {
@@ -35,8 +36,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
   DateTime? _endDate;
   List<dynamic> _categories = [];
   String _role = 'super_admin';
-  String? _myWarehouseId;
-  String? _myStoreId;
   final ProfileManager _profileManager = ProfileManager();
 
   // Pagination state
@@ -50,6 +49,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
   final int _limit = 20;
   bool _isLoadingMore = false;
   final ScrollController _scrollController = ScrollController();
+  List<dynamic> _invoiceTemplates = [];
+  List<dynamic> _warehouses = [];
+
+  StreamSubscription? _notifSubscription;
 
   void _scrollListener() {
     if (_scrollController.position.pixels >=
@@ -58,17 +61,35 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
+  void _setupNotificationListener() {
+    _notifSubscription =
+        NotificationManager().notificationsStream.listen((notifications) {
+      if (notifications.isNotEmpty) {
+        final lastNotif = notifications.first;
+        // Refresh on new orders, assignments, or specific refresh triggers
+        if (lastNotif['type'] == 'order' ||
+            lastNotif['type'] == 'refresh_trigger') {
+          _fetchOrders();
+        }
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _loadSessionInfo();
     _scrollController.addListener(_scrollListener);
+    _setupNotificationListener();
     _fetchOrders();
     _fetchCategories();
+    _fetchTemplates();
+    _fetchWarehouses();
   }
 
   @override
   void dispose() {
+    _notifSubscription?.cancel();
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
     super.dispose();
@@ -79,12 +100,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (mounted) {
       setState(() {
         _role = prefs.getString('role') ?? 'super_admin';
-        _myWarehouseId = prefs.getString('warehouseId');
-        _myStoreId = prefs.getString('storeId');
-
-        if (_role == 'franchise_admin' || _role == 'warehouse_admin') {
-          _selectedFilter = 'All';
-        }
+        _selectedFilter = 'All';
       });
     }
 
@@ -158,6 +174,320 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
+  Future<void> _fetchTemplates() async {
+    try {
+      final templates = await _apiService.getInvoiceTemplates();
+      if (mounted) {
+        setState(() {
+          _invoiceTemplates = templates;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching invoice templates: $e');
+    }
+  }
+
+  Future<void> _fetchWarehouses() async {
+    try {
+      final warehouses = await _apiService.getWarehouses();
+      if (mounted) {
+        setState(() {
+          _warehouses = warehouses;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching warehouses: $e');
+    }
+  }
+
+  Future<void> _assignWarehouse(Map<String, dynamic> order) async {
+    if (_warehouses.isEmpty) {
+      await _fetchWarehouses();
+    }
+
+    final assignedWarehouseId = order['warehouseId'] is Map
+        ? order['warehouseId']['_id']?.toString()
+        : order['warehouseId']?.toString();
+
+    String? selectedWarehouseId = assignedWarehouseId;
+    final searchCtrl = TextEditingController();
+    List<dynamic> filtered = List.from(_warehouses);
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.all(32),
+            child: Container(
+              width: 500,
+              constraints: const BoxConstraints(maxHeight: 580),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.12),
+                    blurRadius: 30,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Colors.teal.shade600, Colors.teal.shade400],
+                      ),
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(24),
+                        topRight: Radius.circular(24),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.warehouse_outlined,
+                              color: Colors.white, size: 22),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Assign Warehouse',
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Order #${order['orderId'] ?? ''}',
+                                style: TextStyle(
+                                    color: Colors.white.withOpacity(0.8),
+                                    fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Search
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: TextField(
+                      controller: searchCtrl,
+                      onChanged: (v) {
+                        setDialogState(() {
+                          filtered = _warehouses.where((w) {
+                            final name = (w['name'] ?? '').toString().toLowerCase();
+                            final city = (w['location']?['city'] ?? '').toString().toLowerCase();
+                            return name.contains(v.toLowerCase()) ||
+                                city.contains(v.toLowerCase());
+                          }).toList();
+                        });
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Search warehouse by name or city...',
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        isDense: true,
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                      ),
+                    ),
+                  ),
+                  // Option: Remove assignment
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: InkWell(
+                      onTap: () => setDialogState(() => selectedWarehouseId = null),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: selectedWarehouseId == null
+                              ? Colors.red.withOpacity(0.07)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: selectedWarehouseId == null
+                                ? Colors.red.withOpacity(0.3)
+                                : Colors.grey[200]!,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.remove_circle_outline,
+                                size: 18, color: Colors.red[400]),
+                            const SizedBox(width: 10),
+                            const Text('No Warehouse (Remove Assignment)',
+                                style: TextStyle(
+                                    fontSize: 13, color: Colors.red)),
+                            const Spacer(),
+                            if (selectedWarehouseId == null)
+                              const Icon(Icons.check_circle,
+                                  size: 18, color: Colors.red),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 8),
+                  // Warehouse list
+                  Flexible(
+                    child: filtered.isEmpty
+                        ? const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Text('No warehouses found',
+                                  style: TextStyle(color: Colors.grey)),
+                            ),
+                          )
+                        : ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                            itemBuilder: (ctx, i) {
+                              final w = filtered[i];
+                              final wId = w['_id']?.toString();
+                              final isSelected = selectedWarehouseId == wId;
+                              final city = w['location']?['city'] ?? '';
+                              final state = w['location']?['state'] ?? '';
+                              final location = [city, state]
+                                  .where((s) => s.isNotEmpty)
+                                  .join(', ');
+                              return InkWell(
+                                onTap: () => setDialogState(
+                                    () => selectedWarehouseId = wId),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? Colors.teal.withOpacity(0.12)
+                                              : Colors.grey[100],
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Icon(Icons.warehouse_outlined,
+                                            size: 18,
+                                            color: isSelected
+                                                ? Colors.teal.shade600
+                                                : Colors.grey),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(w['name'] ?? 'Warehouse',
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 13,
+                                                    color: isSelected
+                                                        ? Colors.teal.shade700
+                                                        : AppColors.textBlack)),
+                                            if (location.isNotEmpty)
+                                              Text(location,
+                                                  style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color:
+                                                          AppColors.textGray)),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        Icon(Icons.check_circle,
+                                            size: 20,
+                                            color: Colors.teal.shade600),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                  // Confirm button
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          try {
+                            await _apiService.assignWarehouseToOrder(
+                              order['_id']?.toString() ?? order['id']?.toString() ?? '',
+                              selectedWarehouseId,
+                            );
+                            _fetchOrders();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(selectedWarehouseId == null
+                                      ? 'Warehouse assignment removed'
+                                      : 'Warehouse assigned successfully'),
+                                  backgroundColor: Colors.teal,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Error: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.check, size: 18),
+                        label: const Text('Confirm Assignment',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.teal.shade600,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _fetchCategories() async {
     try {
       final response = await _apiService.getCategories(
@@ -212,15 +542,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     List<dynamic> filtered = _orders;
 
     // 0. Role based filtering (Pre-filter)
-    if (_role == 'warehouse_admin' && _myWarehouseId != null) {
-      filtered = filtered
-          .where((o) =>
-              o['warehouseId'] == _myWarehouseId ||
-              o['toWarehouseId'] == _myWarehouseId)
-          .toList();
-    } else if (_role == 'franchise_admin' && _myStoreId != null) {
-      // Backend already filters by franchiseId for franchise admins.
-    }
+    // Backend already filters correctly for warehouse_admin and franchise_admin.
+    // No additional client-side role filter needed here.
 
     // 1. Filter by Source
     if (_selectedFilter != 'All') {
@@ -309,15 +632,100 @@ class _OrdersScreenState extends State<OrdersScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update status: $e'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
+        String msg = e.toString();
+        if (msg.startsWith('Exception: ')) {
+          msg = msg.replaceAll('Exception: ', '');
+        }
+
+        // Properly handle Inventory Shortage with a specialized Dialog
+        if (msg.contains('Inventory Shortage')) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: Row(
+                children: [
+                   Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.inventory_2_outlined, color: Colors.red, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text('Stock Shortage', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'The following items do not have enough stock to fulfill this order:',
+                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.red.withOpacity(0.1)),
+                    ),
+                    child: Text(
+                      msg.replaceAll('Inventory Shortage:\n', ''),
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        color: Colors.red,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Okay'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    // Open Purchases screen maybe or just close
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red.shade700,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          );
+        } else {
+          // Normal error Snack
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: Colors.white),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(msg)),
+                ],
+              ),
+              backgroundColor: Colors.red.shade700,
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+              shape:
+                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        }
       }
     }
   }
@@ -596,9 +1004,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final items = (order['items'] as List<dynamic>?) ?? [];
     final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
 
-    final templates =
-        _profileManager.profile?['templates'] as List<dynamic>? ?? [];
-    String? selectedTemplateUrl = templates.isNotEmpty ? templates.first['url'] : null;
+    final templates = _invoiceTemplates;
+    String? selectedTemplateUrl = templates.isNotEmpty
+        ? (templates.firstWhere((t) => t['isDefault'] == true,
+                orElse: () => templates.first)['fileUrl'])
+        : null;
 
     final priceControllers = items.asMap().entries.map((entry) {
       final idx = entry.key;
@@ -995,12 +1405,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 }
                                 final t = templates[index - 1];
                                 final isSelected =
-                                    selectedTemplateUrl == t['url'];
+                                    selectedTemplateUrl == t['fileUrl'];
                                 return GestureDetector(
                                   onTap: () => setDialogState(
-                                      () => selectedTemplateUrl = t['url']),
+                                      () => selectedTemplateUrl = t['fileUrl']),
                                   child: _buildTemplatePickerItem(
-                                      t['name'], t['url'], isSelected),
+                                      t['name'], t['fileUrl'], isSelected),
                                 );
                               },
                             ),
@@ -2430,6 +2840,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       const SizedBox(width: 8),
                       // Quick Status Update dropdown
                       _buildStatusDropdown(order),
+                      const SizedBox(width: 8),
+                      // Assign Warehouse (super_admin only)
+                      if (_role == 'super_admin')
+                        _ActionIconButton(
+                          icon: Icons.warehouse_outlined,
+                          tooltip: 'Assign Warehouse',
+                          color: Colors.teal,
+                          onTap: () => _assignWarehouse(order),
+                        ),
                       const SizedBox(width: 8),
                       // Delete Order
                       _ActionIconButton(
