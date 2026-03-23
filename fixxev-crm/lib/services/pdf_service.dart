@@ -36,7 +36,11 @@ class PdfService {
 
     pw.ImageProvider? signature;
     if (signatureImage != null) {
-      signature = pw.MemoryImage(signatureImage);
+      try {
+        signature = pw.MemoryImage(signatureImage);
+      } catch (e) {
+        print('Could not load signature: $e');
+      }
     }
 
     pw.ImageProvider? backgroundTemplate;
@@ -70,7 +74,11 @@ class PdfService {
             await page.close();
             await document.close();
           } else {
-            backgroundTemplate = pw.MemoryImage(bytes);
+            try {
+              backgroundTemplate = pw.MemoryImage(bytes);
+            } catch (e) {
+              print('Could not load template image from memory: $e');
+            }
           }
         } else {
           print('Failed to load template background. Status: ${fetchResponse.statusCode}');

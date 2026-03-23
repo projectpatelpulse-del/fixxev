@@ -39,6 +39,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   // Scroll Spy Logic
   final Map<String, GlobalKey> _categoryKeys = {};
+  final Map<String?, GlobalKey> _categoryTabKeys = {};
   bool _isAutoScrolling = false;
 
   @override
@@ -83,12 +84,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
           setState(() {
             _selectedCategoryId = null;
           });
+          _scrollToActiveTab(null);
         }
       } else if (foundCategoryId != null &&
           foundCategoryId != _selectedCategoryId) {
         setState(() {
           _selectedCategoryId = foundCategoryId;
         });
+        _scrollToActiveTab(foundCategoryId);
       }
     }
 
@@ -132,10 +135,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
         if (prods.length < initialLimit) _hasMore = false;
 
         // Initialize keys for categories
+        _categoryTabKeys[null] = GlobalKey();
         for (var cat in cats) {
           final id = (cat['_id'] ?? cat['id'])?.toString();
           if (id != null) {
             _categoryKeys[id] = GlobalKey();
+            _categoryTabKeys[id] = GlobalKey();
           }
         }
       });
@@ -143,6 +148,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       debugPrint('Error loading initial data: $e');
     } finally {
       setState(() => _isLoading = false);
+      _scrollToActiveTab(_selectedCategoryId);
     }
   }
 
@@ -254,6 +260,22 @@ class _ProductsScreenState extends State<ProductsScreen> {
     });
 
     _loadInitialData(); // Load with new filter
+    _scrollToActiveTab(categoryId);
+  }
+
+  // Synchronizes the horizontal category bar with the active category
+  void _scrollToActiveTab(String? categoryId) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final key = _categoryTabKeys[categoryId];
+      if (key != null && key.currentContext != null) {
+        Scrollable.ensureVisible(
+          key.currentContext!,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          alignment: 0.5,
+        );
+      }
+    });
   }
 
   // Helper to jump to an off-screen category by estimating offset
@@ -777,6 +799,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             onTap: () => _filterByCategory(catId),
             borderRadius: BorderRadius.circular(20),
             child: Container(
+              key: _categoryTabKeys[catId],
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 color: isSelected ? AppColors.electricBlue : Colors.white,
