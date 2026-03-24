@@ -31,12 +31,24 @@ class PdfService {
       print('Could not load logo: $e');
     }
 
-    final font = await PdfGoogleFonts.poppinsRegular();
-    final fontBold = await PdfGoogleFonts.poppinsBold();
+    pw.Font font;
+    pw.Font fontBold;
+    try {
+      font = await PdfGoogleFonts.poppinsRegular();
+      fontBold = await PdfGoogleFonts.poppinsBold();
+    } catch (e) {
+      print('Warning: Could not load Google Fonts, falling back to standard fonts: $e');
+      font = pw.Font.helvetica();
+      fontBold = pw.Font.helveticaBold();
+    }
 
     pw.ImageProvider? signature;
-    if (signatureImage != null) {
-      signature = pw.MemoryImage(signatureImage);
+    if (signatureImage != null && signatureImage.isNotEmpty) {
+      try {
+        signature = pw.MemoryImage(signatureImage);
+      } catch (e) {
+        print('Error parsing signature image: $e');
+      }
     }
 
     pw.ImageProvider? backgroundTemplate;
@@ -263,7 +275,22 @@ class PdfService {
           ),
         ),
 
-        // 7. GRAND TOTAL (Placed perfectly in the bottom right yellow area)
+        // 7. SIGNATURE (Placed accurately below the Calculations area)
+        if (signature != null)
+          pw.Positioned(
+            right: 55,
+            bottom: 60,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: [
+                pw.Image(signature, width: 80, height: 30, fit: pw.BoxFit.contain),
+                pw.SizedBox(height: 2),
+                pw.Text('Authorized Signatory', style: pw.TextStyle(font: fontBold, fontSize: 7)),
+              ],
+            ),
+          ),
+
+        // 8. GRAND TOTAL (Placed perfectly in the bottom right yellow area)
         pw.Positioned(
           right: 50,
           bottom: 116,
@@ -816,10 +843,14 @@ class PdfService {
   }
 
   String _amountToWords(double amount) {
+    if (amount.isNaN || amount.isInfinite) return "Rupees Invalid Amount";
     if (amount == 0) return "Rupees Zero Only";
+    
+    final bool isNegative = amount < 0;
+    final double absAmount = amount.abs();
 
-    final int wholePart = amount.floor();
-    final int fractionalPart = ((amount - wholePart) * 100).round();
+    final int wholePart = absAmount.floor();
+    final int fractionalPart = ((absAmount - wholePart) * 100).round();
 
     String result = _convertNumberToWords(wholePart);
     result = "Rupees $result";
@@ -828,7 +859,7 @@ class PdfService {
       result += " and ${_convertNumberToWords(fractionalPart)} Paise";
     }
 
-    return "$result Only";
+    return "${isNegative ? "Negative " : ""}$result Only";
   }
 
   String _convertNumberToWords(int number) {

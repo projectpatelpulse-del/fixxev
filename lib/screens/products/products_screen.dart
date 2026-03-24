@@ -20,6 +20,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final ApiService _apiService = ApiService();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  final ScrollController _categoryBarController = ScrollController();
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final GlobalKey _scrollAreaKey = GlobalKey();
@@ -27,17 +28,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
   List<dynamic> _categories = [];
   List<dynamic> _products = [];
   String? _selectedCategoryId;
-  String? _currentFilterId; // New: Tracks the actual data filter
+  String? _currentFilterId;
   String _searchQuery = '';
 
   bool _isLoading = true;
   int _currentPage = 1;
-  final int _limit = 24; // Increased from 12
+  final int _limit = 24;
   bool _hasMore = true;
   bool _isFetchingMore = false;
   bool _showBackToTop = false;
 
-  // Scroll Spy Logic
   final Map<String, GlobalKey> _categoryKeys = {};
   bool _isAutoScrolling = false;
 
@@ -51,7 +51,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _categoryBarController.dispose();
     super.dispose();
+  }
+
+  // Auto-scroll horizontal category bar to keep active tab in view
+  void _scrollToActiveCategory(int index) {
+    if (!_categoryBarController.hasClients) return;
+    
+    // Estimate position: typically ~100-150px per item
+    final double targetOffset = (index * 110.0) - 80.0;
+    _categoryBarController.animateTo(
+      targetOffset.clamp(0.0, _categoryBarController.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
   }
 
   void _scrollListener() {
@@ -65,14 +79,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
     if (!_isAutoScrolling && _currentFilterId == null) {
       String? foundCategoryId;
       final isMobile = MediaQuery.of(context).size.width < 1024;
-      final threshold = isMobile ? 126.0 : 140.0;
+      final threshold = isMobile ? 136.0 : 152.0;
 
       for (var entry in _categoryKeys.entries) {
         final context = entry.value.currentContext;
         if (context != null) {
           final RenderBox box = context.findRenderObject() as RenderBox;
           final position = box.localToGlobal(Offset.zero).dy;
-          if (position <= threshold + 10) {
+          if (position <= threshold + 20) { // Slight buffer
             foundCategoryId = entry.key;
           }
         }
@@ -80,18 +94,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
       if (_scrollController.offset < 50) {
         if (_selectedCategoryId != null) {
-          setState(() {
-            _selectedCategoryId = null;
-          });
+          setState(() => _selectedCategoryId = null);
+          _scrollToActiveCategory(0);
         }
       } else if (foundCategoryId != null &&
           foundCategoryId != _selectedCategoryId) {
         setState(() {
           _selectedCategoryId = foundCategoryId;
         });
+        
+        // Find index for auto-scroll
+        final idx = _categories.indexWhere((c) => (c['_id'] ?? c['id']) == foundCategoryId);
+        if (idx != -1) _scrollToActiveCategory(idx + 1);
       }
     }
-
+    
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
       if (!_isFetchingMore && _hasMore && !_isLoading) {
@@ -138,6 +155,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             _categoryKeys[id] = GlobalKey();
           }
         }
+        // Also add uncategorized key
+        _categoryKeys['uncategorized'] = GlobalKey();
       });
     } catch (e) {
       debugPrint('Error loading initial data: $e');
@@ -183,6 +202,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         _searchQuery = '';
         _searchController.clear();
       });
+      _scrollToActiveCategory(0);
       return;
     }
 
@@ -195,11 +215,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
         _searchController.clear();
       });
 
+      // Find index and scroll horizontal bar
+      final idx = _categories.indexWhere((c) => (c['_id'] ?? c['id']) == categoryId);
+      if (idx != -1) _scrollToActiveCategory(idx + 1);
+
       final key = _categoryKeys[categoryId];
       if (key != null && key.currentContext != null) {
         // Calculate precise landing point: exactly below the pinned header
       final isMobile = MediaQuery.of(context).size.width < 1024;
-      final stickyHeaderHeight = isMobile ? 126.0 : 140.0;
+      final stickyHeaderHeight = isMobile ? 136.0 : 152.0;
 
         final RenderBox? scrollBox =
             _scrollAreaKey.currentContext?.findRenderObject() as RenderBox?;
@@ -297,7 +321,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       // Formula: SliverPaddingTop + OffsetInItems - StickyHeaderHeight
       // (Subtracting stickyHeaderHeight ensures the item stops exactly BELOW the header)
       final sliverPaddingTop = isMobile ? 16.0 : 56.0;
-      final stickyHeaderHeight = isMobile ? 126.0 : 140.0;
+      final stickyHeaderHeight = isMobile ? 136.0 : 152.0;
       final targetScrollPosition = (sliverPaddingTop + calculatedScrollOffset) - stickyHeaderHeight;
 
       _scrollController
@@ -421,8 +445,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ],
                 ),
               ),
-              minHeight: 140,
-              maxHeight: 140,
+              minHeight: 152, // Increased to accommodate the taller category buttons
+              maxHeight: 152,
             ),
           ),
         if (isMobile)
@@ -448,8 +472,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ],
                 ),
               ),
-              minHeight: 128, // Increased slightly to prevent sub-pixel overflow
-              maxHeight: 128,
+              minHeight: 136, // Increased to 136 to ensure no overflow on any device
+              maxHeight: 136,
             ),
           ),
         _buildSliverProductList(context, isMobile),
@@ -614,7 +638,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 40),
+          const SizedBox(height: 48),
           Center(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -758,43 +782,61 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildHorizontalCategoryBar() {
     return SizedBox(
-      height: 40,
+      height: 48, // Increased height for better interaction
       child: ListView.separated(
+        controller: _categoryBarController,
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        itemCount: _categories.length + 1,
+        itemCount: _categories.length + 2, // All + Categories + Uncategorized
         separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final isAll = index == 0;
-          final cat = isAll ? null : _categories[index - 1];
-          final catId = isAll ? null : (cat['_id'] ?? cat['id'])?.toString();
+          final isUncategorized = index == _categories.length + 1;
+          
+          final cat = (isAll || isUncategorized) ? null : _categories[index - 1];
+          final catId = isAll ? null : (isUncategorized ? 'uncategorized' : (cat['_id'] ?? cat['id'])?.toString());
           final catName = isAll
               ? 'ALL SPARE PARTS'
-              : (cat['name'] ?? '').toString().toUpperCase();
+              : (isUncategorized ? 'OTHERS' : (cat['name'] ?? '').toString().toUpperCase());
           final isSelected = _selectedCategoryId == catId;
 
           return InkWell(
             onTap: () => _filterByCategory(catId),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            borderRadius: BorderRadius.circular(24),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               decoration: BoxDecoration(
                 color: isSelected ? AppColors.electricBlue : Colors.white,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: isSelected ? [
+                  BoxShadow(
+                    color: AppColors.electricBlue.withOpacity(0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
+                  )
+                ] : [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  )
+                ],
                 border: Border.all(
                   color: isSelected
                       ? AppColors.electricBlue
-                      : Colors.grey.withOpacity(0.2),
+                      : Colors.grey.withOpacity(0.1),
+                  width: isSelected ? 2 : 1,
                 ),
               ),
               child: Center(
                 child: Text(
                   catName,
                   style: TextStyle(
-                    color: isSelected ? Colors.white : AppColors.textDark,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected ? Colors.white : AppColors.textDark.withOpacity(0.8),
+                    fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
                     fontSize: 12,
-                    letterSpacing: 0.5,
+                    letterSpacing: 0.8,
                   ),
                 ),
               ),

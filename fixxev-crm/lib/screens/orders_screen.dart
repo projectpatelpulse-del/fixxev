@@ -2029,9 +2029,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'currency': '₹',
         'invoiceNumber': invoiceNumber ??
             _getFormattedInvoiceNumber(order, sequenceNumber: sequenceNumber),
-        'date': DateFormat('dd-MM-yyyy').format(DateTime.parse(
-                order['createdAt'] ?? DateTime.now().toIso8601String())
-            .toLocal()),
+        'date': () {
+          try {
+            return DateFormat('dd-MM-yyyy').format(DateTime.parse(
+                    order['createdAt']?.toString() ?? DateTime.now().toIso8601String())
+                .toLocal());
+          } catch (_) {
+            return DateFormat('dd-MM-yyyy').format(DateTime.now());
+          }
+        }(),
         'customerName': name ?? order['customerName'] ?? 'Guest',
         'customerTitle': designation ?? '',
         'customerAddress': (address != null && address.isNotEmpty)
