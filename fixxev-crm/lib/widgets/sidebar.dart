@@ -112,7 +112,7 @@ class _SidebarState extends State<Sidebar> {
                       },
                     ),
                   ),
-                if (isSuperAdmin)
+                if (isSuperAdmin || isWarehouseAdmin)
                   _SidebarMenuItem(
                     icon: Icons.assessment_outlined,
                     title: 'Report',

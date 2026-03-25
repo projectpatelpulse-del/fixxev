@@ -75667,7 +75667,7 @@ q=!j
 if(!q||l)r.push(new A.iH(B.eS,"Warehouse",o.a.c==="Warehouse",!1,new A.b9C(a),n,n))
 if(l)r.push(new A.iH(B.nH,"Stock Requests",o.a.c==="Stock Requests",!1,new A.b9D(a),n,n))
 if(!q||l)r.push(new A.iH(B.uz,"Party Details",o.a.c==="Parties",!1,new A.b9E(a),A.d0(n,!1,n,n,n,n,n,n,n,n,B.kX,n,n,n,n,new A.b9F(a),n,n,n,n,n,n,n),n))
-if(j)r.push(new A.iH(B.aaz,"Report",o.a.c==="Report",!1,new A.b9G(a),n,n))
+if(!q||l)r.push(new A.iH(B.aaz,"Report",o.a.c==="Report",!1,new A.b9G(a),n,n))
 r.push(B.bj)
 r.push(new A.ak(B.nf,A.A("INVENTORY",n,n,n,n,B.xz,n,n,n),n))
 r.push(new A.iH(B.fr,"Products",o.a.c==="Products",!1,new A.b9H(a),n,n))
