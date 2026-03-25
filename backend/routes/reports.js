@@ -7,6 +7,14 @@ const NewProduct = require('../models/NewProduct');
 const Inventory = require('../models/Inventory');
 const auth = require('../middleware/auth');
 
+// Middleware to enforce data scoping for warehouse admins
+const scopeWarehouse = (req, res, next) => {
+    if (req.role === 'warehouse_admin' && req.warehouseId) {
+        req.query.warehouseId = req.warehouseId.toString();
+    }
+    next();
+};
+
 // Helper: parse date query params into a date range match filter
 function buildDateMatch(startDate, endDate, dateField = 'createdAt') {
     const match = {};
@@ -26,7 +34,7 @@ function buildDateMatch(startDate, endDate, dateField = 'createdAt') {
 //  GET /api/reports/party
 //  Returns: per-party order summary
 // ─────────────────────────────────────────
-router.get('/party', auth, async (req, res) => {
+router.get('/party', auth, scopeWarehouse, async (req, res) => {
     try {
         const { startDate, endDate, partyId, warehouseId } = req.query;
         const dateMatch = buildDateMatch(startDate, endDate);
@@ -98,7 +106,7 @@ router.get('/party', auth, async (req, res) => {
 //  GET /api/reports/sales
 //  Returns: day-wise sales breakdown
 // ─────────────────────────────────────────
-router.get('/sales', auth, async (req, res) => {
+router.get('/sales', auth, scopeWarehouse, async (req, res) => {
     try {
         const { startDate, endDate, warehouseId } = req.query;
         const dateMatch = buildDateMatch(startDate, endDate);
@@ -191,7 +199,7 @@ router.get('/sales', auth, async (req, res) => {
 //  GET /api/reports/expenses
 //  Returns: purchase costs treated as expenses
 // ─────────────────────────────────────────
-router.get('/expenses', auth, async (req, res) => {
+router.get('/expenses', auth, scopeWarehouse, async (req, res) => {
     try {
         const { startDate, endDate, warehouseId } = req.query;
         const dateMatch = buildDateMatch(startDate, endDate, 'purchaseDate');
@@ -274,7 +282,7 @@ router.get('/expenses', auth, async (req, res) => {
 //  GET /api/reports/purchases
 //  Returns: purchase history with breakdowns
 // ─────────────────────────────────────────
-router.get('/purchases', auth, async (req, res) => {
+router.get('/purchases', auth, scopeWarehouse, async (req, res) => {
     try {
         const { startDate, endDate, warehouseId } = req.query;
         const dateMatch = buildDateMatch(startDate, endDate, 'purchaseDate');
@@ -346,7 +354,7 @@ router.get('/purchases', auth, async (req, res) => {
 //  GET /api/reports/profit-loss
 //  Returns: revenue vs expenses = profit/loss
 // ─────────────────────────────────────────
-router.get('/profit-loss', auth, async (req, res) => {
+router.get('/profit-loss', auth, scopeWarehouse, async (req, res) => {
     try {
         const { startDate, endDate, warehouseId } = req.query;
         const orderDateMatch = buildDateMatch(startDate, endDate, 'createdAt');
@@ -437,7 +445,7 @@ router.get('/profit-loss', auth, async (req, res) => {
 //  GET /api/reports/warehouse
 //  Returns: Inventory levels, low stock alerts, and value
 // ─────────────────────────────────────────
-router.get('/warehouse', auth, async (req, res) => {
+router.get('/warehouse', auth, scopeWarehouse, async (req, res) => {
     try {
         const { startDate, endDate, warehouseId, search } = req.query;
         const orderDateMatch = buildDateMatch(startDate, endDate, 'createdAt');
@@ -571,7 +579,7 @@ router.get('/warehouse', auth, async (req, res) => {
 // ─────────────────────────────────────────
 //  GET /api/reports/sales-detailed
 // ─────────────────────────────────────────
-router.get('/sales-detailed', auth, async (req, res) => {
+router.get('/sales-detailed', auth, scopeWarehouse, async (req, res) => {
     try {
         const { startDate, endDate, warehouseId, customerId } = req.query;
         const dateMatch = buildDateMatch(startDate, endDate);
@@ -641,7 +649,7 @@ router.get('/sales-detailed', auth, async (req, res) => {
 // ─────────────────────────────────────────
 //  GET /api/reports/purchase-detailed
 // ─────────────────────────────────────────
-router.get('/purchase-detailed', auth, async (req, res) => {
+router.get('/purchase-detailed', auth, scopeWarehouse, async (req, res) => {
     try {
         const { startDate, endDate, warehouseId, supplierId } = req.query;
         const dateMatch = buildDateMatch(startDate, endDate, 'purchaseDate');

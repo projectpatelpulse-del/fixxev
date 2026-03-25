@@ -70,19 +70,24 @@ router.put('/:id', auth, async (req, res) => {
 // Delete warehouse
 router.delete('/:id', auth, async (req, res) => {
     try {
-        const warehouse = await Warehouse.findByIdAndDelete(req.params.id);
+        const warehouse = await Warehouse.findById(req.params.id);
         if (!warehouse) return res.status(404).json({ error: 'Warehouse not found' });
 
-        // Force delete associated admin, checking both warehouseId and email just in case it was an orphan
-        await Admin.deleteMany({
-            $or: [
-                { warehouseId: req.params.id },
-                { email: warehouse.adminEmail, role: 'warehouse_admin' }
-            ]
-        });
+        // Build robust query to ensure admin is deleted
+        const adminQueries = [{ warehouseId: req.params.id }];
+        if (warehouse.adminEmail) {
+            adminQueries.push({ email: warehouse.adminEmail });
+        }
 
-        res.json({ message: 'Warehouse deleted successfully' });
+        // Delete associated admin(s) first
+        await Admin.deleteMany({ $or: adminQueries });
+
+        // Then delete the warehouse
+        await Warehouse.findByIdAndDelete(req.params.id);
+
+        res.json({ message: 'Warehouse and associated credentials deleted successfully' });
     } catch (err) {
+        console.error('Delete warehouse error:', err);
         res.status(500).json({ error: err.message });
     }
 });

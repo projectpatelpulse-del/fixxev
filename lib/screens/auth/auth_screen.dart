@@ -6,7 +6,7 @@ import 'package:fixxev/widgets/buttons/primary_button.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:fixxev/screens/auth/widgets/google_details_form.dart';
+import 'package:fixxev/screens/auth/widgets/complete_profile_modal.dart';
 
 class AuthScreen extends StatefulWidget {
   final bool isSignUp;
@@ -22,7 +22,6 @@ class _AuthScreenState extends State<AuthScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isGoogleUser = false;
-  String? _googleId;
   bool _isLoading = false;
 
   @override
@@ -36,34 +35,34 @@ class _AuthScreenState extends State<AuthScreen> {
     final auth = Provider.of<AuthProvider>(context, listen: false);
 
     try {
-      // Direct Login/Signup via Google (One-click)
       final user = await auth.loginWithGoogle();
 
       if (mounted && auth.isAuthenticated && user != null) {
-        // Check if phone number is missing (New Google User)
-        if (user['phone'] == null || user['phone'].toString().isEmpty) {
+        // If phone or business details missing, show modal
+        if (user['phone'] == null ||
+            user['phone'].toString().isEmpty ||
+            user['businessName'] == null) {
           if (!mounted) return;
 
           await showDialog(
             context: context,
-            barrierDismissible: false, // Force completion
-            builder: (context) => GoogleDetailsForm(
-              googleData: user,
+            barrierDismissible: false,
+            builder: (context) => CompleteProfileModal(
+              userData: user,
               onSubmit: (data) async {
                 try {
-                  // user already logged in, so just update profile
                   await auth.updateUserProfile({
                     ...data,
                     'email': user['email'],
                   });
                   if (mounted) {
-                    Navigator.pop(context); // Close Form
+                    Navigator.pop(context); // Close Modal
                     context.pop(true); // Close Auth Screen
                   }
                 } catch (e) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text('Update failed: $e')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Update failed: $e')),
+                  );
                 }
               },
             ),
@@ -74,40 +73,31 @@ class _AuthScreenState extends State<AuthScreen> {
       }
     } catch (e) {
       if (mounted) {
-        // If it fails on web because of missing Client ID or other issues in debug mode,
-        // offer a mock login to allow testing the flow.
         if (kDebugMode) {
           final proceed = await showDialog<bool>(
             context: context,
             builder: (context) => AlertDialog(
               title: const Text('Google Sign-In Error'),
               content: Text(
-                'Error: $e\n\nWould you like to simulate a successful login for testing? (Dev Only)',
-              ),
+                  'Error: $e\n\nWould you like to simulate a successful login?'),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('CANCEL'),
-                ),
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('CANCEL')),
                 TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('PROCEED (MOCK)'),
-                ),
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('PROCEED (MOCK)')),
               ],
             ),
           );
 
           if (proceed == true && mounted) {
-            // Mock Login
             await auth.loginWithEmail('testuser@example.com', 'password123');
-            if (mounted && auth.isAuthenticated) {
-              context.pop(true);
-            }
+            if (mounted && auth.isAuthenticated) context.pop(true);
           }
         } else {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Google Sign-In Error: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Google Sign-In Error: $e')));
         }
       }
     } finally {
@@ -123,23 +113,52 @@ class _AuthScreenState extends State<AuthScreen> {
 
     try {
       if (_isSignUp) {
+        // 1. Initial Minimal Signup
         await auth.signUp(
           _emailController.text,
           _passwordController.text,
-          isGoogle: _isGoogleUser,
-          googleId: _googleId,
         );
+
+        if (mounted && auth.isAuthenticated && auth.user != null) {
+          // 2. Immediately open the Complete Profile modal
+          await showDialog(
+            context: context,
+            barrierDismissible: false,
+            builder: (context) => CompleteProfileModal(
+              userData: auth.user!,
+              showEmailField: false, // Already have email from step 1
+              showPasswordFields: false, // Already have password from step 1
+              onSubmit: (data) async {
+                try {
+                  await auth.updateUserProfile({
+                    ...data,
+                    'email': auth.user!['email'],
+                  });
+                  if (mounted) {
+                    Navigator.pop(context); // Close Modal
+                    context.pop(true); // Close Auth Screen
+                  }
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Update failed: $e')),
+                  );
+                }
+              },
+            ),
+          );
+        }
       } else {
+        // Login flow
         await auth.loginWithEmail(
           _emailController.text,
           _passwordController.text,
         );
+        if (mounted) context.pop(true);
       }
-      if (mounted) context.pop(true);
     } catch (e) {
       if (mounted) {
         final message = _isSignUp
-            ? 'Sign up failed. This email may already be registered.'
+            ? 'Sign up failed. Email might be already in use.'
             : 'Invalid email or password. Please try again.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
