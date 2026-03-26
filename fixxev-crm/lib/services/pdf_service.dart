@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:pdfx/pdfx.dart' as px;
 import 'package:http/http.dart' as http;
 import 'api_service.dart';
+import 'tax_service.dart';
 
 class PdfService {
   static const PdfColor primaryPurple = PdfColor.fromInt(0xFF7E89F1);
@@ -521,13 +522,11 @@ class PdfService {
       border: hasCustomTemplate ? null : pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
       columnWidths: {
         0: const pw.FixedColumnWidth(25), // #
-        1: const pw.FlexColumnWidth(4), // Item Name
-        2: const pw.FixedColumnWidth(60), // HSN
-        3: const pw.FixedColumnWidth(40), // Count
-        4: const pw.FixedColumnWidth(40), // Qty
-        5: const pw.FixedColumnWidth(65), // Unit Price
-        6: const pw.FixedColumnWidth(75), // GST
-        7: const pw.FixedColumnWidth(75), // Amount
+        1: const pw.FlexColumnWidth(5.5), // Item Name
+        2: const pw.FixedColumnWidth(75), // HSN
+        3: const pw.FixedColumnWidth(65), // Qty
+        4: const pw.FixedColumnWidth(85), // Price
+        5: const pw.FixedColumnWidth(100), // Total
       },
       children: [
         // Header
@@ -538,10 +537,8 @@ class PdfService {
               _tableHeader('#', fontBold),
               _tableHeader('ITEM NAME', fontBold),
               _tableHeader('HSN/ SAC', fontBold),
-              _tableHeader('COUNT', fontBold),
               _tableHeader('QUANTITY', fontBold),
               _tableHeader('PRICE', fontBold),
-              _tableHeader('GST', fontBold),
               _tableHeader('TOTAL', fontBold),
             ],
           ),
@@ -550,10 +547,18 @@ class PdfService {
           final item = items[index];
           final double price = double.tryParse(item['price'].toString()) ?? 0;
           final int qty = (item['qty'] as num?)?.toInt() ?? 0;
-          final double amount = price * qty;
           final double taxRate =
-              double.tryParse(item['taxPercent']?.toString() ?? '18.0') ?? 18.0;
-          final double gstAmount = amount * (taxRate / 100);
+              double.tryParse(item['taxPercent']?.toString() ?? item['taxRate']?.toString() ?? '18.0') ?? 18.0;
+          final String taxType = item['taxType']?.toString() ?? 'GST';
+          
+          final taxCalc = TaxCalculation.calculate(
+            price: price,
+            quantity: qty,
+            taxRate: taxRate,
+            taxType: taxType,
+          );
+          
+          final double amount = taxCalc.subtotal;
 
           return pw.TableRow(
             decoration: hasCustomTemplate ? const pw.BoxDecoration(
@@ -565,13 +570,7 @@ class PdfService {
                   align: pw.Alignment.centerLeft),
               _tableCell(item['hsn'] ?? '-', font),
               _tableCell(qty.toString(), font),
-              _tableCell(qty.toString(), font),
               _tableCell('Rs ${price.toStringAsFixed(2)}', font),
-              _tableCell(
-                'Rs ${gstAmount.toStringAsFixed(2)}\n($taxRate%)',
-                font,
-                fontSize: 8,
-              ),
               _tableCell('Rs ${amount.toStringAsFixed(2)}', font),
             ],
           );
@@ -585,34 +584,16 @@ class PdfService {
             _tableCell(
               items
                   .fold<int>(
-                      0, (prev, i) => prev + ((i['qty'] as num?)?.toInt() ?? 0))
-                  .toString(),
-              fontBold,
-            ),
-            _tableCell(
-              items
-                  .fold<int>(
-                      0, (prev, i) => prev + ((i['qty'] as num?)?.toInt() ?? 0))
+                      0, (prev, i) => prev + ((i['qty'] as num? ?? i['quantity'] as num?)?.toInt() ?? 0))
                   .toString(),
               fontBold,
             ),
             _tableCell('', font),
             _tableCell(
               'Rs ${items.fold<double>(0, (prev, i) {
-                final a = (double.tryParse(i['price'].toString()) ?? 0) *
-                    ((i['qty'] as num?)?.toInt() ?? 0);
-                final rate =
-                    double.tryParse(i['taxPercent']?.toString() ?? '18.0') ??
-                        18.0;
-                return prev + (a * (rate / 100));
-              }).toStringAsFixed(2)}',
-              fontBold,
-            ),
-            _tableCell(
-              'Rs ${items.fold<double>(0, (prev, i) {
-                return prev +
-                    ((double.tryParse(i['price'].toString()) ?? 0) *
-                        ((i['qty'] as num?)?.toInt() ?? 0));
+                final double p = double.tryParse(i['price'].toString()) ?? 0;
+                final int q = (i['qty'] as num? ?? i['quantity'] as num?)?.toInt() ?? 0;
+                return prev + (p * q);
               }).toStringAsFixed(2)}',
               fontBold,
             ),
@@ -655,9 +636,33 @@ class PdfService {
       pw.Font fontBold, pw.ImageProvider? signature, {bool hasCustomTemplate = false}) {
     final double subtotal =
         double.tryParse(data['subtotal']?.toString() ?? '0') ?? 0;
-    final double total =
-        double.tryParse(data['totalAmount']?.toString() ?? '0') ?? 0;
-    final gstTotal = total - subtotal;
+    
+    double cgstTotal = 0;
+    double sgstTotal = 0;
+    double igstTotal = 0;
+
+    final items = (data['items'] as List<dynamic>?) ?? (data['customItems'] as List<dynamic>?) ?? [];
+    for (var item in items) {
+      final double price = double.tryParse(item['price']?.toString() ?? '0') ?? 0;
+      final int qty = (item['quantity'] as num? ?? item['qty'] as num?)?.toInt() ?? 0;
+      final double taxRate = double.tryParse(item['taxPercent']?.toString() ?? item['taxRate']?.toString() ?? '18.0') ?? 18.0;
+      final String taxType = item['taxType']?.toString() ?? 'GST';
+
+      final calc = TaxCalculation.calculate(
+        price: price,
+        quantity: qty,
+        taxRate: taxRate,
+        taxType: taxType,
+      );
+
+      cgstTotal += calc.cgstAmount;
+      sgstTotal += calc.sgstAmount;
+      igstTotal += calc.igstAmount;
+    }
+
+    final double discountPercent = double.tryParse(data['discountPercentage']?.toString() ?? data['discountPercent']?.toString() ?? '0') ?? 0;
+    final double discountAmount = subtotal * (discountPercent / 100);
+    final double total = subtotal + cgstTotal + sgstTotal + igstTotal - discountAmount;
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -734,6 +739,15 @@ class PdfService {
                           : 'Thank you for doing business with us.',
                       style: pw.TextStyle(
                           font: font, fontSize: 10, color: textGray)),
+                  if (data['notes'] != null && data['notes'].toString().isNotEmpty) ...[
+                    pw.SizedBox(height: 10),
+                    pw.Text('Notes',
+                        style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                    pw.Text(
+                        data['notes'].toString(),
+                        style: pw.TextStyle(
+                            font: font, fontSize: 10, color: textGray)),
+                  ],
                 ],
               ),
             ),
@@ -750,37 +764,23 @@ class PdfService {
                     },
                     children: [
                       _summaryRow(
-                          'Sub Total', 'Rs ${subtotal.toStringAsFixed(2)}', font),
-                      _summaryRow(
-                          'Tax', 'Rs ${gstTotal.toStringAsFixed(2)}', font),
-                      if (data['discount'] != null && double.tryParse(data['discount'].toString()) != 0)
-                        _summaryRow('Discount', 'Rs ${data['discount']}', font),
+                          'Sub Total', 'Rs ${subtotal.toStringAsFixed(2)}', fontBold),
+                      if (cgstTotal > 0)
+                        _summaryRow('CGST (${((cgstTotal / subtotal) * 100).toStringAsFixed(1)}%)', 'Rs ${cgstTotal.toStringAsFixed(2)}', font, labelFont: fontBold),
+                      if (sgstTotal > 0)
+                        _summaryRow('SGST (${((sgstTotal / subtotal) * 100).toStringAsFixed(1)}%)', 'Rs ${sgstTotal.toStringAsFixed(2)}', font, labelFont: fontBold),
+                      if (igstTotal > 0)
+                        _summaryRow('IGST (${((igstTotal / subtotal) * 100).toStringAsFixed(0)}%)', 'Rs ${igstTotal.toStringAsFixed(2)}', font, labelFont: fontBold),
+                      if (discountPercent > 0)
+                        _summaryRow('Discount (${discountPercent.toStringAsFixed(1)}%)', 'Rs ${discountAmount.toStringAsFixed(2)}', font, labelFont: fontBold),
                       pw.TableRow(
                         decoration: pw.BoxDecoration(color: hasCustomTemplate ? PdfColors.white : (hasCustomTemplate ? templateYellow : primaryPurple)),
                         children: [
-                          pw.Padding(
-                            padding: const pw.EdgeInsets.all(6),
-                            child: pw.Text('TOTAL',
-                                style: pw.TextStyle(
-                                    font: fontBold,
-                                    fontSize: 10,
-                                    color: hasCustomTemplate ? PdfColors.black : PdfColors.white)),
-                          ),
-                          pw.Padding(
-                            padding: const pw.EdgeInsets.all(6),
-                            child: pw.Container(
-                              alignment: pw.Alignment.centerRight,
-                              child: pw.Text('Rs ${total.toStringAsFixed(2)}',
-                                  style: pw.TextStyle(
-                                      font: fontBold,
-                                      fontSize: 10,
-                                      color: hasCustomTemplate
-                                          ? PdfColors.black
-                                          : PdfColors.white)),
-                            ),
-                          ),
+                          _summaryCell('Total Amount', fontBold, color: hasCustomTemplate ? PdfColors.black : PdfColors.white),
+                          _summaryCell('Rs ${total.toStringAsFixed(2)}', fontBold, align: pw.Alignment.centerRight, color: hasCustomTemplate ? PdfColors.black : PdfColors.white),
                         ],
                       ),
+                      _summaryRow('Due Amount', 'Rs ${total.toStringAsFixed(2)}', font),
                     ],
                   ),
                   pw.SizedBox(height: 30),
@@ -826,22 +826,30 @@ class PdfService {
     );
   }
 
-  pw.TableRow _summaryRow(String label, String value, pw.Font font) {
+  pw.TableRow _summaryRow(String label, String value, pw.Font font, {pw.Font? labelFont}) {
     return pw.TableRow(
       children: [
-        pw.Padding(
-          padding: const pw.EdgeInsets.all(6),
-          child: pw.Text(label, style: pw.TextStyle(font: font, fontSize: 10)),
-        ),
-        pw.Padding(
-          padding: const pw.EdgeInsets.all(6),
-          child: pw.Container(
-            alignment: pw.Alignment.centerRight,
-            child:
-                pw.Text(value, style: pw.TextStyle(font: font, fontSize: 10)),
+        _summaryCell(label, labelFont ?? font),
+        _summaryCell(value, font, align: pw.Alignment.centerRight),
+      ],
+    );
+  }
+
+  pw.Widget _summaryCell(String text, pw.Font font,
+      {pw.Alignment align = pw.Alignment.centerLeft, PdfColor? color}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.all(6),
+      child: pw.Container(
+        alignment: align,
+        child: pw.Text(
+          text,
+          style: pw.TextStyle(
+            font: font,
+            fontSize: 10,
+            color: color ?? PdfColors.black,
           ),
         ),
-      ],
+      ),
     );
   }
 

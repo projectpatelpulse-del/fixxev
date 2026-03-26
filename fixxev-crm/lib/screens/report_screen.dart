@@ -212,7 +212,7 @@ class _ReportScreenState extends State<ReportScreen>
     // 1. Define Headers based on Tab
     List<String> headers = [];
     if (idx == 0) { // Party
-      headers = ['Party Name', 'Orders', 'Total Revenue', 'Avg Value', 'Completed', 'Last Order'];
+      headers = ['Party Name', 'Orders', 'Total Order Value', 'Avg Value', 'Completed', 'Last Order'];
     } else if (idx == 1) { // Sales
       headers = ['Date', 'Invoice', 'Customer', 'Product', 'Qty', 'Price', 'Total', 'GST %', 'GST Amt', 'Pay Mode', 'Status'];
     } else if (idx == 2) { // Expense
@@ -538,7 +538,7 @@ class _ReportScreenState extends State<ReportScreen>
         // Summary Cards
         _SummaryRow(cards: [
           _CardData(
-            label: 'Total Revenue',
+            label: 'Total Order Value',
             value: _fmt(data['totalRevenue']),
             icon: Icons.currency_rupee_rounded,
             color: Colors.green.shade600,
@@ -552,7 +552,7 @@ class _ReportScreenState extends State<ReportScreen>
             sub: 'active parties',
           ),
           _CardData(
-            label: 'Avg Revenue / Party',
+            label: 'Avg Order Value / Party',
             value: _fmt(data['summary']?['avgRevenuePerParty']),
             icon: Icons.analytics_outlined,
             color: Colors.purple,
@@ -561,8 +561,8 @@ class _ReportScreenState extends State<ReportScreen>
         ]),
         const SizedBox(height: 20),
         _ReportTable(
-          title: 'Party-wise Revenue Breakdown',
-          columns: const ['Party Name', 'Orders', 'Total Revenue', 'Avg Value', 'Completed', 'Last Order'],
+          title: 'Party-wise Order Value Breakdown',
+          columns: const ['Party Name', 'Orders', 'Total Order Value', 'Avg Value', 'Completed', 'Last Order'],
           widths: const {0: 2.5, 1: 1.0, 2: 1.5, 3: 1.5, 4: 1.2, 5: 1.8},
           rows: rows.map<List<dynamic>>((r) => [
             r['customerName'] ?? '-',
@@ -839,7 +839,7 @@ class _ReportScreenState extends State<ReportScreen>
         const SizedBox(height: 16),
         _SummaryRow(cards: [
           _CardData(
-            label: 'Total Revenue',
+            label: 'Total Order Value',
             value: _fmt(data['totalRevenue']),
             icon: Icons.arrow_circle_up_outlined,
             color: Colors.green.shade600,

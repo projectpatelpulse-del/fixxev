@@ -1003,6 +1003,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final termsController = TextEditingController(
         text: invoiceDetails?['termsAndConditions'] ??
             'Thank you for doing business with us.');
+    final notesController = TextEditingController(
+        text: invoiceDetails?['notes'] ?? '');
 
     final items = (order['items'] as List<dynamic>?) ?? [];
     final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
@@ -1031,7 +1033,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ? customItems[idx]
           : null;
       return TextEditingController(
-          text: customItem?['taxPercent']?.toString() ?? '18');
+          text: customItem?['taxRate']?.toString() ??
+              customItem?['taxPercent']?.toString() ?? '18');
+    }).toList();
+
+    // GST or IGST per item
+    final taxTypeSelections = items.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final customItem = (customItems != null && customItems.length > idx)
+          ? customItems[idx]
+          : null;
+      final saved = customItem?['taxType']?.toString() ?? 'GST';
+      return (saved == 'IGST') ? 'IGST' : 'GST';
     }).toList();
 
     final qtyControllers = items.asMap().entries.map((entry) {
@@ -1349,6 +1362,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           icon: Icons.article_outlined,
                           maxLines: 4,
                         ),
+                        const SizedBox(height: 16),
+                        const Row(
+                          children: [
+                            Icon(Icons.notes_outlined,
+                                color: AppColors.primary, size: 18),
+                            SizedBox(width: 8),
+                            Text(
+                              'Notes',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: AppColors.textBlack,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildDialogField(
+                          controller: notesController,
+                          label: 'Notes (optional)',
+                          icon: Icons.edit_note_outlined,
+                          maxLines: 3,
+                        ),
                         const SizedBox(height: 20),
                         const Text(
                           'Invoice Settings',
@@ -1373,8 +1409,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               Expanded(
                                 child: _buildDialogField(
                                   controller: discountController,
-                                  label: 'Discount Amount',
-                                  icon: Icons.discount_outlined,
+                                  label: 'Discount (%)',
+                                  icon: Icons.percent,
                                   isNumber: true,
                                 ),
                               ),
@@ -1389,8 +1425,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           const SizedBox(height: 16),
                           _buildDialogField(
                             controller: discountController,
-                            label: 'Discount Amount',
-                            icon: Icons.discount_outlined,
+                            label: 'Discount (%)',
+                            icon: Icons.percent,
                             isNumber: true,
                           ),
                         ],
@@ -1578,6 +1614,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                 isNumber: true,
                                                 isCompact: true,
                                                 showIcon: false,
+                                                onChanged: (v) => setDialogState(() {}),
                                               ),
                                             ),
                                             const SizedBox(width: 12),
@@ -1591,14 +1628,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                 isNumber: true,
                                                 isCompact: true,
                                                 showIcon: false,
+                                                onChanged: (v) => setDialogState(() {}),
                                               ),
                                             ),
                                             const SizedBox(width: 12),
+                                            // Tax Type Dropdown
+                                            Container(
+                                              height: 48,
+                                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                                              decoration: BoxDecoration(
+                                                color: Colors.grey[50],
+                                                borderRadius: BorderRadius.circular(12),
+                                                border: Border.all(color: Colors.grey[300]!),
+                                              ),
+                                              child: DropdownButtonHideUnderline(
+                                                child: DropdownButton<String>(
+                                                  value: taxTypeSelections[index],
+                                                  isDense: true,
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.black87,
+                                                  ),
+                                                  items: const [
+                                                    DropdownMenuItem(value: 'GST', child: Text('GST')),
+                                                    DropdownMenuItem(value: 'IGST', child: Text('IGST')),
+                                                  ],
+                                                  onChanged: (val) {
+                                                    if (val != null) {
+                                                      setDialogState(() {
+                                                        taxTypeSelections[index] = val;
+                                                      });
+                                                    }
+                                                  },
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            // Tax Rate field
                                             Expanded(
                                               child: _buildDialogField(
-                                                controller:
-                                                    taxControllers[index],
-                                                label: 'Tax%',
+                                                controller: taxControllers[index],
+                                                label: '${taxTypeSelections[index]} %',
                                                 icon: Icons.percent,
                                                 isNumber: true,
                                                 isCompact: true,
@@ -1673,9 +1744,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       const SizedBox(width: 12),
                       ElevatedButton.icon(
                         onPressed: () async {
+                          // Validation
+                          for (int i = 0; i < items.length; i++) {
+                            final rate = double.tryParse(taxControllers[i].text);
+                            if (rate == null || rate <= 0) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Please enter a valid ${taxTypeSelections[i]}% for item ${i + 1}'),
+                                  backgroundColor: Colors.orange,
+                                ),
+                              );
+                              return;
+                            }
+                          }
+
                           final details = {
                             'invoiceNumber': invoiceIdController.text,
-                            'discountAmount':
+                            'discountPercentage':
                                 double.tryParse(discountController.text) ?? 0.0,
                             'name': nameController.text,
                             'designation': designationController.text,
@@ -1690,6 +1775,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             'ifscCode': ifscCodeController.text,
                             'accountName': accountNameController.text,
                             'termsAndConditions': termsController.text,
+                            'notes': notesController.text,
                             'accountDetails': [
                               if (bankNameController.text.isNotEmpty)
                                 'Bank Name: ${bankNameController.text}',
@@ -1710,9 +1796,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 'price': double.tryParse(
                                         priceControllers[idx].text) ??
                                     0.0,
-                                'taxPercent':
+                                'taxRate':
                                     double.tryParse(taxControllers[idx].text) ??
                                         18.0,
+                                'taxType': taxTypeSelections[idx],
                               };
                             }),
                           };
@@ -1778,6 +1865,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     taxPercents: taxControllers
                                         .map((c) => double.tryParse(c.text) ?? 18.0)
                                         .toList(),
+                                    taxTypes: List<String>.from(taxTypeSelections),
                                     customPrices: priceControllers
                                         .map((c) => double.tryParse(c.text) ?? 0.0)
                                         .toList(),
@@ -1803,6 +1891,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     sequenceNumber: sequenceNumber,
                                     templateUrl: selectedTemplateUrl,
                                     termsAndConditions: termsController.text,
+                                    notes: notesController.text,
                                   );
                                   if (context.mounted) Navigator.pop(ctx);
                                 } finally {
@@ -1844,6 +1933,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     taxPercents: taxControllers
                                         .map((c) => double.tryParse(c.text) ?? 18.0)
                                         .toList(),
+                                    taxTypes: List<String>.from(taxTypeSelections),
                                     customPrices: priceControllers
                                         .map((c) => double.tryParse(c.text) ?? 0.0)
                                         .toList(),
@@ -1869,6 +1959,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     sequenceNumber: sequenceNumber,
                                     templateUrl: selectedTemplateUrl,
                                     termsAndConditions: termsController.text,
+                                    notes: notesController.text,
                                   );
                                   if (context.mounted) Navigator.pop(ctx);
                                 } finally {
@@ -1911,6 +2002,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     taxPercents: taxControllers
                                         .map((c) => double.tryParse(c.text) ?? 18.0)
                                         .toList(),
+                                    taxTypes: List<String>.from(taxTypeSelections),
                                     customPrices: priceControllers
                                         .map((c) => double.tryParse(c.text) ?? 0.0)
                                         .toList(),
@@ -1935,6 +2027,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     invoiceNumber: invoiceIdController.text,
                                     sequenceNumber: sequenceNumber,
                                     templateUrl: selectedTemplateUrl,
+                                    termsAndConditions: termsController.text,
+                                    notes: notesController.text,
                                   );
                                   if (context.mounted) Navigator.pop(ctx);
                                 } finally {
@@ -1976,6 +2070,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? address,
       double discount = 0.0,
       List<double>? taxPercents,
+      List<String>? taxTypes,
       List<double>? customPrices,
       List<int>? customQuantities,
       List<String>? customHsnCodes,
@@ -1988,7 +2083,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? invoiceNumber,
       int? sequenceNumber,
       String? templateUrl,
-      String? termsAndConditions}) async {
+      String? termsAndConditions,
+      String? notes}) async {
     try {
       Uint8List? signatureBytes;
       if (_profileManager.profile != null &&
@@ -2018,6 +2114,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             'qty': 1,
             'total': '0.00',
             'taxPercent': 18.0,
+            'taxType': 'GST',
             'hsn': '-',
           };
         }
@@ -2034,6 +2131,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
         final itemTaxRate = (taxPercents != null && taxPercents.length > index)
             ? taxPercents[index]
             : 18.0;
+        final itemTaxType = (taxTypes != null && taxTypes.length > index)
+            ? taxTypes[index]
+            : 'GST';
         final itemTax = itemTotal * (itemTaxRate / 100);
         totalTax += itemTax;
 
@@ -2049,6 +2149,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           'qty': qty,
           'total': itemTotal.toStringAsFixed(2),
           'taxPercent': itemTaxRate,
+          'taxType': itemTaxType,
           'hsn': hsnCode,
         };
       });
@@ -2087,9 +2188,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 })
             .toList(),
         'subtotal': subtotal.toStringAsFixed(2),
-        'discount': discount.toStringAsFixed(2),
+        'discountPercentage': discount.toStringAsFixed(2),
         'tax': totalTax.toStringAsFixed(2),
-        'taxLabel': 'Total GST:',
+        'taxLabel': 'Total Tax:',
         'totalAmount': total.toStringAsFixed(2),
         'customerGst': customerGst,
         'placeOfSupply': (placeOfSupply != null && placeOfSupply.isNotEmpty)
@@ -2104,6 +2205,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'termsAndConditions': termsAndConditions?.isNotEmpty == true
             ? termsAndConditions
             : 'Thank you for doing business with us.',
+        'notes': notes ?? '',
       };
 
       final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData,
