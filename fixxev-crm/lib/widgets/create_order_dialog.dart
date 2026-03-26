@@ -60,6 +60,7 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
   final manualNameController = TextEditingController();
   final manualPriceController = TextEditingController();
   final manualQtyController = TextEditingController(text: '1');
+  final manualTaxController = TextEditingController(text: '0');
 
   List<dynamic> searchResults = [];
   bool isSearching = false;
@@ -687,6 +688,7 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                             ),
                             const SizedBox(height: 12),
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Expanded(
                                   flex: 3,
@@ -720,30 +722,88 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                IconButton(
-                                  onPressed: () {
-                                    if (manualNameController.text.isNotEmpty &&
-                                        manualPriceController.text.isNotEmpty &&
-                                        manualQtyController.text.isNotEmpty) {
-                                      setState(() {
-                                        selectedItems.add({
-                                          'name':
-                                              manualNameController.text.trim(),
-                                          'price': double.parse(
-                                              manualPriceController.text
-                                                  .trim()),
-                                          'quantity': int.parse(
-                                              manualQtyController.text.trim()),
-                                          'image': null,
-                                        });
-                                        manualNameController.clear();
-                                        manualPriceController.clear();
-                                        manualQtyController.text = '1';
-                                      });
-                                    }
-                                  },
-                                  icon: const Icon(Icons.add_box,
-                                      color: AppColors.secondary, size: 32),
+                                Expanded(
+                                  flex: 1,
+                                  child: _buildField(
+                                    controller: manualTaxController,
+                                    label: 'Tax %',
+                                    icon: Icons.percent,
+                                    isNumber: true,
+                                    onChanged: (v) => setState(() {}),
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 2),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        AppColors.secondary,
+                                        AppColors.secondary.withOpacity(0.8)
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.secondary.withOpacity(0.3),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(12),
+                                      onTap: () {
+                                        if (manualNameController.text.isNotEmpty &&
+                                            manualPriceController.text.isNotEmpty &&
+                                            manualQtyController.text.isNotEmpty) {
+                                          setState(() {
+                                            selectedItems.add({
+                                              'name':
+                                                  manualNameController.text.trim(),
+                                              'price': double.parse(
+                                                  manualPriceController.text
+                                                      .trim()),
+                                              'quantity': int.parse(
+                                                  manualQtyController.text.trim()),
+                                              'tax': double.tryParse(
+                                                      manualTaxController.text.trim()) ??
+                                                  0.0,
+                                              'image': null,
+                                            });
+                                            manualNameController.clear();
+                                            manualPriceController.clear();
+                                            manualQtyController.text = '1';
+                                            manualTaxController.text = '0';
+                                          });
+                                        }
+                                      },
+                                      child: const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                            horizontal: 16, vertical: 14),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.add,
+                                                color: Colors.white, size: 24),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Add',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 16,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),

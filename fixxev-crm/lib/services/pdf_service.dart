@@ -728,7 +728,10 @@ class PdfService {
                   pw.SizedBox(height: 15),
                   pw.Text('Terms And Conditions',
                       style: pw.TextStyle(font: fontBold, fontSize: 10)),
-                  pw.Text('Thank you for doing business with us.',
+                  pw.Text(
+                      data['termsAndConditions']?.toString().isNotEmpty == true
+                          ? data['termsAndConditions']
+                          : 'Thank you for doing business with us.',
                       style: pw.TextStyle(
                           font: font, fontSize: 10, color: textGray)),
                 ],

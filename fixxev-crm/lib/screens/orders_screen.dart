@@ -1000,6 +1000,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
         _getFormattedInvoiceNumber(order, sequenceNumber: sequenceNumber);
     final invoiceIdController = TextEditingController(
         text: invoiceDetails?['invoiceNumber'] ?? defaultInvoiceId);
+    final termsController = TextEditingController(
+        text: invoiceDetails?['termsAndConditions'] ??
+            'Thank you for doing business with us.');
 
     final items = (order['items'] as List<dynamic>?) ?? [];
     final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
@@ -1322,8 +1325,31 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             icon: Icons.code_outlined,
                           ),
                         ],
-                        // Removed Payment Details Section
-                        const SizedBox(height: 32),
+                        const SizedBox(height: 20),
+                        // Terms & Conditions
+                        const Row(
+                          children: [
+                            Icon(Icons.gavel_outlined,
+                                color: AppColors.primary, size: 18),
+                            SizedBox(width: 8),
+                            Text(
+                              'Terms & Conditions',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: AppColors.textBlack,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildDialogField(
+                          controller: termsController,
+                          label: 'Terms & Conditions',
+                          icon: Icons.article_outlined,
+                          maxLines: 4,
+                        ),
+                        const SizedBox(height: 20),
                         const Text(
                           'Invoice Settings',
                           style: TextStyle(
@@ -1663,6 +1689,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             'accountNumber': accountNumberController.text,
                             'ifscCode': ifscCodeController.text,
                             'accountName': accountNameController.text,
+                            'termsAndConditions': termsController.text,
                             'accountDetails': [
                               if (bankNameController.text.isNotEmpty)
                                 'Bank Name: ${bankNameController.text}',
@@ -1775,6 +1802,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     invoiceNumber: invoiceIdController.text,
                                     sequenceNumber: sequenceNumber,
                                     templateUrl: selectedTemplateUrl,
+                                    termsAndConditions: termsController.text,
                                   );
                                   if (context.mounted) Navigator.pop(ctx);
                                 } finally {
@@ -1840,6 +1868,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     invoiceNumber: invoiceIdController.text,
                                     sequenceNumber: sequenceNumber,
                                     templateUrl: selectedTemplateUrl,
+                                    termsAndConditions: termsController.text,
                                   );
                                   if (context.mounted) Navigator.pop(ctx);
                                 } finally {
@@ -1958,7 +1987,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? accountDetails,
       String? invoiceNumber,
       int? sequenceNumber,
-      String? templateUrl}) async {
+      String? templateUrl,
+      String? termsAndConditions}) async {
     try {
       Uint8List? signatureBytes;
       if (_profileManager.profile != null &&
@@ -2071,6 +2101,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'paymentTerms': paymentTerms,
         'declaration': declaration,
         'accountDetails': accountDetails,
+        'termsAndConditions': termsAndConditions?.isNotEmpty == true
+            ? termsAndConditions
+            : 'Thank you for doing business with us.',
       };
 
       final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData,
