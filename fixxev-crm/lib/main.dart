@@ -18,6 +18,10 @@ import 'screens/warehouse_management_screen.dart';
 import 'screens/stock_requests_screen.dart';
 import 'screens/purchase_screen.dart';
 import 'screens/parties_screen.dart';
+import 'screens/invoices/sales_invoice_screen.dart';
+import 'screens/invoices/expense_invoice_screen.dart';
+import 'screens/invoices/delivery_challan_screen.dart';
+import 'screens/invoices/bill_to_supply_screen.dart';
 
 import 'services/notification_manager.dart';
 import 'services/profile_manager.dart';
@@ -127,6 +131,26 @@ class MyApp extends StatelessWidget {
               title: 'FIXXEV - Parties',
               color: Colors.black,
               child: const PartiesScreen(),
+            ),
+        '/sales-invoices': (context) => Title(
+              title: 'FIXXEV - Sales Invoices',
+              color: Colors.black,
+              child: const SalesInvoiceScreen(),
+            ),
+        '/expense-invoices': (context) => Title(
+              title: 'FIXXEV - Expense Invoices',
+              color: Colors.black,
+              child: const ExpenseInvoiceScreen(),
+            ),
+        '/delivery-challans': (context) => Title(
+              title: 'FIXXEV - Delivery Challans',
+              color: Colors.black,
+              child: const DeliveryChallanScreen(),
+            ),
+        '/bill-to-supply': (context) => Title(
+              title: 'FIXXEV - Bill To Supply',
+              color: Colors.black,
+              child: const BillToSupplyScreen(),
             ),
       },
     );

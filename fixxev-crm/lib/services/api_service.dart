@@ -798,6 +798,75 @@ class ApiService {
     }
   }
 
+  // --- CRM Invoices ---
+  Future<List<dynamic>> getCRMInvoices({
+    String? type,
+    String? customerName,
+    String? invoiceId,
+    String? startDate,
+    String? endDate,
+    String? status,
+  }) async {
+    String url = '$baseUrl/crm-invoices';
+    List<String> params = [];
+    if (type != null) params.add('type=${Uri.encodeComponent(type)}');
+    if (customerName != null && customerName.isNotEmpty) params.add('customerName=${Uri.encodeComponent(customerName)}');
+    if (invoiceId != null && invoiceId.isNotEmpty) params.add('invoiceId=${Uri.encodeComponent(invoiceId)}');
+    if (startDate != null && startDate.isNotEmpty) params.add('startDate=${Uri.encodeComponent(startDate)}');
+    if (endDate != null && endDate.isNotEmpty) params.add('endDate=${Uri.encodeComponent(endDate)}');
+    if (status != null && status.isNotEmpty) params.add('status=${Uri.encodeComponent(status)}');
+    
+    if (params.isNotEmpty) {
+      url += '?${params.join('&')}';
+    }
+    
+    final response = await http.get(
+      Uri.parse(url),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load invoices');
+    }
+  }
+
+  Future<dynamic> createCRMInvoice(Map<String, dynamic> data) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/crm-invoices'),
+      headers: await _getHeaders(),
+      body: json.encode(data),
+    );
+    if (response.statusCode == 201) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to create invoice: ${response.body}');
+    }
+  }
+
+  Future<dynamic> updateCRMInvoice(String id, Map<String, dynamic> data) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/crm-invoices/$id'),
+      headers: await _getHeaders(),
+      body: json.encode(data),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to update invoice: ${response.body}');
+    }
+  }
+
+  Future<void> deleteCRMInvoice(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/crm-invoices/$id'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete invoice');
+    }
+  }
+
   Future<dynamic> updateParty(String id, Map<String, dynamic> partyData) async {
     final response = await http.put(
       Uri.parse('$baseUrl/parties/$id'),

@@ -40,7 +40,6 @@ class _ReportScreenState extends State<ReportScreen>
 
   // For Party/Warehouse tab
   dynamic _selectedParty;
-  List<dynamic> _allParties = [];
   List<dynamic> _allWarehouses = [];
   String? _selectedWarehouseId;
   bool _isWarehouseAdmin = false;
@@ -75,12 +74,11 @@ class _ReportScreenState extends State<ReportScreen>
 
     // Load parties and warehouses
     try {
-      final parties = await _apiService.getParties();
+      await _apiService.getParties();
       final warehouses = await _apiService.getWarehouses();
       if (mounted) {
         setState(() {
           _isWarehouseAdmin = userRole == 'warehouse_admin' || userWarehouseId != null;
-          _allParties = parties;
           // Don't auto-select a party, default to null (All Parties)
           _selectedParty = null;
           _allWarehouses = warehouses;
@@ -770,7 +768,6 @@ class _ReportScreenState extends State<ReportScreen>
     final profit = (data['profit'] as num? ?? 0).toDouble();
     final isProfit = profit >= 0;
     final profitMargin = (data['profitMargin'] as num? ?? 0).toDouble();
-    final isMobile = Responsive.isMobile(context);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Big P&L highlight card
