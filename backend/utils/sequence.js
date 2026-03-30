@@ -13,4 +13,9 @@ const getNextSequence = async (prefix) => {
     return sequence.seq;
 };
 
-module.exports = { getNextSequence };
+const peekNextSequence = async (prefix) => {
+    const sequence = await Sequence.findOne({ id: prefix });
+    return (sequence ? sequence.seq : 0) + 1;
+};
+
+module.exports = { getNextSequence, peekNextSequence };

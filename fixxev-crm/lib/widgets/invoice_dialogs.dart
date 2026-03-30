@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
+import '../services/api_service.dart';
 
 class InvoiceDialogs {
   static void showSalesInvoiceDialog({
@@ -347,20 +348,39 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
   final _vendorNameController = TextEditingController();
   final _categoryController = TextEditingController();
   final _amountController = TextEditingController();
+  final _referenceIdController = TextEditingController();
+  final _notesController = TextEditingController();
+  
   String _paymentStatus = 'Pending';
+  String _paymentMethod = 'Others';
   DateTime _selectedDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     if (widget.invoice != null) {
-      _vendorNameController.text = widget.invoice!['vendorName'] ?? '';
-      _categoryController.text = widget.invoice!['category'] ?? '';
-      _amountController.text = widget.invoice!['totalAmount']?.toString() ?? '';
-      _paymentStatus = widget.invoice!['paymentStatus'] ?? 'Pending';
-      _selectedDate = widget.invoice!['date'] != null 
-          ? DateTime.parse(widget.invoice!['date'].toString()) 
+      final inv = widget.invoice!;
+      _vendorNameController.text = inv['vendorName'] ?? '';
+      _categoryController.text = inv['category'] ?? '';
+      _amountController.text = inv['totalAmount']?.toString() ?? '';
+      _referenceIdController.text = inv['referenceId'] ?? '';
+      _notesController.text = inv['notes'] ?? '';
+      _paymentStatus = inv['paymentStatus'] ?? 'Pending';
+      _paymentMethod = inv['paymentMethod'] ?? 'Others';
+      _selectedDate = inv['date'] != null 
+          ? DateTime.parse(inv['date'].toString()) 
           : DateTime.now();
+    } else {
+      _fetchNextId();
+    }
+  }
+
+  Future<void> _fetchNextId() async {
+    try {
+      final nextId = await ApiService().getNextCRMInvoiceId('Expense');
+      setState(() => _referenceIdController.text = nextId);
+    } catch (e) {
+      debugPrint('Error fetching next ID: $e');
     }
   }
 
@@ -369,95 +389,195 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 600,
+        width: 700,
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    widget.invoice == null ? 'Create Expense Invoice' : 'Edit Expense Invoice',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                ],
-              ),
-              const Divider(),
-              const SizedBox(height: 16),
-              _buildTextField(
-                controller: _vendorNameController,
-                label: 'Vendor Name',
-                validator: (v) => v!.isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _categoryController,
-                      label: 'Category',
-                      validator: (v) => v!.isEmpty ? 'Required' : null,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      widget.invoice == null ? 'Create Expense Invoice' : 'Edit Expense Invoice',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _amountController,
-                      label: 'Amount',
-                      keyboardType: TextInputType.number,
-                      validator: (v) => v!.isEmpty ? 'Required' : null,
+                    IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+                  ],
+                ),
+                const Divider(),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: _buildTextField(
+                        controller: _vendorNameController,
+                        label: 'Vendor Name',
+                        validator: (v) => v!.isEmpty ? 'Required' : null,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text('Payment Status', style: TextStyle(fontWeight: FontWeight.bold)),
-              Row(
-                children: [
-                  Radio<String>(
-                    value: 'Paid',
-                    groupValue: _paymentStatus,
-                    onChanged: (v) => setState(() => _paymentStatus = v!),
-                  ),
-                  const Text('Paid'),
-                  Radio<String>(
-                    value: 'Pending',
-                    groupValue: _paymentStatus,
-                    onChanged: (v) => setState(() => _paymentStatus = v!),
-                  ),
-                  const Text('Pending'),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-                  const SizedBox(width: 16),
-                  ElevatedButton(
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        widget.onSave({
-                          'vendorName': _vendorNameController.text,
-                          'category': _categoryController.text,
-                          'totalAmount': double.tryParse(_amountController.text) ?? 0.0,
-                          'paymentStatus': _paymentStatus,
-                          'date': _selectedDate.toIso8601String(),
-                        });
-                        Navigator.pop(context);
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                    child: const Text('Save Expense', style: TextStyle(color: Colors.white)),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 1,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Date', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          InkWell(
+                            onTap: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: _selectedDate,
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2100),
+                              );
+                              if (picked != null) setState(() => _selectedDate = picked);
+                            },
+                            child: Container(
+                              height: 40,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.grey.shade400),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.calendar_today, size: 14, color: AppColors.primary),
+                                  const SizedBox(width: 8),
+                                  Text("${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}", style: const TextStyle(fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _categoryController,
+                        label: 'Category',
+                        validator: (v) => v!.isEmpty ? 'Required' : null,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _amountController,
+                        label: 'Amount',
+                        keyboardType: TextInputType.number,
+                        validator: (v) => v!.isEmpty ? 'Required' : null,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Payment Method', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          Container(
+                            height: 40,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade400),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _paymentMethod,
+                                isExpanded: true,
+                                style: const TextStyle(fontSize: 13, color: Colors.black),
+                                items: ['Cash', 'Bank Transfer', 'Online/UPI', 'Card', 'Others']
+                                    .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                                    .toList(),
+                                onChanged: (v) => setState(() => _paymentMethod = v!),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _referenceIdController,
+                        label: 'Reference / Receipt ID',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _buildTextField(
+                  controller: _notesController,
+                  label: 'Notes / Description',
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                const Text('Payment Status', style: TextStyle(fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    Radio<String>(
+                      value: 'Paid',
+                      groupValue: _paymentStatus,
+                      onChanged: (v) => setState(() => _paymentStatus = v!),
+                    ),
+                    const Text('Paid'),
+                    Radio<String>(
+                      value: 'Pending',
+                      groupValue: _paymentStatus,
+                      onChanged: (v) => setState(() => _paymentStatus = v!),
+                    ),
+                    const Text('Pending'),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+                    const SizedBox(width: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        if (_formKey.currentState!.validate()) {
+                          widget.onSave({
+                            'vendorName': _vendorNameController.text,
+                            'category': _categoryController.text,
+                            'totalAmount': double.tryParse(_amountController.text) ?? 0.0,
+                            'paymentStatus': _paymentStatus,
+                            'paymentMethod': _paymentMethod,
+                            'referenceId': _referenceIdController.text,
+                            'invoiceId': _referenceIdController.text,
+                            'notes': _notesController.text,
+                            'date': _selectedDate.toIso8601String(),
+                          });
+                          Navigator.pop(context);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Save Expense', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -468,17 +588,29 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
     required TextEditingController controller,
     required String label,
     TextInputType keyboardType = TextInputType.text,
+    int maxLines = 1,
     String? Function(String?)? validator,
   }) {
-    return TextFormField(
-      controller: controller,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      ),
-      keyboardType: keyboardType,
-      validator: validator,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            isDense: true,
+            hintText: 'Enter $label',
+            hintStyle: TextStyle(fontSize: 13, color: Colors.grey.shade400),
+          ),
+          style: const TextStyle(fontSize: 13),
+          keyboardType: keyboardType,
+          validator: validator,
+        ),
+      ],
     );
   }
 }

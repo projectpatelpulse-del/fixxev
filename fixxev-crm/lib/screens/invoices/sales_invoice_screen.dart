@@ -4,7 +4,12 @@ import '../../widgets/dashboard_header.dart';
 import '../../widgets/responsive.dart';
 import '../../constants/colors.dart';
 import '../../widgets/invoice_dialogs.dart';
+import '../../widgets/bill_of_supply_dialog.dart';
+import '../../services/pdf_service.dart';
+import 'package:printing/printing.dart';
+import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
+import 'add_delivery_challan_screen.dart';
 
 class SalesInvoiceScreen extends StatefulWidget {
   const SalesInvoiceScreen({super.key});
@@ -394,9 +399,12 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
       DataCell(Text(amount)),
       DataCell(Text(status, style: TextStyle(color: statusColor, fontWeight: FontWeight.bold))),
       DataCell(Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
+          // View
           IconButton(
-            icon: const Icon(Icons.visibility_outlined, size: 20, color: AppColors.primary),
+            icon: const Icon(Icons.visibility_outlined, size: 18, color: AppColors.primary),
+            tooltip: 'View',
             onPressed: () {
               InvoiceDialogs.showSalesInvoiceDialog(
                 context: context,
@@ -406,8 +414,28 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
               );
             },
           ),
+          // Download PDF
           IconButton(
-            icon: const Icon(Icons.edit_outlined, size: 20, color: Colors.blue),
+            icon: const Icon(Icons.receipt_long_outlined, size: 18, color: Colors.teal),
+            tooltip: 'Download Invoice PDF',
+            onPressed: () => _downloadInvoicePdf(invoice),
+          ),
+          // Generate Bill of Supply
+          IconButton(
+            icon: const Icon(Icons.description_outlined, size: 18, color: Colors.deepPurple),
+            tooltip: 'Generate Bill of Supply',
+            onPressed: () => _generateBillOfSupply(invoice),
+          ),
+          // Generate Delivery Challan
+          IconButton(
+            icon: const Icon(Icons.local_shipping_outlined, size: 18, color: Color(0xFFFFA500)),
+            tooltip: 'Generate Delivery Challan',
+            onPressed: () => _generateDeliveryChallan(invoice),
+          ),
+          // Edit
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, size: 18, color: Colors.blue),
+            tooltip: 'Edit',
             onPressed: () {
               if (invoice['isOrder'] == true) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -431,8 +459,10 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
               );
             },
           ),
+          // Delete
           IconButton(
-            icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.error),
+            icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+            tooltip: 'Delete',
             onPressed: () async {
               if (invoice['isOrder'] == true) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -471,4 +501,121 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
     ]);
   }
 
+  Future<void> _downloadInvoicePdf(Map<String, dynamic> invoice) async {
+    if (invoice['isOrder'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Regular orders must be downloaded in the Orders section.')),
+      );
+      return;
+    }
+
+    try {
+      final items = (invoice['items'] as List<dynamic>?) ?? [];
+      double subtotal = 0;
+      
+      final pdfItems = items.map((item) {
+        final price = double.tryParse(item['price']?.toString() ?? '0') ?? 0.0;
+        final qty = (item['quantity'] as num?)?.toInt() ?? 1;
+        subtotal += (price * qty);
+        
+        return {
+          'name': item['name'] ?? 'Item',
+          'description': item['description'] ?? '',
+          'price': price.toStringAsFixed(2),
+          'qty': qty,
+          'total': (price * qty).toStringAsFixed(2),
+          'taxPercent': 0.0,
+          'taxType': 'GST',
+          'hsn': item['hsn'] ?? '-',
+        };
+      }).toList();
+
+      final totalAmount = invoice['totalAmount'] ?? subtotal;
+
+      final invoiceData = {
+        'currency': '₹',
+        'invoiceNumber': invoice['displayInvoiceNo'] ?? invoice['invoiceId'] ?? 'N/A',
+        'date': invoice['date'] != null 
+            ? DateTime.parse(invoice['date'].toString()).toString().split(' ')[0].split('-').reversed.join('-')
+            : DateFormat('dd-MM-yyyy').format(DateTime.now()),
+        'customerName': invoice['customerName'] ?? invoice['clientName'] ?? 'Customer',
+        'customerTitle': '',
+        'customerAddress': invoice['billingAddress'] ?? 'No Address Provided',
+        'customerState': '',
+        'customerEmail': invoice['customerEmail'] ?? 'customer@email.com',
+        'customerPhone': invoice['customerPhone'] ?? '+91 0000000000',
+        'supplierName': 'Fixxev technologies Pvt Ltd',
+        'supplierEmail': 'Sales@fixxev.in',
+        'supplierPhone': '9311081137',
+        'items': pdfItems,
+        'subtotal': subtotal.toStringAsFixed(2),
+        'discountPercentage': '0.00',
+        'tax': '0.00',
+        'taxLabel': 'Total Tax:',
+        'totalAmount': totalAmount.toString(),
+        'placeOfSupply': '',
+        'termsAndConditions': 'Thank you for doing business with us.',
+        'notes': invoice['notes'] ?? '',
+      };
+
+      final pdfBytes = await PdfService().generatePurchaseInvoice(invoiceData, title: 'INVOICE');
+      await Printing.layoutPdf(
+        onLayout: (format) async => pdfBytes,
+        name: 'INVOICE-${invoiceData['invoiceNumber']}.pdf',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to generate PDF: $e')),
+        );
+      }
+    }
+  }
+
+  void _generateBillOfSupply(Map<String, dynamic> invoice) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => BillOfSupplyDialog(
+        order: invoice,
+        onSave: (data) async {
+          try {
+            await _apiService.createBillOfSupply(data);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Bill of Supply created successfully! View it in Invoices → Bill To Supply.'),
+                  backgroundColor: Colors.green,
+                  duration: Duration(seconds: 4),
+                ),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Failed to create Bill of Supply: $e'), backgroundColor: Colors.red),
+              );
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  void _generateDeliveryChallan(Map<String, dynamic> invoice) {
+    showDialog(
+      context: context,
+      builder: (context) => AddDeliveryChallanDialog(order: invoice),
+    ).then((saved) {
+      if (saved == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Delivery Challan created successfully! View it in Invoices → Delivery Challan.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    });
+  }
 }
+

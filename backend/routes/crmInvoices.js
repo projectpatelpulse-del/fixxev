@@ -1,10 +1,40 @@
 const express = require('express');
 const router = express.Router();
-const { getNextSequence } = require('../utils/sequence');
+const { getNextSequence, peekNextSequence } = require('../utils/sequence');
 const Order = require('../models/Order');
 const CRMInvoice = require('../models/CRMInvoice');
 const auth = require('../middleware/auth');
 
+
+// Get next ID for a type
+router.get('/next-id', auth, async (req, res) => {
+    try {
+        const { type } = req.query;
+        if (!type) return res.status(400).json({ message: 'Type required' });
+
+        const now = new Date();
+        const year = now.getFullYear() % 100;
+        const nextYear = (year + 1) % 100;
+        const fyStr = now.getMonth() >= 3 ? 
+            `${year.toString().padStart(2, '0')}${nextYear.toString().padStart(2, '0')}` : 
+            `${(year-1).toString().padStart(2, '0')}${year.toString().padStart(2, '0')}`;
+        
+        const seqKey = `${type}-invoice-${fyStr}`;
+        const seq = await peekNextSequence(seqKey);
+        
+        let id;
+        if (type === 'Sales') {
+            id = `FIXX/${fyStr}/${String(seq).padStart(3, '0')}`;
+        } else {
+            const typePrefix = type === 'Expense' ? 'EXP-' :
+                           type === 'Delivery Challan' ? 'CH-' : 'BILL-';
+            id = `${typePrefix}${String(seq).padStart(3, '0')}`;
+        }
+        res.json({ nextId: id });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+});
 
 // Create new invoice
 router.post('/', auth, async (req, res) => {
@@ -76,8 +106,8 @@ router.get('/', auth, async (req, res) => {
 
         let results = await CRMInvoice.find(query).sort({ createdAt: -1 });
         
-        // If type is Sales, also include regular Customer Orders
-        if (type === 'Sales') {
+        // If type is Sales or Delivery Challan, also include regular Customer Orders
+        if (type === 'Sales' || type === 'Delivery Challan') {
             let orderQuery = { type: 'Customer' };
             if (customerName) orderQuery.customerName = { $regex: customerName, $options: 'i' };
             if (status) orderQuery.status = status;
@@ -100,7 +130,7 @@ router.get('/', auth, async (req, res) => {
                 }
             }
 
-            const orders = await Order.find(orderQuery).sort({ createdAt: -1 });
+            const orders = await Order.find(orderQuery).sort({ createdAt: 1 });
 
             const now = new Date();
             const year = now.getFullYear() % 100;
@@ -111,24 +141,40 @@ router.get('/', auth, async (req, res) => {
 
             const orderInvoices = await Promise.all(orders.map(async (o) => {
                 const details = o.invoiceDetails?.get('Proforma Invoice') || {};
-                let invoiceNo = details?.invoiceNumber;
+                const challanDetails = o.invoiceDetails?.get('Delivery Challan') || {};
                 
-                // If NO invoice number and we're looking at Sales list, assign one permanently!
-                if (!invoiceNo) {
-                    const seqKey = `Sales-invoice-${fyStr}`;
-                    const seq = await getNextSequence(seqKey);
-                    invoiceNo = `FIXX/${fyStr}/${String(seq).padStart(3, '0')}`;
-                    
-                    // SAVE IT BACK TO THE DB
-                    const newDetails = { ...details, invoiceNumber: invoiceNo };
-                    await Order.updateOne(
-                        { _id: o._id },
-                        { $set: { [`invoiceDetails.Proforma Invoice`]: newDetails } }
-                    );
+                let invoiceNo;
+                if (type === 'Sales') {
+                    invoiceNo = details?.invoiceNumber;
+                    if (!invoiceNo) {
+                        const seqKey = `Sales-invoice-${fyStr}`;
+                        const seq = await getNextSequence(seqKey);
+                        invoiceNo = `FIXX/${fyStr}/${String(seq).padStart(3, '0')}`;
+                        
+                        const newDetails = { ...details, invoiceNumber: invoiceNo };
+                        await Order.updateOne(
+                            { _id: o._id },
+                            { $set: { [`invoiceDetails.Proforma Invoice`]: newDetails } }
+                        );
+                    }
+                } else {
+                    // Delivery Challan type
+                    invoiceNo = challanDetails?.invoiceNumber;
+                    if (!invoiceNo) {
+                        const seqKey = `Delivery Challan-invoice-${fyStr}`;
+                        const seq = await getNextSequence(seqKey);
+                        invoiceNo = `CH-${String(seq).padStart(3, '0')}`;
+                        
+                        const newChallanDetails = { ...challanDetails, invoiceNumber: invoiceNo };
+                        await Order.updateOne(
+                            { _id: o._id },
+                            { $set: { [`invoiceDetails.Delivery Challan`]: newChallanDetails } }
+                        );
+                    }
                 }
                 
                 let calculatedTotal = 0;
-                if (details?.customItems?.length > 0) {
+                if (type === 'Sales' && details?.customItems?.length > 0) {
                     const subtotal = details.customItems.reduce((sum, item) => {
                         const itemBase = (item.price || 0) * (item.quantity || 0);
                         const tax = itemBase * ((item.taxPercent || 18) / 100);
@@ -152,12 +198,12 @@ router.get('/', auth, async (req, res) => {
                     paymentStatus: o.paymentStatus,
                     status: o.status,
                     date: o.createdAt,
-                    type: 'Sales',
+                    type: type,
                     isOrder: true
                 };
             }));
             
-            // Filter orders by invoiceId specifically (since it might have newly been assigned)
+            // Filter orders by invoiceId specifically
             let filteredOrderInvoices = orderInvoices;
             if (invoiceId) {
                 const regex = new RegExp(invoiceId, 'i');
@@ -166,7 +212,15 @@ router.get('/', auth, async (req, res) => {
                 );
             }
             
-            results = [...results, ...filteredOrderInvoices].sort((a, b) => new Date(b.date) - new Date(a.date));
+            results = [...results, ...filteredOrderInvoices].sort((a, b) => {
+                const order = (type === 'Delivery Challan' ? 1 : -1);
+                const dateDiff = new Date(a.date) - new Date(b.date);
+                if (dateDiff !== 0) return order * dateDiff;
+                
+                const idA = parseInt(String(a.displayInvoiceNo || a.invoiceId).split('-').pop() || '0');
+                const idB = parseInt(String(b.displayInvoiceNo || b.invoiceId).split('-').pop() || '0');
+                return order * (idA - idB);
+            });
         }
 
         res.json(results);

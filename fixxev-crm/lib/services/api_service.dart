@@ -5,23 +5,8 @@ import 'package:flutter/foundation.dart';
 
 class ApiService {
   static String get baseUrl {
-    const envUrl = String.fromEnvironment('API_URL');
-    if (envUrl.isNotEmpty) return envUrl;
-
-    // Check if we are running on the actual domain even in debug mode
-    if (kIsWeb) {
-      final host = Uri.base.host;
-      if (host.contains('fixxev.in') || host.contains('vercel.app')) {
-        return 'https://api.fixxev.in/api';
-      }
-    }
-
-    if (kDebugMode) {
-      // Use localhost for local development if running backend locally
-      return 'http://localhost:5001/api';
-    }
-
-    return 'https://api.fixxev.in/api';
+    // Forcing local for now to ensure we hit the local server with my changes
+    return 'http://localhost:5001/api';
   }
 
   static String getImageUrl(String? imagePath) {
@@ -816,18 +801,25 @@ class ApiService {
     if (endDate != null && endDate.isNotEmpty) params.add('endDate=${Uri.encodeComponent(endDate)}');
     if (status != null && status.isNotEmpty) params.add('status=${Uri.encodeComponent(status)}');
     
-    if (params.isNotEmpty) {
-      url += '?${params.join('&')}';
-    }
-    
-    final response = await http.get(
-      Uri.parse(url),
-      headers: await _getHeaders(),
-    );
+    if (params.isNotEmpty) url += '?${params.join('&')}';
+
+    final response = await http.get(Uri.parse(url), headers: await _getHeaders());
     if (response.statusCode == 200) {
       return json.decode(response.body);
     } else {
       throw Exception('Failed to load invoices');
+    }
+  }
+
+  Future<String> getNextCRMInvoiceId(String type) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/crm-invoices/next-id?type=$type'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body)['nextId'];
+    } else {
+      throw Exception('Failed to get next ID');
     }
   }
 
@@ -948,5 +940,68 @@ class ApiService {
       url += '?templateId=$templateId';
     }
     return url;
+  }
+
+  // --- Bill Of Supply ---
+  Future<List<dynamic>> getBillsOfSupply({
+    String? partyName,
+    String? billId,
+    String? startDate,
+    String? endDate,
+    String? status,
+    String? supplyPlace,
+  }) async {
+    String url = '$baseUrl/bill-of-supply';
+    List<String> params = [];
+    if (partyName != null && partyName.isNotEmpty) params.add('partyName=${Uri.encodeComponent(partyName)}');
+    if (billId != null && billId.isNotEmpty) params.add('billId=${Uri.encodeComponent(billId)}');
+    if (startDate != null && startDate.isNotEmpty) params.add('startDate=${Uri.encodeComponent(startDate)}');
+    if (endDate != null && endDate.isNotEmpty) params.add('endDate=${Uri.encodeComponent(endDate)}');
+    if (status != null && status.isNotEmpty) params.add('status=${Uri.encodeComponent(status)}');
+    if (supplyPlace != null && supplyPlace.isNotEmpty) params.add('supplyPlace=${Uri.encodeComponent(supplyPlace)}');
+    if (params.isNotEmpty) url += '?${params.join('&')}';
+
+    final response = await http.get(Uri.parse(url), headers: await _getHeaders());
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to load bills of supply');
+    }
+  }
+
+  Future<dynamic> createBillOfSupply(Map<String, dynamic> data) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/bill-of-supply'),
+      headers: await _getHeaders(),
+      body: json.encode(data),
+    );
+    if (response.statusCode == 201) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to create bill of supply: ${response.body}');
+    }
+  }
+
+  Future<dynamic> updateBillOfSupply(String id, Map<String, dynamic> data) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/bill-of-supply/$id'),
+      headers: await _getHeaders(),
+      body: json.encode(data),
+    );
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    } else {
+      throw Exception('Failed to update bill of supply: ${response.body}');
+    }
+  }
+
+  Future<void> deleteBillOfSupply(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/bill-of-supply/$id'),
+      headers: await _getHeaders(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete bill of supply');
+    }
   }
 }

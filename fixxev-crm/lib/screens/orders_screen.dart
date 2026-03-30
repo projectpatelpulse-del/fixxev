@@ -12,6 +12,7 @@ import '../services/pdf_service.dart';
 import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/order_dialogs.dart';
+import 'invoices/add_delivery_challan_screen.dart';
 import '../widgets/create_order_dialog.dart';
 import '../services/profile_manager.dart';
 import '../services/notification_manager.dart';
@@ -2227,11 +2228,30 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
+  void _generateDeliveryChallan(Map<String, dynamic> order) {
+    showDialog(
+      context: context,
+      builder: (context) => AddDeliveryChallanDialog(order: order),
+    ).then((saved) {
+      if (saved == true) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Delivery Challan created successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    });
+  }
+
   void _showOrderDetail(Map<String, dynamic> order) {
     OrderDialogs.showOrderDetail(
       context: context,
       order: order,
-      onUpdateStatus: (ord, status) => _updateStatus(ord, status),
+      onGenerateChallan: (o) => _generateDeliveryChallan(o),
+      onUpdateStatus: (o, s) => _updateStatus(o, s),
     );
   }
 
@@ -2955,7 +2975,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         color: AppColors.primary,
                         onTap: () => _showOrderDetail(order),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
+                      // Generate Delivery Challan
+                      _ActionIconButton(
+                        icon: Icons.local_shipping_outlined,
+                        tooltip: 'Generate Delivery Challan',
+                        color: const Color(0xFFFFA500),
+                        onTap: () => _generateDeliveryChallan(order),
+                      ),
+                      const SizedBox(width: 4),
                       // Download Proforma
                       _ActionIconButton(
                         icon: Icons.description_outlined,
@@ -2965,7 +2993,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             invoiceType: 'Proforma Invoice',
                             sequenceNumber: slNo),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
                       // Download Invoice (locked until Payment Received)
                       _ActionIconButton(
                         icon: Icons.receipt_long_outlined,
@@ -2978,10 +3006,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             invoiceType: 'Purchase Invoice',
                             sequenceNumber: slNo),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
                       // Quick Status Update dropdown
                       _buildStatusDropdown(order),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
                       // Assign Warehouse (super_admin only)
                       if (_role == 'super_admin')
                         _ActionIconButton(
@@ -3419,7 +3447,7 @@ class _ActionIconButton extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Container(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: Colors.grey.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
@@ -3450,7 +3478,7 @@ class _ActionIconButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: color.withOpacity(0.08),
             borderRadius: BorderRadius.circular(8),
