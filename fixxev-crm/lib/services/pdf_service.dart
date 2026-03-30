@@ -15,6 +15,342 @@ class PdfService {
   static const PdfColor templateNavy = PdfColor.fromInt(0xFF1A1F36);
   static const PdfColor textGray = PdfColor.fromInt(0xFF666666);
   static const PdfColor textBlack = PdfColor.fromInt(0xFF333333);
+  static const PdfColor bloodRed = PdfColor.fromInt(0xFFC0392B);
+
+  Future<Uint8List> generateDeliveryChallan(Map<String, dynamic> data) async {
+    final pdf = pw.Document();
+    
+    // Load logo
+    pw.ImageProvider? logo;
+    try {
+      final logoData = await rootBundle.load('assets/images/logo.png');
+      logo = pw.MemoryImage(logoData.buffer.asUint8List());
+    } catch (_) {}
+
+    pw.Font font;
+    pw.Font fontBold;
+    try {
+      font = await PdfGoogleFonts.poppinsRegular();
+      fontBold = await PdfGoogleFonts.poppinsBold();
+    } catch (_) {
+      font = pw.Font.helvetica();
+      fontBold = pw.Font.helveticaBold();
+    }
+
+    // Mapping keys to match Purchase Invoice helpers
+    final mappedData = {
+      ...data,
+      'invoiceNumber': data['invoiceId'],
+      'customerAddress': data['shippingAddress'],
+      'totalAmount': data['totalAmount']?.toString() ?? '0',
+    };
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(32),
+        ),
+        footer: (pw.Context context) {
+          return pw.Container(
+            alignment: pw.Alignment.centerLeft,
+            margin: const pw.EdgeInsets.only(top: 20),
+            child: pw.Text(
+              'www.fixxev.in',
+              style: pw.TextStyle(font: fontBold, fontSize: 10, color: primaryPurple),
+            ),
+          );
+        },
+        build: (pw.Context context) {
+          return [
+            _buildTopHeader(logo, mappedData, font, fontBold),
+            pw.SizedBox(height: 10),
+            _buildCenteredTitle('Delivery Challan', fontBold),
+            pw.SizedBox(height: 20),
+            _buildChallanInfoSection(mappedData, font, fontBold),
+            pw.SizedBox(height: 15),
+            _buildLogisticsSection(mappedData, font, fontBold),
+            pw.SizedBox(height: 20),
+            _buildChallanItemsTable(mappedData['items'] ?? [], font, fontBold),
+            pw.SizedBox(height: 20),
+            _buildChallanFooter(mappedData, font, fontBold),
+          ];
+        },
+      ),
+    );
+
+    return pdf.save();
+  }
+
+
+  Future<Uint8List> generateBillOfSupply(Map<String, dynamic> data, {Uint8List? signatureImage}) async {
+    final pdf = pw.Document();
+
+    // Load logo
+    pw.ImageProvider? logo;
+    try {
+      final logoData = await rootBundle.load('assets/images/logo.png');
+      logo = pw.MemoryImage(logoData.buffer.asUint8List());
+    } catch (_) {}
+
+    // Fonts
+    pw.Font font;
+    pw.Font fontBold;
+    try {
+      font = await PdfGoogleFonts.poppinsRegular();
+      fontBold = await PdfGoogleFonts.poppinsBold();
+    } catch (_) {
+      font = pw.Font.helvetica();
+      fontBold = pw.Font.helveticaBold();
+    }
+
+    pw.ImageProvider? signature;
+    if (signatureImage != null && signatureImage.isNotEmpty) {
+      try { signature = pw.MemoryImage(signatureImage); } catch (_) {}
+    }
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(32),
+        ),
+        build: (pw.Context context) {
+          return [
+            // Centered Red Title
+            pw.Center(
+              child: pw.Text(
+                'BILL OF SUPPLY',
+                style: pw.TextStyle(font: fontBold, fontSize: 22, color: bloodRed),
+              ),
+            ),
+            pw.SizedBox(height: 20),
+
+            // Company Header
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Row(
+                  children: [
+                    if (logo != null) ...[
+                      pw.Image(logo, width: 60, height: 60),
+                      pw.SizedBox(width: 15),
+                    ],
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text('Fixx Ev technologies Pvt Ltd', style: pw.TextStyle(font: fontBold, fontSize: 13, color: bloodRed)),
+                        pw.Text('704 , 7th Floor Palm Court Sector 16 ,', style: pw.TextStyle(font: font, fontSize: 9)),
+                        pw.Text('MG Road Gurugram , Haryana 122001', style: pw.TextStyle(font: font, fontSize: 9)),
+                      ],
+                    ),
+                  ],
+                ),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    _bosDetailRow('GSTIN', '06AAGCF6995G1Z7', font, fontBold),
+                    _bosDetailRow('State', '06-Haryana', font, fontBold),
+                    _bosDetailRow('PAN', 'AAGCF6995G', font, fontBold),
+                    pw.SizedBox(height: 5),
+                    _bosDetailRow('Bill Date', data['date'] ?? '-', font, fontBold),
+                    _bosDetailRow('Bill No.', data['billId'] ?? '-', font, fontBold),
+                    _bosDetailRow('Reference No.', data['orderId'] ?? '-', font, fontBold),
+                  ],
+                ),
+              ],
+            ),
+            pw.Divider(thickness: 1, color: PdfColors.grey300),
+            pw.SizedBox(height: 10),
+
+            // Party Details Row
+            pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Expanded(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('Customer Name', style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                      pw.Text(data['partyName'] ?? '-', style: pw.TextStyle(font: font, fontSize: 10)),
+                      pw.SizedBox(height: 10),
+                      pw.Text('Customer GSTIN', style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                      pw.Text(data['gstNumber'] ?? '-', style: pw.TextStyle(font: font, fontSize: 10)),
+                    ],
+                  ),
+                ),
+                pw.Expanded(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('Billing Address', style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                      pw.Text(data['billingAddress'] ?? '-', style: pw.TextStyle(font: font, fontSize: 10), maxLines: 3),
+                    ],
+                  ),
+                ),
+                pw.Expanded(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('Shipping Address', style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                      pw.Text(data['shippingAddress'] ?? '-', style: pw.TextStyle(font: font, fontSize: 10), maxLines: 3),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 10),
+            pw.Divider(thickness: 0.5, color: bloodRed),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                _bosDetailRow('Place of Supply', data['supplyPlace'] ?? '-', font, fontBold),
+                _bosDetailRow('Due Date', data['terms'] ?? '-', font, fontBold),
+              ],
+            ),
+            pw.SizedBox(height: 15),
+
+            // Items Table
+            _buildBOSItemsTable(data['items'] ?? [], font, fontBold),
+            pw.SizedBox(height: 20),
+
+            // Totals
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.end,
+              children: [
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text('Total Value', style: pw.TextStyle(font: font, fontSize: 14)),
+                    pw.Text('₹ ${data['totalAmount']?.toStringAsFixed(2) ?? '0.00'}', 
+                        style: pw.TextStyle(font: fontBold, fontSize: 18)),
+                    pw.SizedBox(height: 5),
+                    pw.Text('Total Amount (in words):', style: pw.TextStyle(font: font, fontSize: 10, color: PdfColors.grey700)),
+                    pw.Text(_amountToWords(double.tryParse(data['totalAmount']?.toString() ?? '0') ?? 0), 
+                        style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                  ],
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 30),
+
+            // Signatory
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Container(width: double.infinity),
+                pw.Text('For Fixx Ev technologies Pvt Ltd', style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                pw.SizedBox(height: 30),
+                if (signature != null)
+                  pw.Image(signature, width: 80, height: 30),
+                pw.Container(
+                  width: 150,
+                  decoration: const pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: PdfColors.black, width: 1))),
+                  padding: const pw.EdgeInsets.only(top: 2),
+                  child: pw.Center(child: pw.Text('Authorised Signatory', style: pw.TextStyle(font: fontBold, fontSize: 10))),
+                ),
+              ],
+            ),
+          ];
+        },
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  pw.Widget _bosDetailRow(String label, String value, pw.Font font, pw.Font fontBold) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 1),
+      child: pw.Row(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [
+          pw.Text('$label  ', style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.grey700)),
+          pw.Text(value, style: pw.TextStyle(font: fontBold, fontSize: 9)),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _buildBOSItemsTable(List<dynamic> items, pw.Font font, pw.Font fontBold) {
+    return pw.Table(
+      columnWidths: {
+        0: const pw.FixedColumnWidth(30), // #
+        1: const pw.FlexColumnWidth(4), // Item
+        2: const pw.FixedColumnWidth(80), // HSN 
+        3: const pw.FixedColumnWidth(60), // Qty
+        4: const pw.FixedColumnWidth(80), // Rate
+        5: const pw.FixedColumnWidth(60), // Disc
+        6: const pw.FixedColumnWidth(90), // Total
+      },
+      children: [
+        // Header
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFFFF9C4)), // Light Yellow
+          children: [
+            _bosTableHeader('#', fontBold),
+            _bosTableHeader('Item', fontBold),
+            _bosTableHeader('HSN/SAC', fontBold),
+            _bosTableHeader('Quantity', fontBold),
+            _bosTableHeader('Rate / Item (₹)', fontBold),
+            _bosTableHeader('Discount (₹)', fontBold),
+            _bosTableHeader('Total (₹)', fontBold),
+          ],
+        ),
+        // Rows
+        ...List.generate(items.length, (index) {
+          final item = items[index];
+          final double price = double.tryParse(item['price'].toString()) ?? 0;
+          final int qty = (item['quantity'] as num?)?.toInt() ?? 1;
+          final double total = price * qty;
+          return pw.TableRow(
+            children: [
+              _bosTableCell('${index + 1}.', font),
+              _bosTableCell(item['name'] ?? '', font, align: pw.Alignment.centerLeft),
+              _bosTableCell(item['hsn'] ?? '-', font),
+              _bosTableCell(qty.toString(), font),
+              _bosTableCell(price.toStringAsFixed(2), font, align: pw.Alignment.centerRight),
+              _bosTableCell('-', font),
+              _bosTableCell(total.toStringAsFixed(2), font, align: pw.Alignment.centerRight, fontB: fontBold),
+            ],
+          );
+        }),
+        // Subtotal row
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFFFF9C4)),
+          children: [
+            _bosTableCell('', font),
+            _bosTableCell('Total (₹)', fontBold, align: pw.Alignment.centerRight),
+            _bosTableCell('', font),
+            _bosTableCell('', font),
+            _bosTableCell('', font),
+            _bosTableCell('', font),
+            _bosTableCell(
+              items.fold<double>(0.0, (sum, i) => sum + ((double.tryParse(i['price'].toString()) ?? 0) * ((i['quantity'] as num?)?.toInt() ?? 1))).toStringAsFixed(2), 
+              fontBold, align: pw.Alignment.centerRight),
+          ],
+        ),
+      ],
+    );
+  }
+
+  pw.Widget _bosTableHeader(String text, pw.Font fontBold) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.all(6),
+      child: pw.Center(child: pw.Text(text, style: pw.TextStyle(font: fontBold, fontSize: 9))),
+    );
+  }
+
+  pw.Widget _bosTableCell(String text, pw.Font font, {pw.Alignment align = pw.Alignment.center, pw.Font? fontB}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.all(6),
+      child: pw.Container(
+        alignment: align,
+        child: pw.Text(text, style: pw.TextStyle(font: fontB ?? font, fontSize: 9)),
+      ),
+    );
+  }
 
   Future<Uint8List> generatePurchaseInvoice(Map<String, dynamic> invoiceData,
       {String title = 'INVOICE',
@@ -382,8 +718,10 @@ class PdfService {
       displayTitle = 'Proforma Invoice';
     else if (title.toUpperCase().contains('PURCHASE'))
       displayTitle = 'Invoice';
-    else if (title.toUpperCase().contains('ESTIMATE'))
-      displayTitle = 'Estimate';
+    else if (title.toUpperCase().contains('DELIVERY'))
+      displayTitle = 'Delivery Challan';
+    else if (title.toUpperCase().contains('BILL'))
+      displayTitle = 'Bill Of Supply';
     else
       displayTitle = 'Invoice';
 
@@ -546,7 +884,7 @@ class PdfService {
         ...List.generate(items.length, (index) {
           final item = items[index];
           final double price = double.tryParse(item['price'].toString()) ?? 0;
-          final int qty = (item['qty'] as num?)?.toInt() ?? 0;
+          final int qty = (item['qty'] as num? ?? item['quantity'] as num?)?.toInt() ?? 0;
           final double taxRate =
               double.tryParse(item['taxPercent']?.toString() ?? item['taxRate']?.toString() ?? '18.0') ?? 18.0;
           final String taxType = item['taxType']?.toString() ?? 'GST';
@@ -903,5 +1241,220 @@ class PdfService {
     }
 
     return convert(number);
+  }
+
+  pw.Widget _buildChallanInfoSection(Map<String, dynamic> data, pw.Font font, pw.Font fontBold) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        // Consignor (Supplier)
+        pw.Expanded(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text('CONSIGNOR (Supplier Details):', style: pw.TextStyle(font: fontBold, fontSize: 10, color: primaryPurple)),
+              pw.Divider(height: 10, thickness: 0.5, color: PdfColors.grey300),
+              pw.Text('Fixx Ev technologies Pvt Ltd', style: pw.TextStyle(font: fontBold, fontSize: 11)),
+              pw.Text('704, 7th Floor Palm Court Sector 16, MG Road Gurugram.', style: pw.TextStyle(font: font, fontSize: 9)),
+              pw.Text('Phone: 9311081137', style: pw.TextStyle(font: font, fontSize: 9)),
+              pw.Text('GSTIN: 06AAGCF6995GIZ7', style: pw.TextStyle(font: fontBold, fontSize: 9)),
+            ],
+          ),
+        ),
+        pw.SizedBox(width: 40),
+        // Consignee (Recipient)
+        pw.Expanded(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text('CONSIGNEE (Recipient Details):', style: pw.TextStyle(font: fontBold, fontSize: 10, color: primaryPurple)),
+              pw.Divider(height: 10, thickness: 0.5, color: PdfColors.grey300),
+              pw.Text(data['customerName'] ?? 'N/A', style: pw.TextStyle(font: fontBold, fontSize: 11)),
+              pw.Text(data['customerAddress'] ?? 'N/A', style: pw.TextStyle(font: font, fontSize: 9)),
+              pw.Text('State: ${data['placeOfSupply'] ?? ""}', style: pw.TextStyle(font: font, fontSize: 9)),
+              if (data['customerGst'] != null)
+                pw.Text('GSTIN: ${data['customerGst']}', style: pw.TextStyle(font: fontBold, fontSize: 9)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  pw.Widget _buildLogisticsSection(Map<String, dynamic> data, pw.Font font, pw.Font fontBold) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(10),
+      decoration: pw.BoxDecoration(
+        color: lightPurple,
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
+        border: pw.Border.all(color: primaryPurple, width: 0.5),
+      ),
+      child: pw.Row(
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                _logisticsRow('Challan No:', data['invoiceNumber'] ?? 'N/A', font, fontBold),
+                _logisticsRow('Challan Date:', _formatDate(data['date']), font, fontBold),
+              ],
+            ),
+          ),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                _logisticsRow('Vehicle No:', data['vehicleNumber'] ?? 'N/A', font, fontBold),
+                _logisticsRow('Purpose:', data['purposeOfMovement'] ?? 'N/A', font, fontBold),
+              ],
+            ),
+          ),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                _logisticsRow('Transport Mode:', data['transportMode'] ?? 'N/A', font, fontBold),
+                _logisticsRow('Place of Supply:', data['placeOfSupply'] ?? 'N/A', font, fontBold),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _logisticsRow(String label, String value, pw.Font font, pw.Font fontBold) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 2),
+      child: pw.Row(
+        children: [
+          pw.Text('$label ', style: pw.TextStyle(font: fontBold, fontSize: 8)),
+          pw.Text(value, style: pw.TextStyle(font: font, fontSize: 8)),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _buildChallanItemsTable(List<dynamic> items, pw.Font font, pw.Font fontBold) {
+    return pw.Table(
+      border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+      columnWidths: {
+        0: const pw.FixedColumnWidth(25), // #
+        1: const pw.FlexColumnWidth(5.5), // Description
+        2: const pw.FixedColumnWidth(75), // HSN 
+        3: const pw.FixedColumnWidth(65), // Qty
+        4: const pw.FixedColumnWidth(85), // Rate
+        5: const pw.FixedColumnWidth(100), // Total
+      },
+      children: [
+        // Header
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: primaryPurple),
+          children: [
+            _tableHeader('#', fontBold),
+            _tableHeader('DESCRIPTION OF GOODS', fontBold),
+            _tableHeader('HSN/ SAC', fontBold),
+            _tableHeader('QUANTITY', fontBold),
+            _tableHeader('RATE', fontBold),
+            _tableHeader('TOTAL', fontBold),
+          ],
+        ),
+        // Rows
+        ...List.generate(items.length, (index) {
+          final item = items[index];
+          final double price = double.tryParse(item['price']?.toString() ?? '0') ?? 0;
+          final int qty = (item['quantity'] as num? ?? item['qty'] as num?)?.toInt() ?? 0;
+          final double total = price * qty;
+
+          return pw.TableRow(
+            children: [
+              _tableCell((index + 1).toString(), font),
+              _tableCell(item['name'] ?? 'N/A', font, align: pw.Alignment.centerLeft),
+              _tableCell(item['hsn'] ?? '-', font),
+              _tableCell(qty.toString(), font),
+              _tableCell('Rs ${price.toStringAsFixed(2)}', font),
+              _tableCell('Rs ${total.toStringAsFixed(2)}', font),
+            ],
+          );
+        }),
+        // Grand Total Row
+        pw.TableRow(
+          children: [
+            _tableCell('', font),
+            _tableCell('Grand Total', fontBold, align: pw.Alignment.centerLeft),
+            _tableCell('', font),
+            _tableCell(
+              items.fold<int>(0, (prev, i) => prev + ((i['quantity'] as num? ?? i['qty'] as num?)?.toInt() ?? 0)).toString(),
+              fontBold,
+            ),
+            _tableCell('', font),
+            _tableCell(
+              'Rs ${items.fold<double>(0, (prev, i) {
+                final double p = double.tryParse(i['price']?.toString() ?? '0') ?? 0;
+                final int q = (i['quantity'] as num? ?? i['qty'] as num?)?.toInt() ?? 0;
+                return prev + (p * q);
+              }).toStringAsFixed(2)}',
+              fontBold,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  pw.Widget _buildChallanFooter(Map<String, dynamic> data, pw.Font font, pw.Font fontBold) {
+    final double total = double.tryParse(data['totalAmount']?.toString() ?? '0') ?? 0;
+    
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              flex: 2,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text('Amount In Words', style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                  pw.Text(_amountToWords(total), style: pw.TextStyle(font: font, fontSize: 10, color: textGray)),
+                  pw.SizedBox(height: 15),
+                  pw.Text('Notes', style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                  pw.Text(data['notes']?.toString().isNotEmpty == true ? data['notes'] : 'No special notes.', 
+                    style: pw.TextStyle(font: font, fontSize: 9, color: textGray)),
+                ],
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  pw.SizedBox(height: 40),
+                  pw.Text('For: Fixx Ev technologies Pvt Ltd', style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                  pw.SizedBox(height: 40),
+                  pw.Container(
+                    width: 120, 
+                    decoration: const pw.BoxDecoration(
+                      border: pw.Border(top: pw.BorderSide(color: PdfColors.grey500, width: 0.5))
+                    )
+                  ),
+                  pw.Text('Authorized Signatory', style: pw.TextStyle(font: font, fontSize: 9)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  String _formatDate(dynamic date) {
+    if (date == null) return 'N/A';
+    try {
+      final d = DateTime.parse(date.toString());
+      return DateFormat('dd-MM-yyyy').format(d);
+    } catch (_) {
+      return date.toString();
+    }
   }
 }

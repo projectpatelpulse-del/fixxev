@@ -4,6 +4,8 @@ import '../../widgets/dashboard_header.dart';
 import '../../widgets/responsive.dart';
 import '../../constants/colors.dart';
 import '../../services/api_service.dart';
+import '../../services/pdf_service.dart';
+import 'package:printing/printing.dart';
 import 'add_delivery_challan_screen.dart';
 
 class DeliveryChallanScreen extends StatefulWidget {
@@ -345,7 +347,7 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
                     columnSpacing: 24, // Optimized spacing
                     horizontalMargin: 24,
                     columns: const [
-                      DataColumn(label: Text('SR. No.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                      DataColumn(label: Text('S.No.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
                       DataColumn(label: Text('CHALLAN. NO.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
                       DataColumn(label: Text('NAME', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
                       DataColumn(label: Text('DATE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
@@ -452,8 +454,15 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
       DataCell(Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.visibility_outlined, size: 20, color: AppColors.primary),
-            onPressed: () {},
+            icon: const Icon(Icons.print_outlined, size: 20, color: Color(0xFF2E3192)),
+            onPressed: () async {
+              try {
+                final pdfBytes = await PdfService().generateDeliveryChallan(challan);
+                await Printing.layoutPdf(onLayout: (format) => pdfBytes);
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+              }
+            },
           ),
           IconButton(
             icon: const Icon(Icons.edit_outlined, size: 20, color: Colors.blue),
