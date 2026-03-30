@@ -34,6 +34,16 @@ migrate_working_dir/
 !/**/.htaccess
 /coverage/
 
+# FVM
+.fvm/flutter_sdk
+.fvm/cache
+**/.fvm/versions/
+
+# Local caches and logs
+.npm-cache/
+**/.pub-cache/
+backend.dev.log
+
 # Symbolication related
 app.*.symbols
 
