@@ -26,9 +26,24 @@ const crmInvoiceSchema = new mongoose.Schema({
         name: String,
         price: Number,
         quantity: Number,
-        description: String
+        description: String,
+        hsn: String,
+        taxableValue: Number,
+        cgstRate: Number,
+        cgstAmount: Number,
+        sgstRate: Number,
+        sgstAmount: Number,
+        igstRate: Number,
+        igstAmount: Number
     }],
     totalAmount: Number,
+    subTotal: Number,
+    totalTax: Number,
+    roundedOff: Number,
+    placeOfSupply: String,
+    dispatchDate: Date,
+    orderDate: Date,
+    challanType: String,
     status: {
         type: String,
         default: 'Pending'
@@ -37,6 +52,16 @@ const crmInvoiceSchema = new mongoose.Schema({
         type: String,
         default: 'Pending'
     },
+    paymentMethod: {
+        type: String,
+        enum: ['Cash', 'Bank Transfer', 'Online/UPI', 'Card', 'Others'],
+        default: 'Others'
+    },
+    referenceId: String,
+    vehicleNumber: String,
+    transportMode: String,
+    purposeOfMovement: String, // e.g., Job Work, Stock Transfer, Supply on Approval
+    notes: String,
     date: {
         type: Date,
         default: Date.now
