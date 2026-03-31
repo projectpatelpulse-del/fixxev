@@ -25,6 +25,8 @@ class ProductDialogs {
         TextEditingController(text: product['description']?.toString() ?? '');
     final subtitleController =
         TextEditingController(text: product['subtitle']?.toString() ?? '');
+    final hsnController =
+        TextEditingController(text: product['hsn']?.toString() ?? '');
     final imageController =
         TextEditingController(text: product['image']?.toString() ?? '');
 
@@ -260,6 +262,12 @@ class ProductDialogs {
                                       minOrderController,
                                       Icons.shopping_basket_outlined,
                                       isNumber: true)),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                  child: _buildTextField(
+                                      'HSN Code',
+                                      hsnController,
+                                      Icons.inventory_outlined)),
                             ],
                           ),
                           const SizedBox(height: 20),
@@ -328,6 +336,7 @@ class ProductDialogs {
                                       final Map<String, dynamic> updateData = {
                                         'name': nameController.text,
                                         'subtitle': subtitleController.text,
+                                        'hsn': hsnController.text,
                                         'price': double.tryParse(
                                                 priceController.text) ??
                                             19.9,

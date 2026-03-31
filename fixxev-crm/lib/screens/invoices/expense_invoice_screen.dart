@@ -17,6 +17,24 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
   final ApiService _apiService = ApiService();
   List<Map<String, dynamic>> _expenses = [];
   bool _isLoading = true;
+  String _selectedFY = 'FY 2025-26';
+
+  List<Map<String, dynamic>> get _filteredExpenses {
+    return _expenses.where((exp) {
+      if (exp['date'] == null) return false;
+      try {
+        final date = DateTime.parse(exp['date'].toString());
+        if (_selectedFY == 'FY 2024-25') {
+          return date.isAfter(DateTime(2024, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2025, 4, 1));
+        } else if (_selectedFY == 'FY 2025-26') {
+          return date.isAfter(DateTime(2025, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2026, 4, 1));
+        }
+      } catch (_) {}
+      return true;
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -110,14 +128,18 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
-                  value: 'FY 2025-26',
+                  value: _selectedFY,
                   icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF2E3192), size: 16),
                   isDense: true,
                   style: const TextStyle(color: Color(0xFF2E3192), fontWeight: FontWeight.bold, fontSize: 13),
                   items: ['FY 2024-25', 'FY 2025-26']
                       .map((fy) => DropdownMenuItem(value: fy, child: Text(fy)))
                       .toList(),
-                  onChanged: (v) {},
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _selectedFY = v);
+                    }
+                  },
                 ),
               ),
             ),
@@ -216,6 +238,8 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
   }
 
   Widget _buildInvoiceTable() {
+    final displayedExpenses = _filteredExpenses;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -229,40 +253,101 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: DataTable(
-          headingRowColor: MaterialStateProperty.all(Colors.grey.shade50),
-          columns: const [
-            DataColumn(label: Text('Expense ID')),
-            DataColumn(label: Text('Vendor Name')),
-            DataColumn(label: Text('Category')),
-            DataColumn(label: Text('Amount')),
-            DataColumn(label: Text('Status')),
-            DataColumn(label: Text('Date')),
-            DataColumn(label: Text('Actions')),
-          ],
-          rows: _expenses.map((exp) {
-            Color statusColor = AppColors.warning;
-            if (exp['paymentStatus'] == 'Paid') statusColor = AppColors.success;
-            if (exp['paymentStatus'] == 'Cancelled') statusColor = AppColors.error;
+      child: displayedExpenses.isEmpty
+          ? _buildEmptyState()
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: constraints.maxWidth > 1000 ? constraints.maxWidth : 1000),
+                      child: DataTable(
+                    headingRowColor: MaterialStateProperty.all(Colors.grey.shade50),
+                    columns: const [
+                      DataColumn(label: Text('Expense ID')),
+                      DataColumn(label: Text('Vendor Name')),
+                      DataColumn(label: Text('Category')),
+                      DataColumn(label: Text('Amount')),
+                      DataColumn(label: Text('Status')),
+                      DataColumn(label: Text('Date')),
+                      DataColumn(label: Text('Actions')),
+                    ],
+                    rows: displayedExpenses.map((exp) {
+                      Color statusColor = AppColors.warning;
+                      if (exp['paymentStatus'] == 'Paid') statusColor = AppColors.success;
+                      if (exp['paymentStatus'] == 'Cancelled') statusColor = AppColors.error;
 
-            final dateStr = exp['date'] != null 
-              ? DateTime.parse(exp['date'].toString()).toString().split(' ')[0]
-              : 'N/A';
+                      final dateStr = exp['date'] != null 
+                        ? DateTime.parse(exp['date'].toString()).toString().split(' ')[0]
+                        : 'N/A';
 
-            return _buildDataRow(
-              exp['invoiceId'] ?? 'N/A',
-              exp['vendorName'] ?? 'N/A',
-              exp['category'] ?? 'N/A',
-              '₹ ${exp['totalAmount']?.toStringAsFixed(2) ?? '0.00'}',
-              exp['paymentStatus'] ?? 'Pending',
-              dateStr,
-              statusColor,
-              exp,
-            );
-          }).toList(),
+                      return _buildDataRow(
+                        exp['invoiceId'] ?? 'N/A',
+                        exp['vendorName'] ?? 'N/A',
+                        exp['category'] ?? 'N/A',
+                        '₹ ${exp['totalAmount']?.toStringAsFixed(2) ?? '0.00'}',
+                        exp['paymentStatus'] ?? 'Pending',
+                        dateStr,
+                        statusColor,
+                        exp,
+                      );
+                    }).toList(),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 60),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.request_quote_outlined, size: 64, color: Colors.grey.shade300),
+          const SizedBox(height: 16),
+          const Text(
+            'No Expenses Found',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black54),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'There are no expense records available for $_selectedFY.',
+            style: const TextStyle(fontSize: 14, color: Colors.grey),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: () {
+              InvoiceDialogs.showExpenseInvoiceDialog(
+                context: context,
+                onSave: (newExpense) async {
+                  try {
+                    newExpense['type'] = 'Expense';
+                    await _apiService.createCRMInvoice(newExpense);
+                    _fetchExpenses();
+                  } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Failed to create expense: $e')),
+                    );
+                  }
+                },
+              );
+            },
+            icon: const Icon(Icons.add, color: Colors.white, size: 16),
+            label: const Text('Add Expense', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -29,6 +29,23 @@ class _BillToSupplyScreenState extends State<BillToSupplyScreen> {
   String? _statusFilter;
   String _selectedFY = 'FY 2025-26';
 
+  List<Map<String, dynamic>> get _filteredBills {
+    return _bills.where((bill) {
+      if (bill['date'] == null) return false;
+      try {
+        final date = DateTime.parse(bill['date'].toString());
+        if (_selectedFY == 'FY 2024-25') {
+          return date.isAfter(DateTime(2024, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2025, 4, 1));
+        } else if (_selectedFY == 'FY 2025-26') {
+          return date.isAfter(DateTime(2025, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2026, 4, 1));
+        }
+      } catch (_) {}
+      return true;
+    }).toList();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -146,7 +163,18 @@ class _BillToSupplyScreenState extends State<BillToSupplyScreen> {
 
   Future<void> _downloadBill(Map<String, dynamic> bill) async {
     try {
-      final pdfBytes = await _pdfService.generateBillOfSupply(bill);
+      final totalAmount = double.tryParse(bill['totalAmount']?.toString() ?? '0') ?? 0.0;
+      final status = (bill['status'] ?? '').toString().toLowerCase();
+      final bool isPaid = status == 'paid' || status == 'completed' || status == 'payment received';
+      final double dueAmount = isPaid ? 0.0 : totalAmount;
+      
+      final mappedBill = {
+        ...bill,
+        'dueAmount': dueAmount.toStringAsFixed(2),
+        'totalAmount': totalAmount, // Pass as double
+      };
+
+      final pdfBytes = await _pdfService.generateBillOfSupply(mappedBill);
       await Printing.layoutPdf(
         onLayout: (format) async => pdfBytes,
         name: 'Bill_${bill['billId'] ?? 'Supply'}',
@@ -435,6 +463,8 @@ class _BillToSupplyScreenState extends State<BillToSupplyScreen> {
   }
 
   Widget _buildTable() {
+    final displayedBills = _filteredBills;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -442,7 +472,7 @@ class _BillToSupplyScreenState extends State<BillToSupplyScreen> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))],
       ),
-      child: _bills.isEmpty
+      child: displayedBills.isEmpty
           ? _buildEmptyState()
           : LayoutBuilder(
               builder: (context, constraints) {
@@ -468,7 +498,7 @@ class _BillToSupplyScreenState extends State<BillToSupplyScreen> {
                         DataColumn(label: SizedBox(width: 100, child: Text('STATUS'))),
                         DataColumn(label: SizedBox(width: 120, child: Text('ACTIONS'))),
                       ],
-                      rows: _bills.asMap().entries.map((entry) => _buildRow(entry.key, entry.value)).toList(),
+                      rows: displayedBills.asMap().entries.map((entry) => _buildRow(entry.key, entry.value)).toList(),
                     ),
                   ),
                 );
@@ -620,8 +650,8 @@ class _BillToSupplyScreenState extends State<BillToSupplyScreen> {
             const SizedBox(height: 16),
             const Text('No Bills of Supply Found', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black54)),
             const SizedBox(height: 8),
-            const Text('Create a bill manually or generate from an existing order.',
-                style: TextStyle(fontSize: 13, color: Colors.grey)),
+            Text('There are no bills of supply available for $_selectedFY.',
+                style: const TextStyle(fontSize: 13, color: Colors.grey)),
             const SizedBox(height: 20),
             ElevatedButton.icon(
               onPressed: () => _openDialog(),

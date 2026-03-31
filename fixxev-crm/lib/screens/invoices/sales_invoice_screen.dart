@@ -9,7 +9,6 @@ import '../../services/pdf_service.dart';
 import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
-import 'add_delivery_challan_screen.dart';
 
 class SalesInvoiceScreen extends StatefulWidget {
   const SalesInvoiceScreen({super.key});
@@ -22,6 +21,24 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
   final ApiService _apiService = ApiService();
   List<Map<String, dynamic>> _invoices = [];
   bool _isLoading = true;
+  String _selectedFY = 'FY 2025-26';
+
+  List<Map<String, dynamic>> get _filteredInvoices {
+    return _invoices.where((inv) {
+      if (inv['date'] == null) return false;
+      try {
+        final date = DateTime.parse(inv['date'].toString());
+        if (_selectedFY == 'FY 2024-25') {
+          return date.isAfter(DateTime(2024, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2025, 4, 1));
+        } else if (_selectedFY == 'FY 2025-26') {
+          return date.isAfter(DateTime(2025, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2026, 4, 1));
+        }
+      } catch (_) {}
+      return true;
+    }).toList();
+  }
 
   // Search controllers
   final _customerSearchController = TextEditingController();
@@ -139,14 +156,18 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
-                  value: 'FY 2025-26',
+                  value: _selectedFY,
                   icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF2E3192), size: 16),
                   isDense: true,
                   style: const TextStyle(color: Color(0xFF2E3192), fontWeight: FontWeight.bold, fontSize: 13),
                   items: ['FY 2024-25', 'FY 2025-26']
                       .map((fy) => DropdownMenuItem(value: fy, child: Text(fy)))
                       .toList(),
-                  onChanged: (v) {},
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _selectedFY = v);
+                    }
+                  },
                 ),
               ),
             ),
@@ -317,6 +338,8 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
   }
 
   Widget _buildInvoiceTable() {
+    final displayedInvoices = _filteredInvoices;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -330,51 +353,112 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: DataTable(
-          headingRowColor: MaterialStateProperty.all(Colors.grey.shade50),
-          horizontalMargin: 20,
-          columnSpacing: 20,
-          headingTextStyle: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87, fontSize: 13),
-          dataTextStyle: const TextStyle(fontSize: 13),
-          columns: const [
-            DataColumn(label: Text('SR. No.')),
-            DataColumn(label: Text('INVOICE NO.')),
-            DataColumn(label: Text('ORDER ID')),
-            DataColumn(label: Text('CUSTOMER')),
-            DataColumn(label: Text('DATE')),
-            DataColumn(label: Text('AMOUNT')),
-            DataColumn(label: Text('STATUS')),
-            DataColumn(label: Text('ACTIONS')),
-          ],
-          rows: _invoices.asMap().entries.map((entry) {
-            int index = entry.key;
-            Map<String, dynamic> inv = entry.value;
-            
-            Color statusColor = AppColors.warning;
-            if (inv['status'] == 'Paid' || inv['status'] == 'Completed') statusColor = AppColors.success;
-            if (inv['status'] == 'Cancelled') statusColor = AppColors.error;
+      child: displayedInvoices.isEmpty
+          ? _buildEmptyState()
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: constraints.maxWidth > 1000 ? constraints.maxWidth : 1000),
+                      child: DataTable(
+                    headingRowColor: MaterialStateProperty.all(Colors.grey.shade50),
+                    horizontalMargin: 20,
+                    columnSpacing: 20,
+                    headingTextStyle: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87, fontSize: 13),
+                    dataTextStyle: const TextStyle(fontSize: 13),
+                    columns: const [
+                      DataColumn(label: Text('SR. No.')),
+                      DataColumn(label: Text('INVOICE NO.')),
+                      DataColumn(label: Text('ORDER ID')),
+                      DataColumn(label: Text('CUSTOMER')),
+                      DataColumn(label: Text('DATE')),
+                      DataColumn(label: Text('AMOUNT')),
+                      DataColumn(label: Text('STATUS')),
+                      DataColumn(label: Text('ACTIONS')),
+                    ],
+                    rows: displayedInvoices.asMap().entries.map((entry) {
+                      int index = entry.key;
+                      Map<String, dynamic> inv = entry.value;
+                      
+                      Color statusColor = AppColors.warning;
+                      if (inv['status'] == 'Paid' || inv['status'] == 'Completed') statusColor = AppColors.success;
+                      if (inv['status'] == 'Cancelled') statusColor = AppColors.error;
 
-            final dateStr = inv['date'] != null 
-              ? DateTime.parse(inv['date'].toString()).toString().split(' ')[0].split('-').reversed.join('-')
-              : 'N/A';
+                      final dateStr = inv['date'] != null 
+                        ? DateTime.parse(inv['date'].toString()).toString().split(' ')[0].split('-').reversed.join('-')
+                        : 'N/A';
 
-            double total = (inv['totalAmount'] is num) ? (inv['totalAmount'] as num).toDouble() : 0.0;
+                      double total = (inv['totalAmount'] is num) ? (inv['totalAmount'] as num).toDouble() : 0.0;
 
-            return _buildDataRow(
-              (index + 1).toString(),
-              inv['displayInvoiceNo'] ?? inv['invoiceId'] ?? 'N/A',
-              inv['displayOrderId'] ?? inv['orderId'] ?? 'N/A',
-              inv['customerName'] ?? inv['clientName'] ?? 'N/A',
-              dateStr,
-              '₹ ${total.toStringAsFixed(2)}',
-              inv['status'] ?? inv['paymentStatus'] ?? 'Unpaid',
-              statusColor,
-              inv,
-            );
-          }).toList(),
+                      return _buildDataRow(
+                        (index + 1).toString(),
+                        inv['displayInvoiceNo'] ?? inv['invoiceId'] ?? 'N/A',
+                        inv['displayOrderId'] ?? inv['orderId'] ?? 'N/A',
+                        inv['customerName'] ?? inv['clientName'] ?? 'N/A',
+                        dateStr,
+                        '₹ ${total.toStringAsFixed(2)}',
+                        inv['status'] ?? inv['paymentStatus'] ?? 'Unpaid',
+                        statusColor,
+                        inv,
+                      );
+                    }).toList(),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 60),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey.shade300),
+          const SizedBox(height: 16),
+          const Text(
+            'No Sales Invoices Found',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black54),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'There are no sales invoices available for $_selectedFY.',
+            style: const TextStyle(fontSize: 14, color: Colors.grey),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: () {
+              InvoiceDialogs.showSalesInvoiceDialog(
+                context: context,
+                onSave: (newInvoice) async {
+                  try {
+                    newInvoice['type'] = 'Sales';
+                    await _apiService.createCRMInvoice(newInvoice);
+                    _fetchInvoices();
+                  } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Failed to create invoice: $e')),
+                    );
+                  }
+                },
+              );
+            },
+            icon: const Icon(Icons.add, color: Colors.white, size: 16),
+            label: const Text('Add Sales Invoice', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -426,12 +510,7 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
             tooltip: 'Generate Bill of Supply',
             onPressed: () => _generateBillOfSupply(invoice),
           ),
-          // Generate Delivery Challan
-          IconButton(
-            icon: const Icon(Icons.local_shipping_outlined, size: 18, color: Color(0xFFFFA500)),
-            tooltip: 'Generate Delivery Challan',
-            onPressed: () => _generateDeliveryChallan(invoice),
-          ),
+
           // Edit
           IconButton(
             icon: const Icon(Icons.edit_outlined, size: 18, color: Colors.blue),
@@ -502,58 +581,88 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
   }
 
   Future<void> _downloadInvoicePdf(Map<String, dynamic> invoice) async {
-    if (invoice['isOrder'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Regular orders must be downloaded in the Orders section.')),
-      );
-      return;
-    }
-
+    print('Downloading PDF for invoice: ${invoice['displayInvoiceNo']}');
     try {
-      final items = (invoice['items'] as List<dynamic>?) ?? [];
-      double subtotal = 0;
-      
-      final pdfItems = items.map((item) {
+      // 1. Extract Items robustly (check items, customItems, or empty)
+      final rawItems = (invoice['items'] as List<dynamic>?) ?? 
+                       (invoice['customItems'] as List<dynamic>?) ?? [];
+           final pdfItems = rawItems.map((item) {
         final price = double.tryParse(item['price']?.toString() ?? '0') ?? 0.0;
-        final qty = (item['quantity'] as num?)?.toInt() ?? 1;
-        subtotal += (price * qty);
+        final qty = (item['quantity'] as num? ?? item['qty'] as num?)?.toInt() ?? 1;
         
         return {
-          'name': item['name'] ?? 'Item',
-          'description': item['description'] ?? '',
-          'price': price.toStringAsFixed(2),
+          'name': item['name'] ?? item['productName'] ?? item['description'] ?? 'Item',
+          'hsn': item['hsn'] ?? item['hsnCode'] ?? '-',
           'qty': qty,
-          'total': (price * qty).toStringAsFixed(2),
-          'taxPercent': 0.0,
-          'taxType': 'GST',
-          'hsn': item['hsn'] ?? '-',
+          'price': price,
+          'total': qty * price,
+          'taxRate': item['taxRate'] ?? item['taxPercent'] ?? 18.0,
+          'taxType': item['taxType'] ?? 'GST',
         };
       }).toList();
 
-      final totalAmount = invoice['totalAmount'] ?? subtotal;
+      final double subtotal = pdfItems.fold(0.0, (sum, item) => sum + (item['total'] as double));
+      final totalAmount = double.tryParse(invoice['totalAmount']?.toString() ?? subtotal.toString()) ?? subtotal;
+      
+      final paymentStatus = invoice['paymentStatus']?.toString().toLowerCase() ?? 'pending';
+      final status = invoice['status']?.toString().toLowerCase() ?? 'pending';
+      
+      // Calculate due amount: if paid, it's 0, otherwise it's the total amount
+      final bool isPaid = paymentStatus == 'paid' || paymentStatus == 'payment received' || paymentStatus == 'completed' || status == 'completed';
+      final double dueAmount = isPaid ? 0.0 : totalAmount;
+
+      // Extract Customer Info robustly
+      String customerName = invoice['customerName'] ?? invoice['clientName'] ?? 
+                           invoice['partyName'] ?? 'Customer';
+      
+      String customerAddress = 'No Address Provided';
+      if (invoice['billingAddress'] != null) {
+        if (invoice['billingAddress'] is Map) {
+          final ba = invoice['billingAddress'] as Map;
+          final parts = [ba['street'], ba['city'], ba['state'], ba['zipCode']]
+              .where((s) => s != null && s.toString().isNotEmpty)
+              .toList();
+          if (parts.isNotEmpty) customerAddress = parts.join(', ');
+        } else {
+          customerAddress = invoice['billingAddress'].toString();
+        }
+      } else if (invoice['address'] != null) {
+        customerAddress = invoice['address'].toString();
+      } else if (invoice['billingCity'] != null || invoice['state'] != null) {
+        final parts = [invoice['billingCity'], invoice['state'], invoice['billingZip']]
+            .where((s) => s != null && s.toString().isNotEmpty)
+            .toList();
+        if (parts.isNotEmpty) customerAddress = parts.join(', ');
+      }
 
       final invoiceData = {
         'currency': '₹',
-        'invoiceNumber': invoice['displayInvoiceNo'] ?? invoice['invoiceId'] ?? 'N/A',
-        'date': invoice['date'] != null 
-            ? DateTime.parse(invoice['date'].toString()).toString().split(' ')[0].split('-').reversed.join('-')
+        'invoiceNumber': invoice['displayInvoiceNo'] ?? invoice['displayOrderId'] ?? 
+                        invoice['invoiceId'] ?? invoice['orderId'] ?? 'N/A',
+        'invoiceDate': invoice['date'] != null 
+            ? DateFormat('dd-MM-yyyy').format(DateTime.parse(invoice['date'].toString())) 
             : DateFormat('dd-MM-yyyy').format(DateTime.now()),
-        'customerName': invoice['customerName'] ?? invoice['clientName'] ?? 'Customer',
+        'invoiceTime': invoice['date'] != null 
+            ? DateFormat('hh:mm a').format(DateTime.parse(invoice['date'].toString())) 
+            : DateFormat('hh:mm a').format(DateTime.now()),
+        'customerName': customerName,
         'customerTitle': '',
-        'customerAddress': invoice['billingAddress'] ?? 'No Address Provided',
-        'customerState': '',
-        'customerEmail': invoice['customerEmail'] ?? 'customer@email.com',
-        'customerPhone': invoice['customerPhone'] ?? '+91 0000000000',
+        'customerAddress': customerAddress,
+        'customerGst': invoice['gstNumber'] ?? invoice['gstin'] ?? invoice['customerGst'] ?? '-',
+        'customerState': invoice['state'] ?? '',
+        'customerEmail': invoice['customerEmail'] ?? invoice['email'] ?? 'customer@email.com',
+        'customerPhone': invoice['customerPhone'] ?? invoice['phone'] ?? '+91 0000000000',
         'supplierName': 'Fixxev technologies Pvt Ltd',
         'supplierEmail': 'Sales@fixxev.in',
         'supplierPhone': '9311081137',
         'items': pdfItems,
-        'subtotal': subtotal.toStringAsFixed(2),
-        'discountPercentage': '0.00',
-        'tax': '0.00',
+        'subtotal': subtotal,
+        'discountPercentage': invoice['discountPercent']?.toString() ?? '0.00',
+        'tax': 0.0,
         'taxLabel': 'Total Tax:',
-        'totalAmount': totalAmount.toString(),
-        'placeOfSupply': '',
+        'totalAmount': totalAmount,
+        'dueAmount': dueAmount,
+        'placeOfSupply': invoice['placeOfSupply'] ?? invoice['state'] ?? '',
         'termsAndConditions': 'Thank you for doing business with us.',
         'notes': invoice['notes'] ?? '',
       };
@@ -602,20 +711,6 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
     );
   }
 
-  void _generateDeliveryChallan(Map<String, dynamic> invoice) {
-    showDialog(
-      context: context,
-      builder: (context) => AddDeliveryChallanDialog(order: invoice),
-    ).then((saved) {
-      if (saved == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Delivery Challan created successfully! View it in Invoices → Delivery Challan.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    });
-  }
+
 }
 

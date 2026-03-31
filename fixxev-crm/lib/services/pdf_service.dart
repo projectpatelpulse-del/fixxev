@@ -303,7 +303,7 @@ class PdfService {
                                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                                   children: [
                                     pw.Text('Amount Due', style: pw.TextStyle(font: fontBold, fontSize: 10)),
-                                    pw.Text('${data['totalAmount']?.toStringAsFixed(2) ?? '0.00'}', 
+                                    pw.Text(data['dueAmount']?.toString() ?? (data['totalAmount'] as num?)?.toStringAsFixed(2) ?? '0.00', 
                                         style: pw.TextStyle(font: fontBold, fontSize: 10)),
                                   ],
                                 ),
@@ -962,13 +962,13 @@ class PdfService {
               pw.SizedBox(height: 5),
               _detailRow(
                   '${isEstimate ? 'Estimate' : isProforma ? 'Proforma' : 'Invoice'} No.:',
-                  data['invoiceNumber'] ?? '0',
+                  data['invoiceNumber'] ?? data['invoiceId'] ?? 'N/A',
                   font,
                   fontBold),
-              _detailRow('Date:', data['date'] ?? 'N/A', font, fontBold),
-              _detailRow('Time:', DateFormat('hh:mm a').format(DateTime.now()),
+              _detailRow('Date:', data['invoiceDate'] ?? data['date'] ?? DateFormat('dd-MM-yyyy').format(DateTime.now()), font, fontBold),
+              _detailRow('Time:', data['invoiceTime'] ?? DateFormat('hh:mm a').format(DateTime.now()),
                   font, fontBold),
-              _detailRow('Place of Supply:', data['placeOfSupply'] ?? 'Haryana',
+              _detailRow('Place of Supply:', data['placeOfSupply'] ?? data['customerState'] ?? 'Haryana',
                   font, fontBold),
               if (data['validity'] != null &&
                   data['validity'].toString().isNotEmpty)
@@ -1260,7 +1260,7 @@ class PdfService {
                           _summaryCell('Rs ${total.toStringAsFixed(2)}', fontBold, align: pw.Alignment.centerRight, color: hasCustomTemplate ? PdfColors.black : PdfColors.white),
                         ],
                       ),
-                      _summaryRow('Due Amount', 'Rs ${total.toStringAsFixed(2)}', font),
+                      _summaryRow('Due Amount', 'Rs ${data['dueAmount']?.toString() ?? total.toStringAsFixed(2)}', font),
                     ],
                   ),
                   pw.SizedBox(height: 30),

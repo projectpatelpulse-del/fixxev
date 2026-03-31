@@ -156,12 +156,14 @@ class ReportService {
     DateTime? endDate,
     String? warehouseId,
     String? customerId,
+    String? customerName,
   }) async {
     final params = <String, String>{};
     if (startDate != null) params['startDate'] = _formatDate(startDate);
     if (endDate != null) params['endDate'] = _formatDate(endDate);
     if (warehouseId != null && warehouseId.isNotEmpty) params['warehouseId'] = warehouseId;
     if (customerId != null && customerId.isNotEmpty) params['customerId'] = customerId;
+    if (customerName != null && customerName.isNotEmpty) params['customerName'] = customerName;
 
     final uri = Uri.parse('$_baseUrl/reports/sales-detailed').replace(queryParameters: params);
     final response = await http.get(uri, headers: await _getHeaders());

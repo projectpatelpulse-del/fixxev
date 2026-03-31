@@ -167,6 +167,8 @@ router.get('/', auth, async (req, res) => {
                 description: '',
                 quantity: item.quantity,
                 price: item.price,
+                discount: 0,
+                uom: 'PCS',
                 totalAmount: (item.quantity || 1) * (item.price || 0)
             })),
             totalAmount: o.totalAmount,

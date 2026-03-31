@@ -1040,21 +1040,31 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     final taxControllers = items.asMap().entries.map((entry) {
       final idx = entry.key;
+      final item = entry.value;
       final customItem = (customItems != null && customItems.length > idx)
           ? customItems[idx]
           : null;
-      return TextEditingController(
-          text: customItem?['taxRate']?.toString() ??
-              customItem?['taxPercent']?.toString() ?? '18');
+      
+      // Prioritize saved custom details, then order item details, then specific fields
+      final taxVal = customItem?['taxRate'] ?? 
+                    customItem?['taxPercent'] ?? 
+                    item['tax'] ?? 
+                    item['taxRate'] ?? 
+                    item['taxPercent'] ?? 
+                    '18';
+                    
+      return TextEditingController(text: taxVal.toString());
     }).toList();
 
     // GST or IGST per item
     final taxTypeSelections = items.asMap().entries.map((entry) {
       final idx = entry.key;
+      final item = entry.value;
       final customItem = (customItems != null && customItems.length > idx)
           ? customItems[idx]
           : null;
-      final saved = customItem?['taxType']?.toString() ?? 'GST';
+      final saved = customItem?['taxType']?.toString() ?? 
+                    item['taxType']?.toString() ?? 'GST';
       return (saved == 'IGST') ? 'IGST' : 'GST';
     }).toList();
 
@@ -1076,8 +1086,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
       final customItem = (customItems != null && customItems.length > idx)
           ? customItems[idx]
           : null;
-      return TextEditingController(
-          text: customItem?['hsnCode'] ?? item['hsn'] ?? '8512');
+      
+      final hsnVal = customItem?['hsnCode'] ?? 
+                     item['hsn'] ?? 
+                     item['hsnCode'] ?? 
+                     '8512';
+                     
+      return TextEditingController(text: hsnVal.toString());
     }).toList();
 
     return showDialog(
@@ -2808,51 +2823,55 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ),
             )
           else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: 1300,
-                child: Column(
-                  children: [
-                    // Table Header
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 12, horizontal: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[50],
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Row(
-                        children: [
-                          Expanded(flex: 6, child: _HeaderCell('Sl.')),
-                          Expanded(flex: 12, child: _HeaderCell('Order ID')),
-                          Expanded(flex: 10, child: _HeaderCell('Source')),
-                          Expanded(flex: 15, child: _HeaderCell('Customer')),
-                          Expanded(flex: 12, child: _HeaderCell('Date')),
-                          Expanded(flex: 10, child: _HeaderCell('Amount')),
-                          Expanded(flex: 12, child: _HeaderCell('Status')),
-                          Expanded(flex: 16, child: _HeaderCell('Actions')),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: constraints.maxWidth > 1300 ? constraints.maxWidth : 1300,
+                    child: Column(
+                      children: [
+                        // Table Header
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 12, horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.grey[50],
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Row(
+                            children: [
+                              Expanded(flex: 6, child: _HeaderCell('Sl.')),
+                              Expanded(flex: 12, child: _HeaderCell('Order ID')),
+                              Expanded(flex: 10, child: _HeaderCell('Source')),
+                              Expanded(flex: 15, child: _HeaderCell('Customer')),
+                              Expanded(flex: 12, child: _HeaderCell('Date')),
+                              Expanded(flex: 10, child: _HeaderCell('Amount')),
+                              Expanded(flex: 12, child: _HeaderCell('Status')),
+                              Expanded(flex: 16, child: _HeaderCell('Actions')),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        // Table Rows
+                        ...orders.asMap().entries.map((entry) {
+                          final index = entry.key;
+                          final order = entry.value;
+                          final slNo = math.max(_totalOrders, orders.length) - index;
+                          return _buildOrderRow(order, slNo);
+                        }),
+                        if (_isLoadingMore) ...[
+                          const SizedBox(height: 24),
+                          const Center(
+                            child: CircularProgressIndicator(),
+                          ),
+                          const SizedBox(height: 12),
                         ],
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    // Table Rows
-                    ...orders.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final order = entry.value;
-                      final slNo = math.max(_totalOrders, orders.length) - index;
-                      return _buildOrderRow(order, slNo);
-                    }),
-                    if (_isLoadingMore) ...[
-                      const SizedBox(height: 24),
-                      const Center(
-                        child: CircularProgressIndicator(),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
         ],
       ),

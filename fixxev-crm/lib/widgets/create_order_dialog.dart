@@ -61,6 +61,7 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
   final manualPriceController = TextEditingController();
   final manualQtyController = TextEditingController(text: '1');
   final manualTaxController = TextEditingController(text: '0');
+  final manualHsnController = TextEditingController();
 
   List<dynamic> searchResults = [];
   bool isSearching = false;
@@ -687,123 +688,165 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                   color: AppColors.primary),
                             ),
                             const SizedBox(height: 12),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
+                            Column(
                               children: [
-                                Expanded(
-                                  flex: 3,
-                                  child: _buildField(
-                                    controller: manualNameController,
-                                    label: 'Product Name',
-                                    icon: Icons.shopping_bag_outlined,
-                                    onChanged: (v) => setState(() {}),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  flex: 2,
-                                  child: _buildField(
-                                    controller: manualPriceController,
-                                    label: 'Price',
-                                    icon: Icons.currency_rupee,
-                                    isNumber: true,
-                                    onChanged: (v) => setState(() {}),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  flex: 1,
-                                  child: _buildField(
-                                    controller: manualQtyController,
-                                    label: 'Qty',
-                                    icon: Icons.unfold_more,
-                                    isNumber: true,
-                                    onChanged: (v) => setState(() {}),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  flex: 1,
-                                  child: _buildField(
-                                    controller: manualTaxController,
-                                    label: 'Tax %',
-                                    icon: Icons.percent,
-                                    isNumber: true,
-                                    onChanged: (v) => setState(() {}),
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: 2),
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        AppColors.secondary,
-                                        AppColors.secondary.withOpacity(0.8)
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AppColors.secondary.withOpacity(0.3),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 4),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Expanded(
+                                      flex: 3,
+                                      child: _buildField(
+                                        controller: manualNameController,
+                                        label: 'Product Name',
+                                        icon: Icons.shopping_bag_outlined,
+                                        onChanged: (v) => setState(() {}),
                                       ),
-                                    ],
-                                  ),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(12),
-                                      onTap: () {
-                                        if (manualNameController.text.isNotEmpty &&
-                                            manualPriceController.text.isNotEmpty &&
-                                            manualQtyController.text.isNotEmpty) {
-                                          setState(() {
-                                            selectedItems.add({
-                                              'name':
-                                                  manualNameController.text.trim(),
-                                              'price': double.parse(
-                                                  manualPriceController.text
-                                                      .trim()),
-                                              'quantity': int.parse(
-                                                  manualQtyController.text.trim()),
-                                              'tax': double.tryParse(
-                                                      manualTaxController.text.trim()) ??
-                                                  0.0,
-                                              'image': null,
-                                            });
-                                            manualNameController.clear();
-                                            manualPriceController.clear();
-                                            manualQtyController.text = '1';
-                                            manualTaxController.text = '0';
-                                          });
-                                        }
-                                      },
-                                      child: const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                            horizontal: 16, vertical: 14),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(Icons.add,
-                                                color: Colors.white, size: 24),
-                                            SizedBox(width: 4),
-                                            Text(
-                                              'Add',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 16,
-                                              ),
-                                            ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      flex: 2,
+                                      child: _buildField(
+                                        controller: manualHsnController,
+                                        label: 'HSN Code',
+                                        icon: Icons.inventory_outlined,
+                                        onChanged: (v) => setState(() {}),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: _buildField(
+                                        controller: manualPriceController,
+                                        label: 'Price',
+                                        icon: Icons.currency_rupee,
+                                        isDecimal: true,
+                                        onChanged: (v) => setState(() {}),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      flex: 1,
+                                      child: _buildField(
+                                        controller: manualQtyController,
+                                        label: 'Quantity',
+                                        icon: Icons.unfold_more,
+                                        isNumber: true,
+                                        onChanged: (v) => setState(() {}),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      flex: 1,
+                                      child: _buildField(
+                                        controller: manualTaxController,
+                                        label: 'Tax %',
+                                        icon: Icons.percent,
+                                        isDecimal: true,
+                                        onChanged: (v) => setState(() {}),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 24),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            AppColors.secondary,
+                                            AppColors.secondary.withOpacity(0.8)
                                           ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.secondary
+                                                .withOpacity(0.3),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          onTap: () {
+                                            final name = manualNameController
+                                                .text
+                                                .trim();
+                                            final priceStr =
+                                                manualPriceController.text
+                                                    .trim();
+                                            final qtyStr =
+                                                manualQtyController.text.trim();
+                                            final taxStr =
+                                                manualTaxController.text.trim();
+
+                                            if (name.isNotEmpty &&
+                                                priceStr.isNotEmpty &&
+                                                qtyStr.isNotEmpty) {
+                                              setState(() {
+                                                selectedItems.add({
+                                                  'name': name,
+                                                  'hsn': manualHsnController.text
+                                                      .trim(),
+                                                  'price': double.tryParse(
+                                                          priceStr) ??
+                                                      0.0,
+                                                  'quantity':
+                                                      int.tryParse(qtyStr) ?? 1,
+                                                  'tax': double.tryParse(taxStr) ?? 0.0,
+                                                  'taxRate': double.tryParse(taxStr) ?? 0.0,
+                                                  'taxPercent': double.tryParse(taxStr) ?? 0.0,
+                                                  'image': null,
+                                                });
+                                                manualNameController.clear();
+                                                manualHsnController.clear();
+                                                manualPriceController.clear();
+                                                manualQtyController.text = '1';
+                                                manualTaxController.text = '0';
+                                              });
+                                            } else {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                      'Please fill name, price and quantity'),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          child: const Padding(
+                                            padding: EdgeInsets.symmetric(
+                                                horizontal: 24, vertical: 14),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.add,
+                                                    color: Colors.white,
+                                                    size: 20),
+                                                SizedBox(width: 8),
+                                                Text(
+                                                  'Add Product',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -1008,7 +1051,11 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                               selectedItems.add({
                                                 'productId': p['_id'],
                                                 'name': p['name'],
+                                                'hsn': p['hsn'],
                                                 'price': p['price'],
+                                                'tax': p['tax'],
+                                                'taxRate': p['tax'],
+                                                'taxPercent': p['tax'],
                                                 'image': p['image'],
                                                 'quantity': 1,
                                               });
@@ -1096,6 +1143,17 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                                                         style: const TextStyle(
                                                             color: Colors.grey,
                                                             fontSize: 12)),
+                                                    if (item['hsn'] != null &&
+                                                        item['hsn'].isNotEmpty)
+                                                      Text(
+                                                          'HSN: ${item['hsn']}',
+                                                          style: const TextStyle(
+                                                              color: AppColors
+                                                                  .primary,
+                                                              fontSize: 10,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold)),
                                                   ],
                                                 ),
                                               ),
@@ -1523,8 +1581,9 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
   Widget _buildField({
     required TextEditingController controller,
     required String label,
-    required IconData icon,
+    IconData? icon,
     bool isNumber = false,
+    bool isDecimal = false,
     int? maxLength,
     String? prefixText,
     Function(String)? onChanged,
@@ -1544,28 +1603,34 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
           maxLength: maxLength,
           inputFormatters: [
             if (isNumber) FilteringTextInputFormatter.digitsOnly,
+            if (isDecimal)
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
             if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
           ],
-          keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+          keyboardType: (isNumber || isDecimal)
+              ? const TextInputType.numberWithOptions(decimal: true)
+              : TextInputType.text,
           style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
             counterText: "",
-            prefixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(width: 12),
-                Icon(icon, size: 18),
-                if (prefixText != null) ...[
-                  const SizedBox(width: 8),
-                  Text(prefixText,
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textBlack)),
-                  const SizedBox(width: 4),
-                ],
-              ],
-            ),
+            prefixIcon: (icon == null && prefixText == null)
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(width: 12),
+                      if (icon != null) Icon(icon, size: 18),
+                      if (prefixText != null) ...[
+                        const SizedBox(width: 8),
+                        Text(prefixText,
+                            style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textBlack)),
+                        const SizedBox(width: 4),
+                      ],
+                    ],
+                  ),
             hintText: 'Enter $label',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             enabledBorder: OutlineInputBorder(
@@ -1620,6 +1685,13 @@ class _CreateOrderDialogState extends State<CreateOrderDialog> {
                 Text('₹${(p['price'] ?? 0).toDouble().toStringAsFixed(2)}',
                     style: const TextStyle(
                         color: AppColors.primary, fontWeight: FontWeight.bold)),
+                if (p['hsn'] != null && p['hsn'].isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('HSN: ${p['hsn']}',
+                        style: const TextStyle(
+                            color: Colors.grey, fontSize: 10)),
+                  ),
               ],
             ),
           ),

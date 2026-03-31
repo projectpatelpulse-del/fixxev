@@ -139,7 +139,7 @@ router.get('/franchise/:franchiseId', auth, async (req, res) => {
 
 // Create new order (Centralized Inventory Logic)
 router.post('/', async (req, res) => {
-    console.log('Order Creation Request Body:', JSON.stringify(req.body, null, 2));
+    console.log('Order Creation Items:', JSON.stringify(req.body.items?.[0] || 'No Items', null, 2));
     const { orderId, customerName, customerPhone, customerEmail, designation, source, franchiseId, userId, partyId, type, items, totalAmount, paymentStatus, gstNumber, billingAddress, billingCity, billingZip, shippingAddress, shippingCity, shippingZip, state } = req.body;
     let { warehouseId } = req.body;
 

@@ -571,6 +571,10 @@ class _ReportScreenState extends State<ReportScreen>
             _fmtDate(r['lastOrderDate']),
           ]).toList(),
           highlightCol: 2,
+          onRowTap: (idx) {
+            final party = rows[idx];
+            _showPartyTransactionsDialog(party['partyId']?.toString(), party['customerName']?.toString() ?? '');
+          },
         ),
       ]);
   }
@@ -1124,6 +1128,20 @@ class _ReportScreenState extends State<ReportScreen>
     );
   }
 
+  void _showPartyTransactionsDialog(String? partyId, String partyName) {
+    showDialog(
+      context: context,
+      builder: (context) => _PartyTransactionsDialog(
+        partyId: partyId,
+        partyName: partyName,
+        startDate: _startDate,
+        endDate: _endDate,
+        warehouseId: _selectedWarehouseId,
+        reportService: _reportService,
+      ),
+    );
+  }
+
   Widget _buildChartLegend(String label, Color color) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1177,6 +1195,196 @@ class _ReportScreenState extends State<ReportScreen>
     } catch (_) {
       return raw.toString();
     }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  DIIALOG: PARTY TRANSACTIONS
+// ═══════════════════════════════════════════════════════════
+class _PartyTransactionsDialog extends StatefulWidget {
+  final String? partyId;
+  final String partyName;
+  final DateTime startDate;
+  final DateTime endDate;
+  final String? warehouseId;
+  final ReportService reportService;
+
+  const _PartyTransactionsDialog({
+    this.partyId,
+    required this.partyName,
+    required this.startDate,
+    required this.endDate,
+    this.warehouseId,
+    required this.reportService,
+  });
+
+  @override
+  State<_PartyTransactionsDialog> createState() => _PartyTransactionsDialogState();
+}
+
+class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
+  bool _loading = true;
+  List<dynamic> _transactions = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final res = await widget.reportService.getSalesReportDetailed(
+        startDate: widget.startDate,
+        endDate: widget.endDate,
+        warehouseId: widget.warehouseId,
+        customerId: widget.partyId,
+        customerName: widget.partyName,
+      );
+      if (mounted) {
+        setState(() {
+          _transactions = List<dynamic>.from(res['data'] ?? []);
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Container(
+        width: MediaQuery.of(context).size.width * 0.8,
+        height: MediaQuery.of(context).size.height * 0.8,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Transactions: ${widget.partyName}',
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        '${DateFormat('dd MMM').format(widget.startDate)} – ${DateFormat('dd MMM yy').format(widget.endDate)}',
+                        style: const TextStyle(color: AppColors.textGray, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const Divider(height: 32),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
+                      : _transactions.isEmpty
+                          ? const Center(child: Text('No transactions found for this period'))
+                          : SingleChildScrollView(
+                              child: Table(
+                                columnWidths: const {
+                                  0: FlexColumnWidth(1.5),
+                                  1: FlexColumnWidth(1.5),
+                                  2: FlexColumnWidth(2.5),
+                                  3: FlexColumnWidth(1),
+                                  4: FlexColumnWidth(1.5),
+                                  5: FlexColumnWidth(1.5),
+                                },
+                                children: [
+                                  _buildHeader(),
+                                  ..._transactions.map((t) => _buildRow(t)),
+                                ],
+                              ),
+                            ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  TableRow _buildHeader() {
+    return TableRow(
+      decoration: BoxDecoration(color: Colors.grey[100]),
+      children: ['Date', 'Invoice', 'Product', 'Qty', 'Total', 'Status']
+          .map((h) => Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(h, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              ))
+          .toList(),
+    );
+  }
+
+  TableRow _buildRow(dynamic t) {
+    return TableRow(
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F0F0)))),
+      children: [
+        _cell(_fmtDate(t['date'])),
+        _cell(t['invoiceNumber']?.toString() ?? '-'),
+        _cell(t['productName']?.toString() ?? '-'),
+        _cell(t['quantity']?.toString() ?? '0'),
+        _cell('₹${(t['total'] ?? 0).toStringAsFixed(2)}', isBold: true),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            t['status']?.toString() ?? '-',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: _getStatusColor(t['status']?.toString()),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _cell(String text, {bool isBold = false}) {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
+    );
+  }
+
+  String _fmtDate(dynamic raw) {
+    if (raw == null) return '-';
+    try {
+      return DateFormat('dd MMM yy').format(DateTime.parse(raw.toString()).toLocal());
+    } catch (_) {
+      return '-';
+    }
+  }
+
+  Color _getStatusColor(String? status) {
+    if (status == 'Completed') return Colors.green;
+    if (status == 'Cancelled') return Colors.red;
+    return Colors.orange;
   }
 }
 
@@ -1237,11 +1445,7 @@ class _SummaryCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          )
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 12, offset: const Offset(0, 4))
         ],
       ),
       child: Row(children: [
@@ -1259,25 +1463,14 @@ class _SummaryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(data.label,
-                  style: const TextStyle(
-                      color: AppColors.textGray,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis),
+                  style: const TextStyle(color: AppColors.textGray, fontSize: 11, fontWeight: FontWeight.w500),
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 3),
               Text(data.value,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                      color: AppColors.textBlack),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: AppColors.textBlack),
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
               if (data.sub.isNotEmpty)
-                Text(data.sub,
-                    style:
-                        const TextStyle(fontSize: 10, color: AppColors.textGray),
-                    maxLines: 1),
+                Text(data.sub, style: const TextStyle(fontSize: 10, color: AppColors.textGray), maxLines: 1),
             ],
           ),
         ),
@@ -1286,7 +1479,7 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-// ── Report Table ──
+// ── Report Table Widget ──
 class _ReportTable extends StatelessWidget {
   final String title;
   final List<String> columns;
@@ -1297,6 +1490,7 @@ class _ReportTable extends StatelessWidget {
   final Color Function(String)? statusColorFn;
   final int? profitLossCol;
   final List<double>? profitLossData;
+  final Function(int)? onRowTap;
 
   const _ReportTable({
     required this.title,
@@ -1308,6 +1502,7 @@ class _ReportTable extends StatelessWidget {
     this.statusColorFn,
     this.profitLossCol,
     this.profitLossData,
+    this.onRowTap,
   });
 
   @override
@@ -1317,11 +1512,7 @@ class _ReportTable extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          )
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 12, offset: const Offset(0, 4))
         ],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1329,23 +1520,13 @@ class _ReportTable extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
           child: Row(children: [
             Container(
-              width: 4,
-              height: 18,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(4),
-              ),
+              width: 4, height: 18,
+              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)),
             ),
             const SizedBox(width: 10),
-            Text(title,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: AppColors.textBlack)),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textBlack)),
             const Spacer(),
-            Text('${rows.length} records',
-                style: const TextStyle(
-                    fontSize: 12, color: AppColors.textGray)),
+            Text('${rows.length} records', style: const TextStyle(fontSize: 12, color: AppColors.textGray)),
           ]),
         ),
         const Divider(height: 1, color: Color(0xFFF0F0F0)),
@@ -1357,8 +1538,7 @@ class _ReportTable extends StatelessWidget {
                 children: [
                   Icon(Icons.inbox_outlined, size: 40, color: AppColors.textGray),
                   SizedBox(height: 8),
-                  Text('No data for selected period',
-                      style: TextStyle(color: AppColors.textGray, fontSize: 13)),
+                  Text('No data for selected period', style: TextStyle(color: AppColors.textGray, fontSize: 13)),
                 ],
               ),
             ),
@@ -1367,111 +1547,41 @@ class _ReportTable extends StatelessWidget {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: MediaQuery.of(context).size.width - 300,
-              ),
+              constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 300),
               child: Table(
-                columnWidths: {
-                  for (final e in widths.entries) e.key: FlexColumnWidth(e.value)
-                },
+                columnWidths: {for (final e in widths.entries) e.key: FlexColumnWidth(e.value)},
                 children: [
                   // Header
                   TableRow(
-                    decoration:
-                        const BoxDecoration(color: Color(0xFFF8F9FC)),
-                    children: columns.asMap().entries.map((e) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 11),
-                        child: Text(e.value,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 11,
-                                color: AppColors.textGray,
-                                letterSpacing: 0.4)),
-                      );
-                    }).toList(),
+                    decoration: const BoxDecoration(color: Color(0xFFF8F9FC)),
+                    children: columns.map((label) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: AppColors.textGray, letterSpacing: 0.4)),
+                    )).toList(),
                   ),
-                  // Data rows
-                  ...rows.asMap().entries.map((rowEntry) {
-                    final rowIdx = rowEntry.key;
-                    final row = rowEntry.value;
+                  // Rows
+                  ...rows.asMap().entries.map((entry) {
+                    final rowIdx = entry.key;
+                    final row = entry.value;
                     return TableRow(
                       decoration: BoxDecoration(
-                        color: rowIdx.isOdd
-                            ? const Color(0xFFFBFBFE)
-                            : Colors.white,
-                        border: const Border(
-                          bottom: BorderSide(color: Color(0xFFF0F0F0)),
-                        ),
+                        color: rowIdx.isOdd ? const Color(0xFFFBFBFE) : Colors.white,
+                        border: const Border(bottom: BorderSide(color: Color(0xFFF0F0F0))),
                       ),
                       children: row.asMap().entries.map((cellEntry) {
                         final colIdx = cellEntry.key;
                         final cell = cellEntry.value;
                         final cellStr = cell?.toString() ?? '-';
 
-                        // Status badge
-                        if (statusCol != null &&
-                            colIdx == statusCol &&
-                            statusColorFn != null) {
-                          final color = statusColorFn!(cellStr);
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: color.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(cellStr,
-                                  style: TextStyle(
-                                      color: color,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold)),
-                            ),
-                          );
-                        }
 
-                        // P&L coloring
-                        if (profitLossCol != null &&
-                            colIdx == profitLossCol &&
-                            profitLossData != null &&
-                            rowIdx < profitLossData!.length) {
-                          final isPos = profitLossData![rowIdx] >= 0;
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
-                            child: Text(
-                              '${isPos ? "+" : "-"}$cellStr',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: isPos
-                                    ? Colors.green.shade700
-                                    : Colors.red.shade600,
-                              ),
+                        return TableCell(
+                          verticalAlignment: TableCellVerticalAlignment.middle,
+                          child: InkWell(
+                            onTap: onRowTap != null ? () => onRowTap!(rowIdx) : null,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              child: _buildCellContent(colIdx, cellStr, rowIdx),
                             ),
-                          );
-                        }
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
-                          child: Text(
-                            cellStr,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: colIdx == highlightCol
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: colIdx == highlightCol
-                                  ? AppColors.textBlack
-                                  : const Color(0xFF555555),
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         );
                       }).toList(),
@@ -1483,6 +1593,52 @@ class _ReportTable extends StatelessWidget {
           ),
         const SizedBox(height: 8),
       ]),
+    );
+  }
+  Widget _buildCellContent(int colIdx, String cellStr, int rowIdx) {
+    if (statusCol != null && colIdx == statusCol && statusColorFn != null) {
+      final color = statusColorFn!(cellStr);
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          cellStr,
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      );
+    }
+
+    if (profitLossCol != null &&
+        colIdx == profitLossCol &&
+        profitLossData != null &&
+        rowIdx < profitLossData!.length) {
+      final isPos = profitLossData![rowIdx] >= 0;
+      return Text(
+        '${isPos ? "+" : "-"}$cellStr',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+          color: isPos ? Colors.green.shade700 : Colors.red.shade600,
+        ),
+      );
+    }
+
+    return Text(
+      cellStr,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: colIdx == highlightCol ? FontWeight.bold : FontWeight.normal,
+        color: colIdx == highlightCol ? AppColors.textBlack : const Color(0xFF555555),
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

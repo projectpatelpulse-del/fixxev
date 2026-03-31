@@ -7,9 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   static String get baseUrl {
-    // Since your Flutter app is running on web and live API is confirmed,
-    // use live base URL directly.
-    return 'https://api.fixxev.in/api';
+    // Point to local backend to use recent schema and logic changes
+    if (kIsWeb) {
+      return 'http://localhost:5001/api';
+    }
+    return 'http://10.0.2.2:5001/api'; // For Android emulator fallback
   }
 
   static String get rootUrl => baseUrl.replaceAll('/api', '');
@@ -1032,6 +1034,7 @@ class ApiService {
     );
 
     if (response.statusCode == 200) {
+      print('CRM Invoices raw response: ${response.body}');
       return json.decode(response.body) as List<dynamic>;
     }
 

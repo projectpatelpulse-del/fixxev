@@ -130,7 +130,7 @@ router.get('/', auth, async (req, res) => {
                 }
             }
 
-            const orders = await Order.find(orderQuery).sort({ createdAt: 1 });
+            const orders = await Order.find(orderQuery).sort({ createdAt: 1 }).lean();
 
             const now = new Date();
             const year = now.getFullYear() % 100;
@@ -140,8 +140,9 @@ router.get('/', auth, async (req, res) => {
                 `${(year-1).toString().padStart(2, '0')}${year.toString().padStart(2, '0')}`;
 
             const orderInvoices = await Promise.all(orders.map(async (o) => {
-                const details = o.invoiceDetails?.get('Proforma Invoice') || {};
-                const challanDetails = o.invoiceDetails?.get('Delivery Challan') || {};
+                const details = o.invoiceDetails?.['Proforma Invoice'] || {};
+                const challanDetails = o.invoiceDetails?.['Delivery Challan'] || {};
+                console.log(`[CRM DEBUG] Order ${o.orderId} invoiceDetails keys:`, Object.keys(o.invoiceDetails || {}));
                 
                 let invoiceNo;
                 if (type === 'Sales') {
@@ -174,17 +175,35 @@ router.get('/', auth, async (req, res) => {
                 }
                 
                 let calculatedTotal = 0;
-                if (type === 'Sales' && details?.customItems?.length > 0) {
-                    const subtotal = details.customItems.reduce((sum, item) => {
+                let discountPercent = 0;
+                let finalItems = o.items || [];
+
+                const activeDetails = type === 'Sales' ? details : challanDetails;
+
+                if (activeDetails?.customItems?.length > 0) {
+                    finalItems = activeDetails.customItems;
+                    const subtotalValue = activeDetails.customItems.reduce((sum, item) => {
                         const itemBase = (item.price || 0) * (item.quantity || 0);
                         const tax = itemBase * ((item.taxPercent || 18) / 100);
                         return sum + itemBase + tax;
                     }, 0);
-                    const discountPercent = details.discountPercent || 0;
-                    calculatedTotal = subtotal * (1 - discountPercent / 100);
+                    discountPercent = parseFloat(activeDetails.discountPercent) || 0;
+                    calculatedTotal = subtotalValue * (1 - discountPercent / 100);
                 } else {
                     calculatedTotal = o.totalAmount;
+                    finalItems = (o.items || []).map(item => ({
+                        name: item.name,
+                        hsn: '',
+                        description: '',
+                        quantity: item.quantity,
+                        price: item.price,
+                        taxPercent: 18,
+                        taxType: 'GST',
+                        total: (item.quantity || 1) * (item.price || 0)
+                    }));
                 }
+
+                console.log(`[CRM INVOICE] Order ${o.orderId} matches ${type}, Items: ${finalItems.length}, Total: ${calculatedTotal}`);
 
                 return {
                     _id: o._id,
@@ -194,12 +213,18 @@ router.get('/', auth, async (req, res) => {
                     displayInvoiceNo: invoiceNo,
                     customerName: o.customerName,
                     customerPhone: o.customerPhone,
+                    customerEmail: o.customerEmail,
+                    gstNumber: o.gstNumber,
+                    billingAddress: o.billingAddress,
+                    items: finalItems,
                     totalAmount: calculatedTotal,
+                    discountPercent: discountPercent || 0,
                     paymentStatus: o.paymentStatus,
                     status: o.status,
                     date: o.createdAt,
                     type: type,
-                    isOrder: true
+                    isOrder: true,
+                    ANTIGRAVITY_TEST: true
                 };
             }));
             

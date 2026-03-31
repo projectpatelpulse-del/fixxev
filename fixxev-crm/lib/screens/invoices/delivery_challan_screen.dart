@@ -24,6 +24,24 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
   List<Map<String, dynamic>> _challans = [];
   bool _isLoading = true;
   String? _statusFilter;
+  String _selectedFY = 'FY 2025-26';
+
+  List<Map<String, dynamic>> get _filteredChallans {
+    return _challans.where((ch) {
+      if (ch['date'] == null) return false;
+      try {
+        final date = DateTime.parse(ch['date'].toString());
+        if (_selectedFY == 'FY 2024-25') {
+          return date.isAfter(DateTime(2024, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2025, 4, 1));
+        } else if (_selectedFY == 'FY 2025-26') {
+          return date.isAfter(DateTime(2025, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2026, 4, 1));
+        }
+      } catch (_) {}
+      return true;
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -134,14 +152,18 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
-                  value: 'FY 2025-26',
+                  value: _selectedFY,
                   icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF2E3192), size: 16),
                   isDense: true,
                   style: const TextStyle(color: Color(0xFF2E3192), fontWeight: FontWeight.bold, fontSize: 13),
                   items: ['FY 2024-25', 'FY 2025-26']
                       .map((fy) => DropdownMenuItem(value: fy, child: Text(fy)))
                       .toList(),
-                  onChanged: (v) {},
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _selectedFY = v);
+                    }
+                  },
                 ),
               ),
             ),
@@ -321,6 +343,8 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
 
 
   Widget _buildChallanTable() {
+    final displayedChallans = _filteredChallans;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -334,62 +358,103 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
-                    headingRowColor: MaterialStateProperty.all(Colors.grey.shade50),
-                    columnSpacing: 24, // Optimized spacing
-                    horizontalMargin: 24,
-                    columns: const [
-                      DataColumn(label: Text('S.No.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                      DataColumn(label: Text('CHALLAN. NO.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                      DataColumn(label: Text('NAME', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                      DataColumn(label: Text('DATE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                      DataColumn(label: Text('TOTAL', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                      DataColumn(label: Text('PAID', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                      DataColumn(label: Text('BALANCE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                      DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                      DataColumn(label: Text('ACTIONS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
-                    ],
-                    rows: _challans.asMap().entries.map((entry) {
-                      int index = entry.key;
-                      Map<String, dynamic> ch = entry.value;
-                      
-                      Color statusColor = AppColors.warning;
-                      if (ch['status'] == 'Delivered' || ch['status'] == 'Paid') statusColor = AppColors.success;
-                      if (ch['status'] == 'Cancelled') statusColor = AppColors.error;
+      child: displayedChallans.isEmpty
+          ? _buildEmptyState()
+          : Column(
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                        child: DataTable(
+                          headingRowColor: MaterialStateProperty.all(Colors.grey.shade50),
+                          columnSpacing: 24,
+                          horizontalMargin: 24,
+                          columns: const [
+                            DataColumn(label: Text('S.No.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('CHALLAN. NO.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('NAME', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('DATE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('TOTAL', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('PAID', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('BALANCE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('ACTIONS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold))),
+                          ],
+                          rows: displayedChallans.asMap().entries.map((entry) {
+                            int index = entry.key;
+                            Map<String, dynamic> ch = entry.value;
+                            
+                            Color statusColor = AppColors.warning;
+                            if (ch['status'] == 'Delivered' || ch['status'] == 'Paid') statusColor = AppColors.success;
+                            if (ch['status'] == 'Cancelled') statusColor = AppColors.error;
 
-                      final dateStr = ch['date'] != null 
-                        ? DateTime.parse(ch['date'].toString()).toString().split(' ')[0].split('-').reversed.join('-')
-                        : 'N/A';
+                            final dateStr = ch['date'] != null 
+                              ? DateTime.parse(ch['date'].toString()).toString().split(' ')[0].split('-').reversed.join('-')
+                              : 'N/A';
 
-                      double total = (ch['totalAmount'] is num) ? (ch['totalAmount'] as num).toDouble() : 0.0;
+                            double total = (ch['totalAmount'] is num) ? (ch['totalAmount'] as num).toDouble() : 0.0;
 
-                      return _buildDataRow(
-                        (index + 1).toString(),
-                        ch['invoiceId'] ?? 'N/A',
-                        ch['customerName'] ?? ch['clientName'] ?? 'N/A',
-                        dateStr,
-                        '₹ ${total.toStringAsFixed(2)}',
-                        '₹ 0.00',
-                        '₹ ${total.toStringAsFixed(2)}',
-                        ch['status'] ?? 'Pending',
-                        statusColor,
-                        ch,
-                      );
-                    }).toList(),
-                  ),
+                            return _buildDataRow(
+                              (index + 1).toString(),
+                              ch['invoiceId'] ?? 'N/A',
+                              ch['customerName'] ?? ch['clientName'] ?? 'N/A',
+                              dateStr,
+                              '₹ ${total.toStringAsFixed(2)}',
+                              '₹ 0.00',
+                              '₹ ${total.toStringAsFixed(2)}',
+                              ch['status'] ?? 'Pending',
+                              statusColor,
+                              ch,
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
+                _buildPagination(),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 60),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey.shade300),
+          const SizedBox(height: 16),
+          const Text(
+            'No Delivery Challans Found',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black54),
           ),
-          _buildPagination(),
+          const SizedBox(height: 8),
+          Text(
+            'There are no delivery challans available for $_selectedFY.',
+            style: const TextStyle(fontSize: 14, color: Colors.grey),
+          ),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) => const AddDeliveryChallanDialog(),
+              ).then((_) => _fetchChallans());
+            },
+            icon: const Icon(Icons.add, color: Colors.white, size: 16),
+            label: const Text('New Delivery Challan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2E3192),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
         ],
       ),
     );

@@ -581,15 +581,20 @@ router.get('/warehouse', auth, scopeWarehouse, async (req, res) => {
 // ─────────────────────────────────────────
 router.get('/sales-detailed', auth, scopeWarehouse, async (req, res) => {
     try {
-        const { startDate, endDate, warehouseId, customerId } = req.query;
+        const { startDate, endDate, warehouseId, customerId, customerName } = req.query;
         const dateMatch = buildDateMatch(startDate, endDate);
         const matchStage = { ...dateMatch };
 
         if (warehouseId && mongoose.isValidObjectId(warehouseId)) {
             matchStage.warehouseId = new mongoose.Types.ObjectId(warehouseId);
         }
+
         if (customerId && mongoose.isValidObjectId(customerId)) {
-            matchStage.userId = new mongoose.Types.ObjectId(customerId);
+            matchStage.partyId = new mongoose.Types.ObjectId(customerId);
+        } else if (customerName) {
+            // Case where partyId is null/missing (common for manual entry orders)
+            matchStage.customerName = customerName;
+            matchStage.partyId = { $in: [null, undefined] };
         }
 
         const pipeline = [
