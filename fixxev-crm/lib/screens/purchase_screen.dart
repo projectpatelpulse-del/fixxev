@@ -41,6 +41,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   List<dynamic> _purchaseHistory = [];
   Map<String, dynamic>? _adminProfile;
   String _supplierSearchQuery = '';
+  String _historyPaymentFilter = 'All';
 
   @override
   void initState() {
@@ -623,7 +624,7 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                           decoration: const InputDecoration(
                               labelText: 'Payment Status',
                               border: OutlineInputBorder()),
-                          items: ['Paid', 'Pending', 'Partial']
+                          items: ['Paid', 'Pending']
                               .map((s) =>
                                   DropdownMenuItem(value: s, child: Text(s)))
                               .toList(),
@@ -758,16 +759,18 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   }
 
   Widget _buildPurchaseHistory() {
-    final filteredHistory = _supplierSearchQuery.isEmpty
-        ? _purchaseHistory
-        : _purchaseHistory.where((p) {
-            final supplierName =
-                (p['supplierName'] ?? '').toString().toLowerCase();
-            final companyName =
-                (p['companyName'] ?? '').toString().toLowerCase();
-            final query = _supplierSearchQuery.toLowerCase();
-            return supplierName.contains(query) || companyName.contains(query);
-          }).toList();
+    final filteredHistory = _purchaseHistory.where((p) {
+      final supplierName = (p['supplierName'] ?? '').toString().toLowerCase();
+      final companyName = (p['companyName'] ?? '').toString().toLowerCase();
+      final query = _supplierSearchQuery.toLowerCase();
+      final matchesSearch =
+          supplierName.contains(query) || companyName.contains(query);
+
+      final matchesPayment = _historyPaymentFilter == 'All' ||
+          (p['paymentStatus']?.toString() == _historyPaymentFilter);
+
+      return matchesSearch && matchesPayment;
+    }).toList();
 
     // Group by supplier
     final Map<String, List<dynamic>> groupedHistory = {};
@@ -831,6 +834,20 @@ class _PurchaseScreenState extends State<PurchaseScreen>
             ],
           ),
         ),
+        // Payment Status Tabs
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Row(
+            children: [
+              _buildFilterTab('All'),
+              const SizedBox(width: 12),
+              _buildFilterTab('Paid'),
+              const SizedBox(width: 12),
+              _buildFilterTab('Pending'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         Expanded(
           child: groupedHistory.isEmpty
               ? const Center(child: Text('No purchase history found'))
@@ -908,10 +925,46 @@ class _PurchaseScreenState extends State<PurchaseScreen>
                                       fontWeight: FontWeight.w600,
                                       fontSize: 15),
                                 ),
-                                subtitle: Text(
-                                  'Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(p['purchaseDate']))} | GST: ${p['gstNumber'] ?? 'N/A'} | Invoice: ${p['invoiceNumber']?.toString().isNotEmpty == true ? p['invoiceNumber'] : 'N/A'}',
-                                  style: TextStyle(
-                                      color: Colors.grey[600], fontSize: 13),
+                                subtitle: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      'Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(p['purchaseDate']))} | GST: ${p['gstNumber'] ?? 'N/A'} | Invoice: ${p['invoiceNumber']?.toString().isNotEmpty == true ? p['invoiceNumber'] : 'N/A'}',
+                                      style: TextStyle(
+                                          color: Colors.grey[600], fontSize: 13),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: (p['paymentStatus'] == 'Paid'
+                                                ? Colors.green
+                                                : Colors.orange)
+                                            .withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: (p['paymentStatus'] == 'Paid'
+                                                  ? Colors.green
+                                                  : Colors.orange)
+                                              .withOpacity(0.3),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        (p['paymentStatus'] ?? 'PENDING')
+                                            .toString()
+                                            .toUpperCase(),
+                                        style: TextStyle(
+                                          color: p['paymentStatus'] == 'Paid'
+                                              ? Colors.green[700]
+                                              : Colors.orange[700],
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 trailing: Text(
                                   '₹${p['totalAmount']}',
@@ -1092,5 +1145,49 @@ class _PurchaseScreenState extends State<PurchaseScreen>
   }
 
 
+  Widget _buildFilterTab(String status) {
+    final bool isSelected = _historyPaymentFilter == status;
+    Color activeColor;
+    switch (status) {
+      case 'Paid':
+        activeColor = Colors.green;
+        break;
+      case 'Pending':
+        activeColor = Colors.orange;
+        break;
+      default:
+        activeColor = AppColors.primary;
+    }
+
+    return InkWell(
+      onTap: () => setState(() => _historyPaymentFilter = status),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? activeColor : Colors.grey[300]!,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                      color: activeColor.withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4))
+                ]
+              : null,
+        ),
+        child: Text(
+          status,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.grey[600],
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
 }
 

@@ -12,7 +12,7 @@ import '../services/pdf_service.dart';
 import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/order_dialogs.dart';
-import 'invoices/add_delivery_challan_screen.dart';
+
 import '../widgets/create_order_dialog.dart';
 import '../services/profile_manager.dart';
 import '../services/notification_manager.dart';
@@ -43,6 +43,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   int _currentPage = 1;
   int _totalOrders = 0;
   int _processingCount = 0;
+  int _pendingCount = 0;
   int _shippedCount = 0;
   int _completedCount = 0;
   int _cancelledCount = 0;
@@ -148,7 +149,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
             _orders = newOrders;
           }
           _totalOrders = total;
-          _processingCount = response['processingCount'] ?? 0;
+          _pendingCount = response['pendingCount'] ?? 
+              _orders.where((o) => o['status'] == 'Pending').length;
+          _processingCount = (response['processingCount'] ?? 0) > 0 
+              ? (response['processingCount'] - (_pendingCount > response['processingCount'] ? 0 : _pendingCount))
+              : _orders.where((o) => o['status'] == 'Processing' || o['status'] == 'Payment Received').length;
           _shippedCount = response['shippedCount'] ?? 0;
           _completedCount = response['completedCount'] ?? 0;
           _cancelledCount = response['cancelledCount'] ?? 0;
@@ -546,9 +551,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
     // Backend already filters correctly for warehouse_admin and franchise_admin.
     // No additional client-side role filter needed here.
 
-    // 1. Filter by Source
+    // 1. Filter by Source or Pending Status
     if (_selectedFilter != 'All') {
       filtered = filtered.where((o) {
+        if (_selectedFilter == 'Pending Payment') {
+          return (o['status'] ?? '') == 'Pending';
+        }
         final src = o['source'] ?? 'Offline';
         if (_selectedFilter == 'Warehouse') {
           return src == 'Warehouse' || src == 'Warehouse Request';
@@ -597,8 +605,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (_selectedStatus != 'All') {
       filtered = filtered.where((o) {
         final status = o['status'] ?? '';
-        if (_selectedStatus == 'Processing') {
-          return status == 'Processing' || status == 'Pending' || status == 'Payment Received';
+        if (_selectedStatus == 'Pending') {
+          return status == 'Pending';
+        } else if (_selectedStatus == 'Processing') {
+          return status == 'Processing' || status == 'Payment Received';
         } else if (_selectedStatus == 'Shipped') {
           return status == 'Shipped';
         } else if (_selectedStatus == 'Completed') {
@@ -2228,29 +2238,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
-  void _generateDeliveryChallan(Map<String, dynamic> order) {
-    showDialog(
-      context: context,
-      builder: (context) => AddDeliveryChallanDialog(order: order),
-    ).then((saved) {
-      if (saved == true) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Delivery Challan created successfully!'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      }
-    });
-  }
+
 
   void _showOrderDetail(Map<String, dynamic> order) {
     OrderDialogs.showOrderDetail(
       context: context,
       order: order,
-      onGenerateChallan: (o) => _generateDeliveryChallan(o),
       onUpdateStatus: (o, s) => _updateStatus(o, s),
     );
   }
@@ -2357,6 +2350,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     const SizedBox(height: 24),
                     _OrderStatsRow(
                       total: _totalOrders,
+                      pending: _pendingCount,
                       processing: _processingCount,
                       shipped: _shippedCount,
                       completed: _completedCount,
@@ -2395,8 +2389,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               'icon': Icons.warehouse_outlined,
               'count': _orders
                   .where((o) =>
-                      o['source'] == 'Warehouse' ||
-                      o['source'] == 'Warehouse Request')
+                      o['status'] == 'Pending')
                   .length,
             },
           ]
@@ -2404,7 +2397,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
             {
               'label': 'All',
               'icon': Icons.dashboard_outlined,
-              'count': _orders.length
+              'count': _totalOrders
+            },
+            {
+              'label': 'Pending Payment',
+              'icon': Icons.pending_actions,
+              'count': _pendingCount,
             },
             {
               'label': 'Online',
@@ -2976,13 +2974,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         onTap: () => _showOrderDetail(order),
                       ),
                       const SizedBox(width: 4),
-                      // Generate Delivery Challan
-                      _ActionIconButton(
-                        icon: Icons.local_shipping_outlined,
-                        tooltip: 'Generate Delivery Challan',
-                        color: const Color(0xFFFFA500),
-                        onTap: () => _generateDeliveryChallan(order),
-                      ),
+
                       const SizedBox(width: 4),
                       // Download Proforma
                       _ActionIconButton(
@@ -3527,6 +3519,7 @@ class _SourceIndicator extends StatelessWidget {
 
 class _OrderStatsRow extends StatelessWidget {
   final int total;
+  final int pending;
   final int processing;
   final int shipped;
   final int completed;
@@ -3536,6 +3529,7 @@ class _OrderStatsRow extends StatelessWidget {
 
   const _OrderStatsRow({
     required this.total,
+    required this.pending,
     required this.processing,
     required this.shipped,
     required this.completed,
@@ -3548,7 +3542,7 @@ class _OrderStatsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        int crossAxisCount = 5;
+        int crossAxisCount = 6;
         if (constraints.maxWidth < 600) {
           crossAxisCount = 1;
         } else if (constraints.maxWidth < 900) {
@@ -3572,6 +3566,14 @@ class _OrderStatsRow extends StatelessWidget {
               color: AppColors.primary,
               isActive: selectedStatus == 'All',
               onTap: () => onStatusChanged('All'),
+            ),
+            _StatBox(
+              label: 'Pending',
+              value: pending.toString(),
+              icon: Icons.pending_actions,
+              color: const Color(0xFFFFA500),
+              isActive: selectedStatus == 'Pending',
+              onTap: () => onStatusChanged('Pending'),
             ),
             _StatBox(
               label: 'Processing',

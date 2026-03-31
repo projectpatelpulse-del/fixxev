@@ -7,7 +7,6 @@ class OrderDialogs {
     required BuildContext context,
     required Map<String, dynamic> order,
     Function(Map<String, dynamic>, String)? onUpdateStatus,
-    Function(Map<String, dynamic>)? onGenerateChallan,
   }) {
     final id = order['orderId'] ?? 'N/A';
     final source = order['source'] ?? 'Offline';
@@ -228,27 +227,7 @@ class OrderDialogs {
                             ],
                           ),
                         ),
-                        if (status != 'Cancelled') ...[
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                if (onGenerateChallan != null) {
-                                  onGenerateChallan(order);
-                                }
-                              },
-                              icon: const Icon(Icons.local_shipping_outlined, color: Colors.white),
-                              label: const Text('Generate Delivery Challan', style: TextStyle(color: Colors.white)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFFFA500),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                            ),
-                          ),
-                        ],
+
                         if (onUpdateStatus != null && status != 'Completed' && status != 'Cancelled') ...[
                           const SizedBox(height: 24),
                           const Text(

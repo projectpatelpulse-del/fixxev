@@ -107,13 +107,16 @@ class _BillOfSupplyDialogState extends State<BillOfSupplyDialog> {
       final item = Map<String, dynamic>.from(e as Map);
       final price = (item['price'] as num?)?.toDouble() ?? 0.0;
       final qty = (item['quantity'] as num?)?.toInt() ?? 1;
+      final discount = (item['discount'] as num?)?.toDouble() ?? 0.0;
       return {
         'name': item['name'] ?? '',
         'hsn': item['hsn'] ?? '',
         'description': item['description'] ?? '',
         'quantity': qty,
+        'uom': item['uom'] ?? 'PCS',
         'price': price,
-        'totalAmount': price * qty,
+        'discount': discount,
+        'totalAmount': (price * qty) * (1 - (discount / 100)),
       };
     }).toList();
   }
@@ -136,7 +139,8 @@ class _BillOfSupplyDialogState extends State<BillOfSupplyDialog> {
     return _items.fold(0.0, (sum, item) {
       final price = (item['price'] as num?)?.toDouble() ?? 0.0;
       final qty = (item['quantity'] as num?)?.toInt() ?? 1;
-      return sum + price * qty;
+      final discount = (item['discount'] as num?)?.toDouble() ?? 0.0;
+      return sum + (price * qty) * (1 - (discount / 100));
     });
   }
 
@@ -145,7 +149,16 @@ class _BillOfSupplyDialogState extends State<BillOfSupplyDialog> {
 
   void _addItem() {
     setState(() {
-      _items.add({'name': '', 'hsn': '', 'description': '', 'quantity': 1, 'price': 0.0, 'totalAmount': 0.0});
+      _items.add({
+        'name': '',
+        'hsn': '',
+        'description': '',
+        'quantity': 1,
+        'uom': 'PCS',
+        'price': 0.0,
+        'discount': 0.0,
+        'totalAmount': 0.0
+      });
     });
   }
 
@@ -156,7 +169,8 @@ class _BillOfSupplyDialogState extends State<BillOfSupplyDialog> {
       _items[index][field] = value;
       final price = ((_items[index]['price']) as num?)?.toDouble() ?? 0.0;
       final qty = ((_items[index]['quantity']) as num?)?.toInt() ?? 1;
-      _items[index]['totalAmount'] = price * qty;
+      final discount = ((_items[index]['discount']) as num?)?.toDouble() ?? 0.0;
+      _items[index]['totalAmount'] = (price * qty) * (1 - (discount / 100));
     });
   }
 
@@ -168,7 +182,8 @@ class _BillOfSupplyDialogState extends State<BillOfSupplyDialog> {
     for (int i = 0; i < _items.length; i++) {
       final price = ((_items[i]['price']) as num?)?.toDouble() ?? 0.0;
       final qty = ((_items[i]['quantity']) as num?)?.toInt() ?? 1;
-      _items[i]['totalAmount'] = price * qty;
+      final discount = ((_items[i]['discount']) as num?)?.toDouble() ?? 0.0;
+      _items[i]['totalAmount'] = (price * qty) * (1 - (discount / 100));
     }
 
     final data = {
@@ -563,9 +578,13 @@ class _BillOfSupplyDialogState extends State<BillOfSupplyDialog> {
                 SizedBox(width: 8),
                 SizedBox(width: 80, child: Text('Qty', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey), textAlign: TextAlign.center)),
                 SizedBox(width: 8),
-                SizedBox(width: 100, child: Text('Unit Price (₹)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey), textAlign: TextAlign.right)),
+                SizedBox(width: 60, child: Text('UOM', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey), textAlign: TextAlign.center)),
                 SizedBox(width: 8),
-                SizedBox(width: 110, child: Text('Total (₹)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey), textAlign: TextAlign.right)),
+                SizedBox(width: 90, child: Text('Price (₹)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey), textAlign: TextAlign.right)),
+                SizedBox(width: 8),
+                SizedBox(width: 70, child: Text('Disc %', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey), textAlign: TextAlign.right)),
+                SizedBox(width: 8),
+                SizedBox(width: 100, child: Text('Net Value (₹)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey), textAlign: TextAlign.right)),
                 SizedBox(width: 40),
               ],
             ),
@@ -621,7 +640,19 @@ class _BillOfSupplyDialogState extends State<BillOfSupplyDialog> {
           ),
           const SizedBox(width: 8),
           SizedBox(
-            width: 100,
+            width: 60,
+            child: _buildInlineEditField(
+              item: item,
+              field: 'uom',
+              hint: 'PCS',
+              readOnly: widget.isViewOnly,
+              textAlign: TextAlign.center,
+              onChanged: (v) => _updateItem(i, 'uom', v),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 90,
             child: _buildInlineEditField(
               item: item,
               field: 'price',
@@ -635,7 +666,21 @@ class _BillOfSupplyDialogState extends State<BillOfSupplyDialog> {
           ),
           const SizedBox(width: 8),
           SizedBox(
-            width: 110,
+            width: 70,
+            child: _buildInlineEditField(
+              item: item,
+              field: 'discount',
+              hint: '0.0',
+              isNumber: true,
+              readOnly: widget.isViewOnly,
+              textAlign: TextAlign.right,
+              onChanged: (v) => _updateItem(i, 'discount', double.tryParse(v) ?? 0.0),
+              keyboardType: TextInputType.number,
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 100,
             child: Text(
               '₹ ${total.toStringAsFixed(2)}',
               textAlign: TextAlign.right,

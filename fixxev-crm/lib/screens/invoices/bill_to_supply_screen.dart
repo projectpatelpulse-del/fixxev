@@ -182,7 +182,7 @@ class _BillToSupplyScreenState extends State<BillToSupplyScreen> {
                     child: _isLoading
                         ? const Center(child: CircularProgressIndicator())
                         : SingleChildScrollView(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -444,31 +444,35 @@ class _BillToSupplyScreenState extends State<BillToSupplyScreen> {
       ),
       child: _bills.isEmpty
           ? _buildEmptyState()
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  headingRowColor: WidgetStateProperty.all(Colors.grey.shade50),
-                  horizontalMargin: 12,
-                  columnSpacing: 32,
-                  headingTextStyle: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87, fontSize: 12),
-                  dataTextStyle: const TextStyle(fontSize: 13),
-                  columns: const [
-                    DataColumn(label: Text('SR.')),
-                    DataColumn(label: Text('BILL ID')),
-                    DataColumn(label: Text('ORDER ID')),
-                    DataColumn(label: Text('PARTY / CUSTOMER')),
-                    DataColumn(label: Text('GST NUMBER')),
-                    DataColumn(label: Text('PLACE OF SUPPLY')),
-                    DataColumn(label: Text('AMOUNT')),
-                    DataColumn(label: Text('DATE')),
-                    DataColumn(label: Text('STATUS')),
-                    DataColumn(label: Text('ACTIONS')),
-                  ],
-                  rows: _bills.asMap().entries.map((entry) => _buildRow(entry.key, entry.value)).toList(),
-                ),
-              ),
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(Colors.grey.shade50),
+                      horizontalMargin: 20,
+                      columnSpacing: 15,
+                      headingTextStyle: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87, fontSize: 12),
+                      dataTextStyle: const TextStyle(fontSize: 13),
+                      columns: const [
+                        DataColumn(label: SizedBox(width: 30, child: Text('SR.'))),
+                        DataColumn(label: SizedBox(width: 80, child: Text('BILL ID'))),
+                        DataColumn(label: SizedBox(width: 130, child: Text('ORDER ID'))),
+                        DataColumn(label: Text('PARTY / CUSTOMER')),
+                        DataColumn(label: Text('GST NUMBER')),
+                        DataColumn(label: Text('PLACE OF SUPPLY')),
+                        DataColumn(label: SizedBox(width: 90, child: Text('AMOUNT'))),
+                        DataColumn(label: SizedBox(width: 90, child: Text('DATE'))),
+                        DataColumn(label: SizedBox(width: 100, child: Text('STATUS'))),
+                        DataColumn(label: SizedBox(width: 120, child: Text('ACTIONS'))),
+                      ],
+                      rows: _bills.asMap().entries.map((entry) => _buildRow(entry.key, entry.value)).toList(),
+                    ),
+                  ),
+                );
+              },
             ),
     );
   }
