@@ -7,11 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   static String get baseUrl {
-    // Point to local backend to use recent schema and logic changes
     if (kIsWeb) {
+      final host = Uri.base.host;
+      if (host.contains('fixxev.in') || host.contains('vercel.app')) {
+        return 'https://api.fixxev.in/api';
+      }
       return 'http://localhost:5001/api';
     }
-    return 'http://10.0.2.2:5001/api'; // For Android emulator fallback
+    return 'http://10.0.2.2:5001/api';
   }
 
   static String get rootUrl => baseUrl.replaceAll('/api', '');
