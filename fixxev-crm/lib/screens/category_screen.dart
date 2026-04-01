@@ -190,7 +190,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
     // Controllers for new product
     final nameCtrl = TextEditingController();
     final priceCtrl = TextEditingController();
-    final mrpCtrl = TextEditingController();
+    final taxCtrl = TextEditingController();
     final stockCtrl = TextEditingController(text: '0');
     final descCtrl = TextEditingController();
     final imageCtrl = TextEditingController();
@@ -341,7 +341,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: isNewProduct
-                        ? _buildNewProductForm(nameCtrl, priceCtrl, mrpCtrl,
+                        ? _buildNewProductForm(nameCtrl, priceCtrl, taxCtrl,
                             stockCtrl, descCtrl, imageCtrl)
                         : _buildExistingProductPicker(
                             filteredProducts,
@@ -397,7 +397,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                       'name': nameCtrl.text.trim(),
                                       'price':
                                           double.tryParse(priceCtrl.text) ?? 0,
-                                      'mrp': double.tryParse(mrpCtrl.text) ?? 0,
+                                      'tax': double.tryParse(taxCtrl.text) ?? 0,
                                       'stock':
                                           int.tryParse(stockCtrl.text) ?? 0,
                                       'description': descCtrl.text.trim(),
@@ -483,7 +483,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   Widget _buildNewProductForm(
     TextEditingController nameCtrl,
     TextEditingController priceCtrl,
-    TextEditingController mrpCtrl,
+    TextEditingController taxCtrl,
     TextEditingController stockCtrl,
     TextEditingController descCtrl,
     TextEditingController imageCtrl,
@@ -501,7 +501,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                   isNumber: true)),
           const SizedBox(width: 12),
           Expanded(
-              child: _dialogField('MRP', mrpCtrl, Icons.price_change_outlined,
+              child: _dialogField('Tax (%)', taxCtrl, Icons.percent,
                   isNumber: true)),
         ]),
         const SizedBox(height: 16),

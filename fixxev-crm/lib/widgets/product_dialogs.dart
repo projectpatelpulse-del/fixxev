@@ -15,8 +15,8 @@ class ProductDialogs {
         TextEditingController(text: product['name']?.toString() ?? '');
     final priceController =
         TextEditingController(text: product['price']?.toString() ?? '0');
-    final mrpController =
-        TextEditingController(text: product['mrp']?.toString() ?? '0');
+    final taxController =
+        TextEditingController(text: product['tax']?.toString() ?? '0');
     final stockController =
         TextEditingController(text: product['stock']?.toString() ?? '0');
     final minOrderController =
@@ -228,8 +228,8 @@ class ProductDialogs {
                                       isNumber: true)),
                               const SizedBox(width: 16),
                               Expanded(
-                                  child: _buildTextField('MRP (₹)',
-                                      mrpController, Icons.money_off_outlined,
+                                  child: _buildTextField('Tax (%)',
+                                      taxController, Icons.percent_outlined,
                                       isNumber: true)),
                             ],
                           ),
@@ -340,9 +340,9 @@ class ProductDialogs {
                                         'price': double.tryParse(
                                                 priceController.text) ??
                                             19.9,
-                                        'mrp': double.tryParse(
-                                                mrpController.text) ??
-                                            29.9,
+                                        'tax': double.tryParse(
+                                                taxController.text) ??
+                                            0.0,
                                         'stock': int.tryParse(
                                                 stockController.text) ??
                                             10,
