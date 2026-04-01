@@ -11,7 +11,7 @@ import '../services/report_service.dart';
 import '../widgets/report_tab_card.dart';
 import 'package:excel/excel.dart' as excel_pkg;
 import 'package:universal_html/html.dart' as html;
-import 'dart:convert';
+import 'dart:async';
 
 // ═══════════════════════════════════════════════════════════
 //  REPORT SCREEN – Tabbed multi-report dashboard
@@ -229,18 +229,27 @@ class _ReportScreenState extends State<ReportScreen>
     sheet.appendRow(headers.map((h) => excel_pkg.TextCellValue(h)).toList());
 
     // 2. Add Data Rows
+    double totalValue = 0;
+    double totalRevenue = 0;
+    double totalExpense = 0;
+    double totalProfit = 0;
+
     for (var r in rows) {
       List<excel_pkg.CellValue?> rowValues = [];
       if (idx == 0) {
+        final val = (r['totalRevenue'] ?? 0).toDouble();
+        totalValue += val;
         rowValues = [
           excel_pkg.TextCellValue(r['customerName']?.toString() ?? '-'),
           excel_pkg.IntCellValue(r['orderCount'] ?? 0),
-          excel_pkg.DoubleCellValue((r['totalRevenue'] ?? 0).toDouble()),
+          excel_pkg.DoubleCellValue(val),
           excel_pkg.DoubleCellValue((r['avgOrderValue'] ?? 0).toDouble()),
           excel_pkg.IntCellValue(r['completedOrders'] ?? 0),
           excel_pkg.TextCellValue(_fmtDate(r['lastOrderDate'])),
         ];
       } else if (idx == 1) {
+        final val = (r['total'] ?? 0).toDouble();
+        totalValue += val;
         rowValues = [
           excel_pkg.TextCellValue(_fmtDate(r['date'])),
           excel_pkg.TextCellValue(r['invoiceNumber']?.toString() ?? '-'),
@@ -248,19 +257,23 @@ class _ReportScreenState extends State<ReportScreen>
           excel_pkg.TextCellValue(r['productName']?.toString() ?? '-'),
           excel_pkg.IntCellValue(r['quantity'] ?? 0),
           excel_pkg.DoubleCellValue((r['price'] ?? 0).toDouble()),
-          excel_pkg.DoubleCellValue((r['total'] ?? 0).toDouble()),
+          excel_pkg.DoubleCellValue(val),
           excel_pkg.TextCellValue('${r['gst']}%'),
           excel_pkg.DoubleCellValue((r['gstAmount'] ?? 0).toDouble()),
           excel_pkg.TextCellValue(r['paymentMode']?.toString() ?? '-'),
           excel_pkg.TextCellValue(r['status']?.toString() ?? '-'),
         ];
       } else if (idx == 2) {
+        final val = (r['totalExpense'] ?? 0).toDouble();
+        totalValue += val;
         rowValues = [
           excel_pkg.TextCellValue(_fmtDateStr(r['date'])),
           excel_pkg.IntCellValue(r['purchaseCount'] ?? 0),
-          excel_pkg.DoubleCellValue((r['totalExpense'] ?? 0).toDouble()),
+          excel_pkg.DoubleCellValue(val),
         ];
       } else if (idx == 3) {
+        final val = (r['total'] ?? 0).toDouble();
+        totalValue += val;
         rowValues = [
           excel_pkg.TextCellValue(_fmtDate(r['date'])),
           excel_pkg.TextCellValue(r['invoiceNumber']?.toString() ?? '-'),
@@ -268,29 +281,37 @@ class _ReportScreenState extends State<ReportScreen>
           excel_pkg.TextCellValue(r['productName']?.toString() ?? '-'),
           excel_pkg.IntCellValue(r['quantity'] ?? 0),
           excel_pkg.DoubleCellValue((r['price'] ?? 0).toDouble()),
-          excel_pkg.DoubleCellValue((r['total'] ?? 0).toDouble()),
+          excel_pkg.DoubleCellValue(val),
           excel_pkg.TextCellValue('${r['gst']}%'),
           excel_pkg.DoubleCellValue((r['gstAmount'] ?? 0).toDouble()),
           excel_pkg.TextCellValue(r['paymentStatus']?.toString() ?? '-'),
           excel_pkg.TextCellValue(r['paymentMode']?.toString() ?? '-'),
         ];
       } else if (idx == 4) {
+        final rev = (r['revenue'] ?? 0).toDouble();
+        final exp = (r['expense'] ?? 0).toDouble();
+        final prof = (r['profit'] ?? 0).toDouble();
+        totalRevenue += rev;
+        totalExpense += exp;
+        totalProfit += prof;
         rowValues = [
           excel_pkg.TextCellValue(_fmtMonth(r['month'])),
-          excel_pkg.DoubleCellValue((r['revenue'] ?? 0).toDouble()),
-          excel_pkg.DoubleCellValue((r['expense'] ?? 0).toDouble()),
-          excel_pkg.DoubleCellValue((r['profit'] ?? 0).toDouble()),
+          excel_pkg.DoubleCellValue(rev),
+          excel_pkg.DoubleCellValue(exp),
+          excel_pkg.DoubleCellValue(prof),
           excel_pkg.IntCellValue(r['orderCount'] ?? 0),
           excel_pkg.IntCellValue(r['purchaseCount'] ?? 0),
         ];
       } else if (idx == 5) {
+        final val = (r['value'] ?? 0).toDouble();
+        totalValue += val;
         rowValues = [
           excel_pkg.TextCellValue(r['productName']?.toString() ?? '-'),
           excel_pkg.TextCellValue(r['sku']?.toString() ?? '-'),
           excel_pkg.IntCellValue(r['quantity'] ?? 0),
           excel_pkg.IntCellValue(r['inStock'] ?? 0),
           excel_pkg.IntCellValue(r['outStock'] ?? 0),
-          excel_pkg.DoubleCellValue((r['value'] ?? 0).toDouble()),
+          excel_pkg.DoubleCellValue(val),
           excel_pkg.TextCellValue(r['status']?.toString() ?? '-'),
         ];
       }
@@ -300,14 +321,43 @@ class _ReportScreenState extends State<ReportScreen>
       }
     }
 
+    // 2.5 Add Grand Total Row
+    if (idx == 4) { // P&L
+      sheet.appendRow([
+        excel_pkg.TextCellValue('GRAND TOTAL'),
+        excel_pkg.DoubleCellValue(totalRevenue),
+        excel_pkg.DoubleCellValue(totalExpense),
+        excel_pkg.DoubleCellValue(totalProfit),
+        excel_pkg.TextCellValue(''),
+        excel_pkg.TextCellValue(''),
+      ]);
+    } else if (idx < 6) {
+       List<excel_pkg.CellValue?> totalRow = List.generate(headers.length, (_) => excel_pkg.TextCellValue(''));
+       totalRow[0] = excel_pkg.TextCellValue('GRAND TOTAL');
+       // Financial column indices per tab
+       int colIdx = -1;
+       if (idx == 0) colIdx = 2; // Total Order Value
+       if (idx == 1) colIdx = 6; // Total
+       if (idx == 2) colIdx = 2; // Total Expense
+       if (idx == 3) colIdx = 6; // Total
+       if (idx == 5) colIdx = 5; // Value
+       
+       if (colIdx != -1) {
+         totalRow[colIdx] = excel_pkg.DoubleCellValue(totalValue);
+       }
+       sheet.appendRow(totalRow);
+    }
+
     // 3. Trigger Web Download
     final fileBytes = excel.save();
     if (fileBytes != null) {
-      final content = base64Encode(fileBytes);
-      html.AnchorElement(
-          href: 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,$content')
-        ..setAttribute('download', '${sheetName}_Report_${DateFormat('dd_MMM_yy').format(DateTime.now())}.xlsx')
+      final fileName = '${sheetName}_Report_${DateFormat('dd_MMM_yy').format(DateTime.now())}.xlsx';
+      final blob = html.Blob([fileBytes]);
+      final url = html.Url.createObjectUrlFromBlob(blob);
+      html.AnchorElement(href: url)
+        ..setAttribute("download", fileName)
         ..click();
+      html.Url.revokeObjectUrl(url);
       
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('$sheetName Report Downloaded')),
@@ -1258,6 +1308,65 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
     }
   }
 
+  Future<void> _exportToExcel() async {
+    if (_transactions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No data available to export')),
+      );
+      return;
+    }
+
+    final excel = excel_pkg.Excel.createExcel();
+    final sheetName = 'Transactions';
+    excel.rename('Sheet1', sheetName);
+    final sheet = excel[sheetName];
+
+    // 1. Define Headers
+    final headers = ['Date', 'Invoice', 'Product', 'Qty', 'Total', 'Status'];
+    sheet.appendRow(headers.map((h) => excel_pkg.TextCellValue(h)).toList());
+
+    // 2. Add Data Rows
+    double grandTotal = 0;
+    for (var t in _transactions) {
+      final total = (t['total'] ?? 0).toDouble();
+      grandTotal += total;
+      sheet.appendRow([
+        excel_pkg.TextCellValue(_fmtDate(t['date'])),
+        excel_pkg.TextCellValue(t['invoiceNumber']?.toString() ?? '-'),
+        excel_pkg.TextCellValue(t['productName']?.toString() ?? '-'),
+        excel_pkg.IntCellValue(t['quantity'] ?? 0),
+        excel_pkg.DoubleCellValue(total),
+        excel_pkg.TextCellValue(t['status']?.toString() ?? '-'),
+      ]);
+    }
+
+    // 2.5 Add Grand Total Row
+    sheet.appendRow([
+      excel_pkg.TextCellValue('GRAND TOTAL'),
+      excel_pkg.TextCellValue(''),
+      excel_pkg.TextCellValue(''),
+      excel_pkg.TextCellValue(''),
+      excel_pkg.DoubleCellValue(grandTotal),
+      excel_pkg.TextCellValue(''),
+    ]);
+
+    // 3. Trigger Web Download
+    final fileBytes = excel.save();
+    if (fileBytes != null) {
+      final fileName = 'Transactions_${widget.partyName}_${DateFormat('dd_MMM_yy').format(DateTime.now())}.xlsx';
+      final blob = html.Blob([fileBytes]);
+      final url = html.Url.createObjectUrlFromBlob(blob);
+      html.AnchorElement(href: url)
+        ..setAttribute("download", fileName)
+        ..click();
+      html.Url.revokeObjectUrl(url);
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Transactions for ${widget.partyName} Downloaded')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -1286,6 +1395,13 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
                     ],
                   ),
                 ),
+                IconButton(
+                  onPressed: _exportToExcel,
+                  icon: const Icon(Icons.file_download_outlined),
+                  color: AppColors.primary,
+                  tooltip: 'Export to Excel',
+                ),
+                const SizedBox(width: 8),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),

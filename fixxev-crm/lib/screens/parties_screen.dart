@@ -7,6 +7,8 @@ import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/responsive.dart';
 import '../constants/colors.dart';
+import '../services/report_service.dart';
+import 'package:intl/intl.dart';
 
 class PartiesScreen extends StatefulWidget {
   const PartiesScreen({super.key});
@@ -23,6 +25,14 @@ class _PartiesScreenState extends State<PartiesScreen> {
   List<dynamic> _filteredParties = [];
   dynamic _selectedParty;
   bool _isLoading = false;
+  
+  // Transactions for selected party
+  final ReportService _reportService = ReportService();
+  List<dynamic> _transactions = [];
+  List<dynamic> _filteredTransactions = [];
+  bool _isTransactionsLoading = false;
+  bool _isSearchingTransactions = false;
+  final TextEditingController _transactionSearchController = TextEditingController();
 
   bool _dialogShown = false;
 
@@ -74,11 +84,61 @@ class _PartiesScreenState extends State<PartiesScreen> {
         }
         if (isInitial) _isLoading = false;
       });
+      
+      if (_selectedParty != null) {
+        _fetchTransactions(_selectedParty);
+      }
     } catch (e) {
       debugPrint('Error fetching parties: $e');
       if (isInitial && mounted) setState(() => _isLoading = false);
     }
   }
+
+  Future<void> _fetchTransactions(dynamic party) async {
+    if (party == null) return;
+    
+    setState(() {
+      _isTransactionsLoading = true;
+      _transactions = [];
+    });
+
+    try {
+      final res = await _reportService.getSalesReportDetailed(
+        customerId: party['_id']?.toString(),
+        customerName: party['name']?.toString(),
+      );
+      if (mounted) {
+        setState(() {
+          _transactions = List<dynamic>.from(res['data'] ?? []);
+          _filteredTransactions = _transactions;
+          _isTransactionsLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching transactions: $e');
+      if (mounted) {
+        setState(() => _isTransactionsLoading = false);
+      }
+    }
+  }
+
+  void _filterTransactions(String query) {
+    setState(() {
+      if (query.isEmpty) {
+        _filteredTransactions = _transactions;
+      } else {
+        _filteredTransactions = _transactions.where((t) {
+          final number = t['invoiceNumber']?.toString().toLowerCase() ?? '';
+          final type = t['type']?.toString().toLowerCase() ?? '';
+          final productName = t['productName']?.toString().toLowerCase() ?? '';
+          return number.contains(query.toLowerCase()) ||
+              type.contains(query.toLowerCase()) ||
+              productName.contains(query.toLowerCase());
+        }).toList();
+      }
+    });
+  }
+
 
   void _filterParties(String query) {
     setState(() {
@@ -296,7 +356,10 @@ class _PartiesScreenState extends State<PartiesScreen> {
                   final email = party['email']?.toString() ?? '';
 
                   return GestureDetector(
-                    onTap: () => setState(() => _selectedParty = party),
+                    onTap: () {
+                      setState(() => _selectedParty = party);
+                      _fetchTransactions(party);
+                    },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
                       margin: const EdgeInsets.only(bottom: 8),
@@ -484,12 +547,51 @@ class _PartiesScreenState extends State<PartiesScreen> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                const Text('Transactions',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                if (_isSearchingTransactions)
+                  Expanded(
+                    child: TextField(
+                      controller: _transactionSearchController,
+                      autofocus: true,
+                      style: const TextStyle(fontSize: 14),
+                      decoration: const InputDecoration(
+                        hintText: 'Search Transactions...',
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                      onChanged: _filterTransactions,
+                    ),
+                  )
+                else
+                  const Text('Transactions',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
                 const Spacer(),
-                const Icon(Icons.search, size: 20),
+                IconButton(
+                  onPressed: () {
+                    setState(() {
+                      _isSearchingTransactions = !_isSearchingTransactions;
+                      if (!_isSearchingTransactions) {
+                        _transactionSearchController.clear();
+                        _filterTransactions('');
+                      }
+                    });
+                  },
+                  icon: Icon(_isSearchingTransactions ? Icons.close : Icons.search,
+                      size: 20, color: AppColors.primary),
+                  tooltip: 'Search',
+                ),
+                IconButton(
+                  onPressed: () {
+                    _fetchTransactions(_selectedParty);
+                    if (_isSearchingTransactions) {
+                      _transactionSearchController.clear();
+                      _filterTransactions('');
+                    }
+                  },
+                  icon: const Icon(Icons.refresh, size: 20, color: AppColors.primary),
+                  tooltip: 'Refresh',
+                ),
+                const SizedBox(width: 8),
                 const SizedBox(width: 12),
-                const Icon(Icons.print_outlined, size: 20),
               ],
             ),
           ),
@@ -499,12 +601,17 @@ class _PartiesScreenState extends State<PartiesScreen> {
             child: Row(
               children: const [
                 Expanded(
+                  flex: 1,
+                  child: Text('S.No.',
+                      style: TextStyle(fontSize: 11, color: AppColors.textGray)),
+                ),
+                Expanded(
                     flex: 2,
                     child: Text('Type',
                         style: TextStyle(
                             fontSize: 11, color: AppColors.textGray))),
                 Expanded(
-                    flex: 2,
+                    flex: 3,
                     child: Text('Number',
                         style: TextStyle(
                             fontSize: 11, color: AppColors.textGray))),
@@ -522,18 +629,64 @@ class _PartiesScreenState extends State<PartiesScreen> {
             ),
           ),
           Expanded(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.receipt_long_outlined,
-                      size: 60, color: Colors.blue.withOpacity(0.5)),
-                  const SizedBox(height: 12),
-                  const Text('No Transactions to show',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                ],
-              ),
-            ),
+            child: _isTransactionsLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _transactions.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.receipt_long_outlined,
+                                size: 60, color: Colors.blue.withOpacity(0.5)),
+                            const SizedBox(height: 12),
+                            const Text('No Transactions to show',
+                                style: TextStyle(fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: _filteredTransactions.length,
+                        separatorBuilder: (context, index) =>
+                            const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final t = _filteredTransactions[index];
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 12, horizontal: 16),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  flex: 1,
+                                  child: Text('${index + 1}',
+                                      style: const TextStyle(fontSize: 12)),
+                                ),
+                                Expanded(
+                                    flex: 2,
+                                    child: Text(t['type'] ?? 'Sale',
+                                        style: const TextStyle(fontSize: 12))),
+                                Expanded(
+                                    flex: 3,
+                                    child: Text(
+                                        t['invoiceNumber']?.toString() ?? '-',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold))),
+                                Expanded(
+                                    flex: 2,
+                                    child: Text(_fmtDate(t['date']),
+                                        style: const TextStyle(fontSize: 12))),
+                                Expanded(
+                                    flex: 2,
+                                    child: Text('₹${(t['total'] ?? 0).toStringAsFixed(2)}',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.green))),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
           ),
         ],
       ),
@@ -551,6 +704,16 @@ class _PartiesScreenState extends State<PartiesScreen> {
                   const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
         ],
       );
+
+  String _fmtDate(dynamic raw) {
+    if (raw == null) return '-';
+    try {
+      return DateFormat('dd MMM yy')
+          .format(DateTime.parse(raw.toString()).toLocal());
+    } catch (_) {
+      return '-';
+    }
+  }
 
   void _showAddPartyDialog() {
     showDialog(
