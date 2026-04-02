@@ -125,8 +125,7 @@ class _SidebarState extends State<Sidebar> {
                     icon: Icons.receipt_long_outlined,
                     title: 'Invoices',
                     isInitiallyExpanded: widget.activePage.contains('Invoice') ||
-                        widget.activePage.contains('Challan') ||
-                        widget.activePage.contains('Supply'),
+                        widget.activePage.contains('Challan'),
                     items: [
                       _SidebarSubItem(
                         title: 'Sales Invoice',
@@ -146,12 +145,6 @@ class _SidebarState extends State<Sidebar> {
                         onTap: () => Navigator.of(context)
                             .pushReplacementNamed('/delivery-challans'),
                       ),
-                      _SidebarSubItem(
-                        title: 'Bill To Supply',
-                        isActive: widget.activePage == 'Bill To Supply',
-                        onTap: () => Navigator.of(context)
-                            .pushReplacementNamed('/bill-to-supply'),
-                      ),
                     ],
                   ),
                 const SizedBox(height: 20),
@@ -164,13 +157,27 @@ class _SidebarState extends State<Sidebar> {
                       Navigator.of(context).pushReplacementNamed('/products'),
                 ),
                 if (isSuperAdmin || isWarehouseAdmin)
-                  _SidebarMenuItem(
+                  _SidebarExpandableMenuItem(
                     icon: Icons.add_shopping_cart_outlined,
                     title: 'Purchases',
-                    isActive: widget.activePage == 'Inventory Purchase' ||
-                        widget.activePage == 'Inventory',
-                    onTap: () =>
-                        Navigator.of(context).pushReplacementNamed('/purchase'),
+                    isInitiallyExpanded: widget.activePage.contains('Inventory') ||
+                        widget.activePage == 'Bill To Supply',
+                    items: [
+                      _SidebarSubItem(
+                        title: 'Purchase',
+                        isActive: widget.activePage == 'Inventory' ||
+                            widget.activePage == 'Inventory Purchase' ||
+                            widget.activePage == 'Purchase',
+                        onTap: () => Navigator.of(context)
+                            .pushReplacementNamed('/purchase'),
+                      ),
+                      _SidebarSubItem(
+                        title: 'Bill To Supply',
+                        isActive: widget.activePage == 'Bill To Supply',
+                        onTap: () => Navigator.of(context)
+                            .pushReplacementNamed('/bill-to-supply'),
+                      ),
+                    ],
                   ),
                 if (isSuperAdmin || isFranchiseAdmin)
                   _SidebarMenuItem(

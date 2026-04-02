@@ -24,6 +24,7 @@ class InvoiceDialogs {
     required BuildContext context,
     Map<String, dynamic>? invoice,
     required Function(Map<String, dynamic>) onSave,
+    bool isViewOnly = false,
   }) {
     showDialog(
       context: context,
@@ -31,6 +32,7 @@ class InvoiceDialogs {
       builder: (context) => ExpenseInvoiceDialog(
         invoice: invoice,
         onSave: onSave,
+        isViewOnly: isViewOnly,
       ),
     );
   }
@@ -336,8 +338,14 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
 class ExpenseInvoiceDialog extends StatefulWidget {
   final Map<String, dynamic>? invoice;
   final Function(Map<String, dynamic>) onSave;
+  final bool isViewOnly;
 
-  const ExpenseInvoiceDialog({super.key, this.invoice, required this.onSave});
+  const ExpenseInvoiceDialog({
+    super.key,
+    this.invoice,
+    required this.onSave,
+    this.isViewOnly = false,
+  });
 
   @override
   State<ExpenseInvoiceDialog> createState() => _ExpenseInvoiceDialogState();
@@ -386,6 +394,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final isReadOnly = widget.isViewOnly;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
@@ -402,7 +411,9 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      widget.invoice == null ? 'Create Expense Invoice' : 'Edit Expense Invoice',
+                      isReadOnly
+                          ? 'View Expense Invoice'
+                          : (widget.invoice == null ? 'Create Expense Invoice' : 'Edit Expense Invoice'),
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                     ),
                     IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
@@ -418,6 +429,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                         controller: _vendorNameController,
                         label: 'Vendor Name',
                         validator: (v) => v!.isEmpty ? 'Required' : null,
+                        enabled: !isReadOnly,
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -429,7 +441,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                           const Text('Date', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 6),
                           InkWell(
-                            onTap: () async {
+                            onTap: isReadOnly ? null : () async {
                               final picked = await showDatePicker(
                                 context: context,
                                 initialDate: _selectedDate,
@@ -467,6 +479,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                         controller: _categoryController,
                         label: 'Category',
                         validator: (v) => v!.isEmpty ? 'Required' : null,
+                        enabled: !isReadOnly,
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -476,6 +489,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                         label: 'Amount',
                         keyboardType: TextInputType.number,
                         validator: (v) => v!.isEmpty ? 'Required' : null,
+                        enabled: !isReadOnly,
                       ),
                     ),
                   ],
@@ -504,7 +518,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                                 items: ['Cash', 'Bank Transfer', 'Online/UPI', 'Card', 'Others']
                                     .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                                     .toList(),
-                                onChanged: (v) => setState(() => _paymentMethod = v!),
+                                onChanged: isReadOnly ? null : (v) => setState(() => _paymentMethod = v!),
                               ),
                             ),
                           ),
@@ -516,6 +530,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                       child: _buildTextField(
                         controller: _referenceIdController,
                         label: 'Reference / Receipt ID',
+                        enabled: !isReadOnly,
                       ),
                     ),
                   ],
@@ -525,6 +540,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                   controller: _notesController,
                   label: 'Notes / Description',
                   maxLines: 2,
+                  enabled: !isReadOnly,
                 ),
                 const SizedBox(height: 16),
                 const Text('Payment Status', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -533,13 +549,13 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                     Radio<String>(
                       value: 'Paid',
                       groupValue: _paymentStatus,
-                      onChanged: (v) => setState(() => _paymentStatus = v!),
+                      onChanged: isReadOnly ? null : (v) => setState(() => _paymentStatus = v!),
                     ),
                     const Text('Paid'),
                     Radio<String>(
                       value: 'Pending',
                       groupValue: _paymentStatus,
-                      onChanged: (v) => setState(() => _paymentStatus = v!),
+                      onChanged: isReadOnly ? null : (v) => setState(() => _paymentStatus = v!),
                     ),
                     const Text('Pending'),
                   ],
@@ -548,32 +564,37 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-                    const SizedBox(width: 16),
-                    ElevatedButton(
-                      onPressed: () {
-                        if (_formKey.currentState!.validate()) {
-                          widget.onSave({
-                            'vendorName': _vendorNameController.text,
-                            'category': _categoryController.text,
-                            'totalAmount': double.tryParse(_amountController.text) ?? 0.0,
-                            'paymentStatus': _paymentStatus,
-                            'paymentMethod': _paymentMethod,
-                            'referenceId': _referenceIdController.text,
-                            'invoiceId': _referenceIdController.text,
-                            'notes': _notesController.text,
-                            'date': _selectedDate.toIso8601String(),
-                          });
-                          Navigator.pop(context);
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      child: const Text('Save Expense', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(isReadOnly ? 'Close' : 'Cancel'),
                     ),
+                    if (!isReadOnly) ...[
+                      const SizedBox(width: 16),
+                      ElevatedButton(
+                        onPressed: () {
+                          if (_formKey.currentState!.validate()) {
+                            widget.onSave({
+                              'vendorName': _vendorNameController.text,
+                              'category': _categoryController.text,
+                              'totalAmount': double.tryParse(_amountController.text) ?? 0.0,
+                              'paymentStatus': _paymentStatus,
+                              'paymentMethod': _paymentMethod,
+                              'referenceId': _referenceIdController.text,
+                              'invoiceId': _referenceIdController.text,
+                              'notes': _notesController.text,
+                              'date': _selectedDate.toIso8601String(),
+                            });
+                            Navigator.pop(context);
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: const Text('Save Expense', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -590,6 +611,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
     String? Function(String?)? validator,
+    bool enabled = true,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -609,6 +631,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
           style: const TextStyle(fontSize: 13),
           keyboardType: keyboardType,
           validator: validator,
+          enabled: enabled,
         ),
       ],
     );

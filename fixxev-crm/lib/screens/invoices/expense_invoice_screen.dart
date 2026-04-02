@@ -5,6 +5,9 @@ import '../../widgets/responsive.dart';
 import '../../constants/colors.dart';
 import '../../widgets/invoice_dialogs.dart';
 import '../../services/api_service.dart';
+import '../../services/pdf_service.dart';
+import 'package:printing/printing.dart';
+import 'package:intl/intl.dart';
 
 class ExpenseInvoiceScreen extends StatefulWidget {
   const ExpenseInvoiceScreen({super.key});
@@ -15,6 +18,7 @@ class ExpenseInvoiceScreen extends StatefulWidget {
 
 class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
   final ApiService _apiService = ApiService();
+  final PdfService _pdfService = PdfService();
   List<Map<String, dynamic>> _expenses = [];
   bool _isLoading = true;
   String _selectedFY = 'FY 2025-26';
@@ -373,10 +377,17 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
         children: [
           IconButton(
             icon: const Icon(Icons.visibility_outlined, size: 20, color: AppColors.primary),
-            onPressed: () {},
+            tooltip: 'View Expense',
+            onPressed: () => _viewExpense(expense),
+          ),
+          IconButton(
+            icon: const Icon(Icons.file_download_outlined, size: 20, color: Colors.teal),
+            tooltip: 'Download Expense PDF',
+            onPressed: () => _downloadExpensePdf(expense),
           ),
           IconButton(
             icon: const Icon(Icons.edit_outlined, size: 20, color: Colors.blue),
+            tooltip: 'Edit Expense',
             onPressed: () {
               InvoiceDialogs.showExpenseInvoiceDialog(
                 context: context,
@@ -396,6 +407,7 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.error),
+            tooltip: 'Delete Expense',
             onPressed: () async {
               final confirmed = await showDialog<bool>(
                 context: context,
@@ -441,5 +453,70 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
         style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold),
       ),
     );
+  }
+
+  void _viewExpense(Map<String, dynamic> expense) {
+    InvoiceDialogs.showExpenseInvoiceDialog(
+      context: context,
+      invoice: expense,
+      isViewOnly: true,
+      onSave: (_) {},
+    );
+  }
+
+  Future<void> _downloadExpensePdf(Map<String, dynamic> expense) async {
+    try {
+      final totalAmount = double.tryParse(expense['totalAmount']?.toString() ?? '0') ?? 0.0;
+      final mappedExpense = {
+        'invoiceNumber': expense['invoiceId'] ?? expense['referenceId'] ?? 'N/A',
+        'invoiceDate': expense['date'] != null
+            ? DateFormat('dd-MM-yyyy').format(DateTime.parse(expense['date'].toString()))
+            : DateFormat('dd-MM-yyyy').format(DateTime.now()),
+        'invoiceTime': expense['date'] != null
+            ? DateFormat('hh:mm a').format(DateTime.parse(expense['date'].toString()))
+            : DateFormat('hh:mm a').format(DateTime.now()),
+        'customerName': expense['vendorName'] ?? 'Expense Vendor',
+        'customerAddress': expense['category'] ?? expense['notes'] ?? '',
+        'customerPhone': '',
+        'customerGst': expense['gstNumber'] ?? '-',
+        'customerState': '',
+        'supplierName': 'Fixxev technologies Pvt Ltd',
+        'supplierEmail': 'Sales@fixxev.in',
+        'supplierPhone': '9311081137',
+        'items': [
+          {
+            'name': expense['category'] ?? 'Expense',
+            'hsn': '-',
+            'qty': 1,
+            'price': totalAmount,
+            'total': totalAmount,
+            'taxRate': 0,
+            'taxType': 'GST',
+          }
+        ],
+        'subtotal': totalAmount,
+        'discountPercentage': '0.00',
+        'tax': 0.0,
+        'taxLabel': 'Total Tax:',
+        'totalAmount': totalAmount,
+        'dueAmount': expense['paymentStatus'] == 'Paid' ? 0.0 : totalAmount,
+        'placeOfSupply': '',
+        'notes': expense['notes'] ?? '',
+      };
+
+      final pdfBytes = await _pdfService.generatePurchaseInvoice(
+        mappedExpense,
+        title: 'EXPENSE',
+      );
+      await Printing.layoutPdf(
+        onLayout: (format) async => pdfBytes,
+        name: 'EXPENSE-${mappedExpense['invoiceNumber']}.pdf',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to download expense PDF: $e')),
+      );
+    }
   }
 }
