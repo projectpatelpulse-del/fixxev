@@ -3,6 +3,7 @@ const router = express.Router();
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Purchase = require('../models/Purchase');
+const CRMInvoice = require('../models/CRMInvoice');
 const NewProduct = require('../models/NewProduct');
 const Inventory = require('../models/Inventory');
 const auth = require('../middleware/auth');
@@ -359,13 +360,16 @@ router.get('/profit-loss', auth, scopeWarehouse, async (req, res) => {
         const { startDate, endDate, warehouseId } = req.query;
         const orderDateMatch = buildDateMatch(startDate, endDate, 'createdAt');
         const purchaseDateMatch = buildDateMatch(startDate, endDate, 'purchaseDate');
+        const expenseDateMatch = buildDateMatch(startDate, endDate, 'date');
         
         const orderMatch = { ...orderDateMatch, status: { $nin: ['Cancelled'] } };
         const purchaseMatch = { ...purchaseDateMatch };
+        const expenseMatch = { ...expenseDateMatch, type: 'Expense' };
 
         if (warehouseId && mongoose.isValidObjectId(warehouseId)) {
             orderMatch.warehouseId = new mongoose.Types.ObjectId(warehouseId);
             purchaseMatch.warehouseId = new mongoose.Types.ObjectId(warehouseId);
+            expenseMatch.warehouseId = new mongoose.Types.ObjectId(warehouseId);
         }
 
         // Revenue from completed/non-cancelled orders
@@ -400,9 +404,27 @@ router.get('/profit-loss', auth, scopeWarehouse, async (req, res) => {
             { $sort: { '_id.year': 1, '_id.month': 1 } }
         ]);
 
+        // Additional operating expenses from expense invoices
+        const invoiceExpenseAgg = await CRMInvoice.aggregate([
+            { $match: expenseMatch },
+            {
+                $group: {
+                    _id: {
+                        year: { $year: '$date' },
+                        month: { $month: '$date' }
+                    },
+                    expense: { $sum: '$totalAmount' },
+                    expenseCount: { $sum: 1 }
+                }
+            },
+            { $sort: { '_id.year': 1, '_id.month': 1 } }
+        ]);
+
         // Total revenue & expense
         const totalRevenue = revenueAgg.reduce((s, r) => s + r.revenue, 0);
-        const totalExpense = expenseAgg.reduce((s, r) => s + r.expense, 0);
+        const totalPurchase = expenseAgg.reduce((s, r) => s + r.expense, 0);
+        const totalOtherExpense = invoiceExpenseAgg.reduce((s, r) => s + r.expense, 0);
+        const totalExpense = totalPurchase + totalOtherExpense;
         const profit = totalRevenue - totalExpense;
 
         // Build monthly breakdown map
@@ -415,17 +437,26 @@ router.get('/profit-loss', auth, scopeWarehouse, async (req, res) => {
         }
         for (const e of expenseAgg) {
             const key = `${e._id.year}-${String(e._id.month).padStart(2, '0')}`;
-            if (!monthMap[key]) monthMap[key] = { month: key, revenue: 0, expense: 0, profit: 0, orderCount: 0, purchaseCount: 0 };
-            monthMap[key].expense += e.expense;
+            if (!monthMap[key]) monthMap[key] = { month: key, revenue: 0, expense: 0, purchaseExpense: 0, otherExpense: 0, profit: 0, orderCount: 0, purchaseCount: 0, expenseCount: 0 };
+            monthMap[key].purchaseExpense += e.expense;
             monthMap[key].purchaseCount += e.purchaseCount;
+        }
+        for (const e of invoiceExpenseAgg) {
+            const key = `${e._id.year}-${String(e._id.month).padStart(2, '0')}`;
+            if (!monthMap[key]) monthMap[key] = { month: key, revenue: 0, expense: 0, purchaseExpense: 0, otherExpense: 0, profit: 0, orderCount: 0, purchaseCount: 0, expenseCount: 0 };
+            monthMap[key].otherExpense += e.expense;
+            monthMap[key].expenseCount += e.expenseCount;
         }
         const data = Object.values(monthMap).map(m => ({
             ...m,
+            expense: m.purchaseExpense + m.otherExpense,
             profit: m.revenue - m.expense
         })).sort((a, b) => a.month.localeCompare(b.month));
 
         res.json({
             totalRevenue,
+            totalPurchase,
+            totalOtherExpense,
             totalExpense,
             profit,
             profitMargin: totalRevenue > 0 ? parseFloat(((profit / totalRevenue) * 100).toFixed(2)) : 0,
@@ -721,4 +752,3 @@ router.get('/purchase-detailed', auth, scopeWarehouse, async (req, res) => {
 });
 
 module.exports = router;
-

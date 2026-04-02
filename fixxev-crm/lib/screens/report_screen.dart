@@ -610,8 +610,8 @@ class _ReportScreenState extends State<ReportScreen>
         const SizedBox(height: 20),
         _ReportTable(
           title: 'Party-wise Order Value Breakdown',
-          columns: const ['Party Name', 'Orders', 'Total Order Value', 'Avg Value', 'Completed', 'Last Order'],
-          widths: const {0: 2.5, 1: 1.0, 2: 1.5, 3: 1.5, 4: 1.2, 5: 1.8},
+          columns: const ['Party Name', 'Orders', 'Total Order Value', 'Avg Value', 'Completed', 'Last Order', 'Download'],
+          widths: const {0: 2.5, 1: 1.0, 2: 1.5, 3: 1.5, 4: 1.2, 5: 1.8, 6: 0.9},
           rows: rows.map<List<dynamic>>((r) => [
             r['customerName'] ?? '-',
             r['orderCount'] ?? 0,
@@ -619,8 +619,20 @@ class _ReportScreenState extends State<ReportScreen>
             _fmt(r['avgOrderValue']),
             r['completedOrders'] ?? 0,
             _fmtDate(r['lastOrderDate']),
+            '',
           ]).toList(),
           highlightCol: 2,
+          rowActionBuilder: (rowIdx) {
+            final party = rows[rowIdx];
+            return IconButton(
+              icon: const Icon(Icons.file_download_outlined, color: AppColors.primary, size: 18),
+              tooltip: 'Download party transactions',
+              onPressed: () => _downloadPartyTransactions(
+                partyId: party['partyId']?.toString(),
+                partyName: party['customerName']?.toString() ?? 'Party',
+              ),
+            );
+          },
           onRowTap: (idx) {
             final party = rows[idx];
             _showPartyTransactionsDialog(party['partyId']?.toString(), party['customerName']?.toString() ?? '');
@@ -822,6 +834,9 @@ class _ReportScreenState extends State<ReportScreen>
     final profit = (data['profit'] as num? ?? 0).toDouble();
     final isProfit = profit >= 0;
     final profitMargin = (data['profitMargin'] as num? ?? 0).toDouble();
+    final totalSales = (data['totalRevenue'] as num? ?? 0).toDouble();
+    final totalPurchase = (data['totalPurchase'] as num? ?? 0).toDouble();
+    final totalOtherExpense = (data['totalOtherExpense'] as num? ?? 0).toDouble();
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Big P&L highlight card
@@ -890,18 +905,25 @@ class _ReportScreenState extends State<ReportScreen>
         const SizedBox(height: 16),
         _SummaryRow(cards: [
           _CardData(
-            label: 'Total Order Value',
-            value: _fmt(data['totalRevenue']),
+            label: 'Total Sales',
+            value: _fmt(totalSales),
             icon: Icons.arrow_circle_up_outlined,
             color: Colors.green.shade600,
             sub: 'from orders',
           ),
           _CardData(
-            label: 'Total Expense',
-            value: _fmt(data['totalExpense']),
+            label: 'Total Purchase',
+            value: _fmt(totalPurchase),
             icon: Icons.arrow_circle_down_outlined,
             color: Colors.red.shade500,
-            sub: 'from purchases',
+            sub: 'purchase cost',
+          ),
+          _CardData(
+            label: 'Other Expense',
+            value: _fmt(totalOtherExpense),
+            icon: Icons.receipt_long_outlined,
+            color: Colors.orange,
+            sub: 'expense invoices',
           ),
           _CardData(
             label: 'Net ${isProfit ? "Profit" : "Loss"}',
@@ -1190,6 +1212,91 @@ class _ReportScreenState extends State<ReportScreen>
         reportService: _reportService,
       ),
     );
+  }
+
+  Future<void> _downloadPartyTransactions({
+    required String? partyId,
+    required String partyName,
+  }) async {
+    try {
+      final res = await _reportService.getSalesReportDetailed(
+        startDate: _startDate,
+        endDate: _endDate,
+        warehouseId: _selectedWarehouseId,
+        customerId: partyId,
+        customerName: partyName,
+      );
+      final transactions = List<dynamic>.from(res['data'] ?? []);
+
+      if (transactions.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No transactions available to download')),
+          );
+        }
+        return;
+      }
+
+      final excel = excel_pkg.Excel.createExcel();
+      final sheetName = 'Transactions';
+      excel.rename('Sheet1', sheetName);
+      final sheet = excel[sheetName];
+
+      sheet.appendRow([
+        excel_pkg.TextCellValue('Date'),
+        excel_pkg.TextCellValue('Invoice'),
+        excel_pkg.TextCellValue('Product'),
+        excel_pkg.TextCellValue('Qty'),
+        excel_pkg.TextCellValue('Total'),
+        excel_pkg.TextCellValue('Status'),
+      ]);
+
+      double grandTotal = 0;
+      for (final t in transactions) {
+        final total = (t['total'] ?? 0).toDouble();
+        grandTotal += total;
+        sheet.appendRow([
+          excel_pkg.TextCellValue(_fmtDate(t['date'])),
+          excel_pkg.TextCellValue(t['invoiceNumber']?.toString() ?? '-'),
+          excel_pkg.TextCellValue(t['productName']?.toString() ?? '-'),
+          excel_pkg.IntCellValue(t['quantity'] ?? 0),
+          excel_pkg.DoubleCellValue(total),
+          excel_pkg.TextCellValue(t['status']?.toString() ?? '-'),
+        ]);
+      }
+
+      sheet.appendRow([
+        excel_pkg.TextCellValue('GRAND TOTAL'),
+        excel_pkg.TextCellValue(''),
+        excel_pkg.TextCellValue(''),
+        excel_pkg.TextCellValue(''),
+        excel_pkg.DoubleCellValue(grandTotal),
+        excel_pkg.TextCellValue(''),
+      ]);
+
+      final fileBytes = excel.save();
+      if (fileBytes != null) {
+        final fileName = 'Transactions_${partyName.replaceAll(' ', '_')}_${DateFormat('dd_MMM_yy').format(DateTime.now())}.xlsx';
+        final blob = html.Blob([fileBytes]);
+        final url = html.Url.createObjectUrlFromBlob(blob);
+        html.AnchorElement(href: url)
+          ..setAttribute('download', fileName)
+          ..click();
+        html.Url.revokeObjectUrl(url);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Transactions for $partyName downloaded')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to download transactions: $e')),
+        );
+      }
+    }
   }
 
   Widget _buildChartLegend(String label, Color color) {
@@ -1607,6 +1714,7 @@ class _ReportTable extends StatelessWidget {
   final int? profitLossCol;
   final List<double>? profitLossData;
   final Function(int)? onRowTap;
+  final Widget Function(int rowIdx)? rowActionBuilder;
 
   const _ReportTable({
     required this.title,
@@ -1619,6 +1727,7 @@ class _ReportTable extends StatelessWidget {
     this.profitLossCol,
     this.profitLossData,
     this.onRowTap,
+    this.rowActionBuilder,
   });
 
   @override
@@ -1689,6 +1798,15 @@ class _ReportTable extends StatelessWidget {
                         final cell = cellEntry.value;
                         final cellStr = cell?.toString() ?? '-';
 
+                        if (rowActionBuilder != null && colIdx == row.length - 1) {
+                          return TableCell(
+                            verticalAlignment: TableCellVerticalAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                              child: Center(child: rowActionBuilder!(rowIdx)),
+                            ),
+                          );
+                        }
 
                         return TableCell(
                           verticalAlignment: TableCellVerticalAlignment.middle,

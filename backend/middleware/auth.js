@@ -1,10 +1,10 @@
-const jwt = require('jsonwebtoken');
 const Admin = require('../models/Admin');
+const { verifyAdminToken } = require('../utils/jwt');
 
 const auth = async (req, res, next) => {
     try {
         const token = req.header('Authorization').replace('Bearer ', '');
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fixxev_secret');
+        const decoded = verifyAdminToken(token);
         const admin = await Admin.findOne({ _id: decoded._id });
         if (!admin) throw new Error();
         req.admin = admin;

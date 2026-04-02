@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -7,13 +6,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   static String get baseUrl {
+    const envUrl = String.fromEnvironment('API_URL');
+    if (envUrl.isNotEmpty) return envUrl;
+
     if (kIsWeb) {
       final host = Uri.base.host;
+      final isLocalHost = host.isEmpty ||
+          host == 'localhost' ||
+          host == '127.0.0.1' ||
+          host == '::1';
+
+      if (isLocalHost) {
+        return 'http://localhost:5001/api';
+      }
+
       if (host.contains('fixxev.in') || host.contains('vercel.app')) {
         return 'https://api.fixxev.in/api';
       }
+
       return 'http://localhost:5001/api';
     }
+
     return 'http://10.0.2.2:5001/api';
   }
 
@@ -440,6 +453,20 @@ class ApiService {
 
     throw _handleError(response,
         fallbackMessage: 'Failed to update order status');
+  }
+
+  Future<dynamic> updateOrder(String id, Map<String, dynamic> data) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/orders/$id'),
+      headers: await _getHeaders(),
+      body: json.encode(data),
+    );
+
+    if (response.statusCode == 200) {
+      return json.decode(response.body);
+    }
+
+    throw _handleError(response, fallbackMessage: 'Failed to update order');
   }
 
   Future<dynamic> assignWarehouseToOrder(String id, String? warehouseId) async {

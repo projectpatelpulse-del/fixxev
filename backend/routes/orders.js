@@ -200,6 +200,54 @@ router.post('/', async (req, res) => {
     }
 });
 
+// Update order
+router.put('/:id', auth, async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        const updatableFields = [
+            'customerName',
+            'customerPhone',
+            'customerEmail',
+            'designation',
+            'gstNumber',
+            'billingAddress',
+            'billingCity',
+            'billingZip',
+            'shippingAddress',
+            'shippingCity',
+            'shippingZip',
+            'state',
+            'paymentStatus',
+            'totalAmount',
+            'status',
+        ];
+
+        for (const field of updatableFields) {
+            if (req.body[field] !== undefined) {
+                order[field] = req.body[field];
+            }
+        }
+
+        if (Array.isArray(req.body.items)) {
+            order.items = req.body.items;
+        }
+
+        if (req.body.invoiceType && req.body.invoiceDetails) {
+            if (!order.invoiceDetails) {
+                order.invoiceDetails = new Map();
+            }
+            order.invoiceDetails.set(req.body.invoiceType, req.body.invoiceDetails);
+        }
+
+        await order.save();
+        res.json(order);
+    } catch (err) {
+        res.status(400).json({ message: err.message });
+    }
+});
+
 // Update Order Status
 router.put('/:id/status', async (req, res) => {
     const { status } = req.body;
