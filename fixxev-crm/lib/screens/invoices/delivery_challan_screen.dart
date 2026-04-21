@@ -24,7 +24,7 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
   List<Map<String, dynamic>> _challans = [];
   bool _isLoading = true;
   String? _statusFilter;
-  String _selectedFY = 'FY 2025-26';
+  late String _selectedFY;
 
   List<Map<String, dynamic>> get _filteredChallans {
     return _challans.where((ch) {
@@ -46,7 +46,32 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedFY = _getFinancialYear(DateTime.now());
     _fetchChallans();
+  }
+
+  String _getFinancialYear(DateTime date) {
+    final int startYear = date.month >= 4 ? date.year : date.year - 1;
+    final int endYear = startYear + 1;
+    return 'FY $startYear-${endYear.toString().substring(2)}';
+  }
+
+  List<String> _financialYearsFromData() {
+    final years = <String>{'FY 2024-25', 'FY 2025-26', _getFinancialYear(DateTime.now())};
+    for (final ch in _challans) {
+      final raw = ch['date'];
+      if (raw == null) continue;
+      try {
+        years.add(_getFinancialYear(DateTime.parse(raw.toString())));
+      } catch (_) {}
+    }
+    final sorted = years.toList()
+      ..sort((a, b) {
+        final aStart = int.tryParse(a.replaceAll('FY ', '').split('-').first) ?? 0;
+        final bStart = int.tryParse(b.replaceAll('FY ', '').split('-').first) ?? 0;
+        return bStart.compareTo(aStart);
+      });
+    return sorted;
   }
 
   @override
@@ -156,7 +181,7 @@ class _DeliveryChallanScreenState extends State<DeliveryChallanScreen> {
                   icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF2E3192), size: 16),
                   isDense: true,
                   style: const TextStyle(color: Color(0xFF2E3192), fontWeight: FontWeight.bold, fontSize: 13),
-                  items: ['FY 2024-25', 'FY 2025-26']
+                  items: _financialYearsFromData()
                       .map((fy) => DropdownMenuItem(value: fy, child: Text(fy)))
                       .toList(),
                   onChanged: (v) {

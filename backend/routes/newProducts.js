@@ -170,6 +170,7 @@ router.get('/:id', async (req, res) => {
 
 // Create a new product
 router.post('/', async (req, res) => {
+    const resolvedHsn = (req.body.hsn ?? req.body.hsnCode ?? '').toString().trim();
     const product = new NewProduct({
         name: req.body.name,
         categoryId: req.body.categoryId,
@@ -185,6 +186,7 @@ router.post('/', async (req, res) => {
         description: req.body.description,
         features: req.body.features,
         subtitle: req.body.subtitle,
+        hsn: resolvedHsn,
         isActive: req.body.isActive !== undefined ? req.body.isActive : true
     });
 
@@ -199,9 +201,36 @@ router.post('/', async (req, res) => {
 // Update a product
 router.put('/:id', async (req, res) => {
     try {
+        const updateData = { ...req.body };
+        if ((updateData.hsn === undefined || updateData.hsn === null || String(updateData.hsn).trim() === '') && updateData.hsnCode !== undefined) {
+            updateData.hsn = String(updateData.hsnCode).trim();
+        } else if (updateData.hsn !== undefined && updateData.hsn !== null) {
+            updateData.hsn = String(updateData.hsn).trim();
+        }
+        delete updateData.hsnCode;
+
+        if (updateData.categoryId) {
+            const mongoose = require('mongoose');
+            const categoryIdString = String(updateData.categoryId);
+
+            if (mongoose.Types.ObjectId.isValid(categoryIdString)) {
+                updateData.categoryId = new mongoose.Types.ObjectId(categoryIdString);
+            } else if (updateData.categoryName) {
+                const category = await Category.findOne({ name: updateData.categoryName }).select('_id name');
+                if (category) {
+                    updateData.categoryId = category._id;
+                    updateData.categoryName = category.name;
+                } else {
+                    delete updateData.categoryId;
+                }
+            } else {
+                delete updateData.categoryId;
+            }
+        }
+
         const updatedProduct = await NewProduct.findByIdAndUpdate(
             req.params.id,
-            { ...req.body, updatedAt: Date.now() },
+            { ...updateData, updatedAt: Date.now() },
             { new: true }
         );
         if (!updatedProduct) return res.status(404).json({ message: 'Product not found' });

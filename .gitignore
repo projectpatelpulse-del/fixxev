@@ -35,8 +35,6 @@ migrate_working_dir/
 /coverage/
 
 # FVM
-.fvm/flutter_sdk
-.fvm/cache
 **/.fvm/versions/
 
 # Local caches and logs
@@ -58,3 +56,6 @@ app.*.map.json
 # Node
 node_modules/
 backend/uploads/
+
+# FVM Version Cache
+.fvm/

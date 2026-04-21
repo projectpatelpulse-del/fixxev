@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:excel/excel.dart' as excel_pkg;
+import 'package:universal_html/html.dart' as html;
 import '../constants/colors.dart';
 import '../widgets/sidebar.dart';
 import '../widgets/dashboard_header.dart';
@@ -36,6 +39,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
   bool _onlyMyProducts = false;
   final GlobalKey<ProductTableState> _tableKey = GlobalKey<ProductTableState>();
   final ScrollController _scrollController = ScrollController();
+  bool _isExporting = false;
+  bool _isImporting = false;
 
   void _scrollListener() {
     if (_scrollController.position.pixels >=
@@ -102,6 +107,271 @@ class _ProductsScreenState extends State<ProductsScreen> {
     if (result == true) {
       _fetchStats();
       _tableKey.currentState?.refresh();
+    }
+  }
+
+  Future<List<dynamic>> _fetchAllProductsForExport() async {
+    int page = 1;
+    const int limit = 500;
+    int total = 0;
+    final List<dynamic> all = [];
+
+    do {
+      final response = await _api.getProducts(
+        page: page,
+        limit: limit,
+        onlyMyProducts: _onlyMyProducts,
+      );
+      final chunk = List<dynamic>.from(response['products'] ?? []);
+      total = (response['total'] ?? chunk.length) as int;
+      all.addAll(chunk);
+      page++;
+      if (chunk.isEmpty) break;
+    } while (all.length < total);
+
+    return all;
+  }
+
+  Future<void> _exportProductsToExcel() async {
+    if (!kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Product export is supported on Web.')),
+      );
+      return;
+    }
+    setState(() => _isExporting = true);
+    try {
+      final products = await _fetchAllProductsForExport();
+      if (products.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No products found to export')),
+        );
+        return;
+      }
+
+      final excel = excel_pkg.Excel.createExcel();
+      final sheet = excel['Products'];
+      excel.delete('Sheet1');
+      final headers = <String>[
+        'name',
+        'sku',
+        'categoryId',
+        'categoryName',
+        'price',
+        'stock',
+        'minOrderQuantity',
+        'status',
+        'tax',
+        'hsn',
+        'isActive',
+        'subtitle',
+        'description',
+        'image',
+      ];
+      sheet.appendRow(headers.map((h) => excel_pkg.TextCellValue(h)).toList());
+
+      for (final p in products) {
+        final categoryId = p['categoryId'] is Map
+            ? (p['categoryId']['_id']?.toString() ?? '')
+            : (p['categoryId']?.toString() ?? '');
+        sheet.appendRow([
+          excel_pkg.TextCellValue(p['name']?.toString() ?? ''),
+          excel_pkg.TextCellValue(p['sku']?.toString() ?? ''),
+          excel_pkg.TextCellValue(categoryId),
+          excel_pkg.TextCellValue(p['categoryName']?.toString() ?? ''),
+          excel_pkg.DoubleCellValue((p['price'] as num?)?.toDouble() ?? 0),
+          excel_pkg.IntCellValue((p['stock'] as num?)?.toInt() ?? 0),
+          excel_pkg.IntCellValue((p['minOrderQuantity'] as num?)?.toInt() ?? 1),
+          excel_pkg.TextCellValue(p['status']?.toString() ?? 'In Stock'),
+          excel_pkg.DoubleCellValue((p['tax'] as num?)?.toDouble() ?? 0),
+          excel_pkg.TextCellValue(p['hsn']?.toString() ?? ''),
+          excel_pkg.TextCellValue((p['isActive'] ?? true).toString()),
+          excel_pkg.TextCellValue(p['subtitle']?.toString() ?? ''),
+          excel_pkg.TextCellValue(p['description']?.toString() ?? ''),
+          excel_pkg.TextCellValue(p['image']?.toString() ?? ''),
+        ]);
+      }
+
+      final bytes = excel.encode();
+      if (bytes == null) throw Exception('Failed to encode excel');
+
+      final blob = html.Blob([bytes]);
+      final url = html.Url.createObjectUrlFromBlob(blob);
+      final fileName =
+          'Products_${DateTime.now().toIso8601String().replaceAll(':', '-')}.xlsx';
+      html.AnchorElement(href: url)
+        ..setAttribute('download', fileName)
+        ..click();
+      html.Url.revokeObjectUrl(url);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Products exported: ${products.length}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Export failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  Future<void> _importProductsFromExcel() async {
+    if (!kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Product import is supported on Web.')),
+      );
+      return;
+    }
+    final input = html.FileUploadInputElement()..accept = '.xlsx,.xls';
+    input.click();
+
+    await input.onChange.first;
+    if (input.files == null || input.files!.isEmpty) return;
+    final file = input.files!.first;
+
+    setState(() => _isImporting = true);
+    try {
+      final reader = html.FileReader();
+      reader.readAsArrayBuffer(file);
+      await reader.onLoad.first;
+      final raw = reader.result;
+      if (raw == null) throw Exception('Unable to read selected file');
+
+      final bytes = raw is List<int> ? raw : (raw as List).cast<int>();
+      final excel = excel_pkg.Excel.decodeBytes(bytes);
+      if (excel.tables.isEmpty) throw Exception('No sheet found in Excel file');
+
+      final firstSheetName = excel.tables.keys.first;
+      final rows = excel.tables[firstSheetName]?.rows ?? [];
+      if (rows.length <= 1) {
+        throw Exception('Excel has no data rows');
+      }
+
+      final headers = rows.first
+          .map((c) => c?.value?.toString().trim() ?? '')
+          .toList(growable: false);
+      final Map<String, int> headerMap = {
+        for (int i = 0; i < headers.length; i++) headers[i]: i,
+      };
+
+      String readCell(List<excel_pkg.Data?> row, String key) {
+        final idx = headerMap[key];
+        if (idx == null || idx >= row.length || row[idx] == null) return '';
+        return row[idx]!.value?.toString().trim() ?? '';
+      }
+
+      bool parseBool(String raw) {
+        final v = raw.toLowerCase();
+        return v == 'true' || v == '1' || v == 'yes';
+      }
+
+      final categoriesResp = await _api.getCategories(limit: 2000);
+      final cats = List<dynamic>.from(categoriesResp['categories'] ?? []);
+      final byId = {
+        for (final c in cats) c['_id']?.toString() ?? '': c,
+      };
+      final byName = {
+        for (final c in cats) c['name']?.toString().toLowerCase() ?? '': c,
+      };
+
+      int created = 0, updated = 0, skipped = 0, failed = 0;
+      for (int i = 1; i < rows.length; i++) {
+        final row = rows[i];
+        final name = readCell(row, 'name');
+        if (name.isEmpty) {
+          skipped++;
+          continue;
+        }
+
+        final catIdFromSheet = readCell(row, 'categoryId');
+        final catNameFromSheet = readCell(row, 'categoryName');
+        dynamic category;
+        if (catIdFromSheet.isNotEmpty) {
+          category = byId[catIdFromSheet];
+        }
+        if (category == null && catNameFromSheet.isNotEmpty) {
+          category = byName[catNameFromSheet.toLowerCase()];
+        }
+        if (category == null) {
+          skipped++;
+          continue;
+        }
+
+        final payload = {
+          'name': name,
+          'sku': readCell(row, 'sku'),
+          'categoryId': category['_id']?.toString(),
+          'categoryName': category['name']?.toString(),
+          'price': double.tryParse(readCell(row, 'price')) ?? 0,
+          'stock': int.tryParse(readCell(row, 'stock')) ?? 0,
+          'minOrderQuantity':
+              int.tryParse(readCell(row, 'minOrderQuantity')) ?? 1,
+          'status': readCell(row, 'status').isEmpty
+              ? 'In Stock'
+              : readCell(row, 'status'),
+          'tax': double.tryParse(readCell(row, 'tax')) ?? 0,
+          'hsn': readCell(row, 'hsn'),
+          'isActive': readCell(row, 'isActive').isEmpty
+              ? true
+              : parseBool(readCell(row, 'isActive')),
+          'subtitle': readCell(row, 'subtitle'),
+          'description': readCell(row, 'description'),
+          'image': readCell(row, 'image'),
+        };
+
+        try {
+          final existing = await _api.getProducts(
+            search: name,
+            categoryId: category['_id']?.toString(),
+            limit: 20,
+          );
+          final existingProducts =
+              List<dynamic>.from(existing['products'] ?? []);
+          dynamic exact = existingProducts.cast<dynamic>().firstWhere(
+                (p) =>
+                    (p['name']?.toString().toLowerCase() ==
+                        name.toLowerCase()) &&
+                    ((p['categoryId'] is Map
+                            ? p['categoryId']['_id']?.toString()
+                            : p['categoryId']?.toString()) ==
+                        category['_id']?.toString()),
+                orElse: () => null,
+              );
+
+          if (exact != null && exact['_id'] != null) {
+            await _api.updateProduct(exact['_id'].toString(), payload);
+            updated++;
+          } else {
+            await _api.createProduct(payload);
+            created++;
+          }
+        } catch (_) {
+          failed++;
+        }
+      }
+
+      await _fetchStats();
+      await _tableKey.currentState?.refresh();
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Import done: created $created, updated $updated, skipped $skipped, failed $failed',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Import failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isImporting = false);
     }
   }
 
@@ -206,19 +476,75 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 ),
                           ),
                           if (isSuperAdmin)
-                            ElevatedButton.icon(
-                              onPressed: () => _navigateToCreateOrEdit(),
-                              icon: const Icon(Icons.add, color: Colors.white),
-                              label: const Text('Add New Product',
-                                  style: TextStyle(color: Colors.white)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.secondary,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 20, vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                ElevatedButton.icon(
+                                  onPressed: _isImporting
+                                      ? null
+                                      : _importProductsFromExcel,
+                                  icon: _isImporting
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white),
+                                        )
+                                      : const Icon(Icons.upload_file,
+                                          color: Colors.white),
+                                  label: const Text('Import Excel',
+                                      style: TextStyle(color: Colors.white)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.deepPurple,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 14),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                ElevatedButton.icon(
+                                  onPressed:
+                                      _isExporting ? null : _exportProductsToExcel,
+                                  icon: _isExporting
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white),
+                                        )
+                                      : const Icon(Icons.file_download,
+                                          color: Colors.white),
+                                  label: const Text('Export Excel',
+                                      style: TextStyle(color: Colors.white)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.green,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 14),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                                ElevatedButton.icon(
+                                  onPressed: () => _navigateToCreateOrEdit(),
+                                  icon:
+                                      const Icon(Icons.add, color: Colors.white),
+                                  label: const Text('Add New Product',
+                                      style: TextStyle(color: Colors.white)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.secondary,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 14),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                         ],
                       ),

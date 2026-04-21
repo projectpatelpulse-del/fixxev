@@ -320,6 +320,22 @@ class ApiService {
     throw _handleError(response, fallbackMessage: 'Failed to update product');
   }
 
+  Future<Map<String, dynamic>> getProductById(String id) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/new-products/$id'),
+      headers: await _getHeaders(),
+    );
+
+    if (response.statusCode == 200) {
+      return json.decode(response.body) as Map<String, dynamic>;
+    }
+
+    throw _handleError(
+      response,
+      fallbackMessage: 'Failed to load product detail',
+    );
+  }
+
   // -------------------- Stock Requests --------------------
 
   Future<List<dynamic>> getStockRequests({String? warehouseId}) async {

@@ -9,10 +9,20 @@ import 'api_service.dart';
 import 'tax_service.dart';
 
 class PdfService {
+  static final NumberFormat _inRupees = NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: 'Rs ',
+    decimalDigits: 2,
+  );
+
+  String _formatRs(double value) => _inRupees.format(value);
   static const PdfColor primaryPurple = PdfColor.fromInt(0xFF7E89F1);
   static const PdfColor lightPurple = PdfColor.fromInt(0xFFF3F4FE);
   static const PdfColor templateYellow = PdfColor.fromInt(0xFFFFA500);
   static const PdfColor templateNavy = PdfColor.fromInt(0xFF1A1F36);
+  /// Brand colors for default invoice / proforma (Fixx EV letterhead — template).
+  static const PdfColor fixxNavy = PdfColor.fromInt(0xFF1A4A9A);
+  static const PdfColor fixxGreen = PdfColor.fromInt(0xFF39B54A);
   static const PdfColor textGray = PdfColor.fromInt(0xFF666666);
   static const PdfColor textBlack = PdfColor.fromInt(0xFF333333);
   static const PdfColor bloodRed = PdfColor.fromInt(0xFFC0392B);
@@ -612,7 +622,7 @@ class PdfService {
               child: pw.Text(
                 'www.fixxev.in',
                 style: pw.TextStyle(
-                    font: fontBold, fontSize: 10, color: primaryPurple),
+                    font: fontBold, fontSize: 10, color: fixxNavy),
               ),
             );
           },
@@ -806,74 +816,124 @@ class PdfService {
 
   pw.Widget _buildTopHeader(pw.ImageProvider? logo, Map<String, dynamic> data,
       pw.Font font, pw.Font fontBold) {
-    return pw.Row(
-      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        // Left: Company Info
-        pw.Expanded(
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
+    final pw.Widget brandLeft = logo != null
+        ? pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
             children: [
-              pw.Text(
-                'Fixx Ev technologies Pvt Ltd',
-                style: pw.TextStyle(font: fontBold, fontSize: 16),
-              ),
-              pw.SizedBox(height: 4),
-              pw.Text(
-                '704 , 7th Floor Palm Court Sector 16 , MG Road Gurugram .',
-                style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
-              ),
-              pw.Text(
-                'Phone no.: 9311081137',
-                style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
-              ),
-              pw.Text(
-                'Email: Sales@fixxev.in',
-                style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
-              ),
-              pw.Text(
-                'GSTIN: 06AAGCF6995G1Z7',
-                style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
-              ),
-              pw.Text(
-                'State: 06-Haryana',
-                style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
+              pw.Image(logo, width: 110, height: 52, fit: pw.BoxFit.contain),
+              pw.SizedBox(width: 10),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'Driving India\'s EV Future',
+                    style: pw.TextStyle(
+                        font: font, fontSize: 8, color: PdfColors.white),
+                  ),
+                ],
               ),
             ],
+          )
+        : pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.RichText(
+                text: pw.TextSpan(
+                  children: [
+                    pw.TextSpan(
+                      text: 'FIXX ',
+                      style: pw.TextStyle(
+                          font: fontBold, fontSize: 22, color: PdfColors.white),
+                    ),
+                    pw.TextSpan(
+                      text: 'EV',
+                      style: pw.TextStyle(
+                          font: fontBold, fontSize: 22, color: fixxGreen),
+                    ),
+                  ],
+                ),
+              ),
+              pw.Text(
+                'Driving India\'s EV Future',
+                style: pw.TextStyle(
+                    font: font, fontSize: 8, color: PdfColors.white),
+              ),
+            ],
+          );
+
+    return pw.Container(
+      width: double.infinity,
+      color: fixxNavy,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(child: brandLeft),
+          pw.SizedBox(width: 12),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Text(
+                  'Fixx Ev technologies Pvt Ltd',
+                  style: pw.TextStyle(
+                      font: fontBold, fontSize: 11, color: PdfColors.white),
+                  textAlign: pw.TextAlign.right,
+                ),
+                pw.Text(
+                  '704, 7th Floor Palm Court Sector 16, MG Road Gurugram.',
+                  style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white),
+                  textAlign: pw.TextAlign.right,
+                ),
+                pw.Text(
+                  'Phone no.: 9311081137',
+                  style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white),
+                  textAlign: pw.TextAlign.right,
+                ),
+                pw.Text(
+                  'Email: Sales@fixxev.in',
+                  style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white),
+                  textAlign: pw.TextAlign.right,
+                ),
+                pw.Text(
+                  'GSTIN: 06AAGCF6995G1Z7',
+                  style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white),
+                  textAlign: pw.TextAlign.right,
+                ),
+                pw.Text(
+                  'State: 06-Haryana',
+                  style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white),
+                  textAlign: pw.TextAlign.right,
+                ),
+              ],
+            ),
           ),
-        ),
-        // Right: Logo
-        if (logo != null)
-          pw.Container(
-            width: 200,
-            height: 100,
-            child: pw.Image(logo, fit: pw.BoxFit.contain),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
   pw.Widget _buildCenteredTitle(String title, pw.Font fontBold) {
     String displayTitle = title;
     if (title.toUpperCase().contains('PROFORMA'))
-      displayTitle = 'Proforma Invoice';
+      displayTitle = 'PERFORMA INVOICE';
     else if (title.toUpperCase().contains('PURCHASE'))
-      displayTitle = 'Invoice';
+      displayTitle = 'INVOICE';
     else if (title.toUpperCase().contains('DELIVERY'))
-      displayTitle = 'Delivery Challan';
+      displayTitle = 'DELIVERY CHALLAN';
     else if (title.toUpperCase().contains('BILL'))
-      displayTitle = 'Bill Of Supply';
+      displayTitle = 'BILL OF SUPPLY';
     else
-      displayTitle = 'Invoice';
+      displayTitle = 'INVOICE';
 
     return pw.Container(
       width: double.infinity,
-      padding: const pw.EdgeInsets.symmetric(vertical: 4),
-      decoration: const pw.BoxDecoration(
+      padding: const pw.EdgeInsets.symmetric(vertical: 8),
+      decoration: pw.BoxDecoration(
         border: pw.Border(
-          top: pw.BorderSide(color: primaryPurple, width: 0.5),
-          bottom: pw.BorderSide(color: primaryPurple, width: 0.5),
+          top: pw.BorderSide(color: PdfColors.grey400, width: 0.75),
+          bottom: pw.BorderSide(color: PdfColors.grey400, width: 0.75),
         ),
       ),
       child: pw.Center(
@@ -881,8 +941,9 @@ class PdfService {
           displayTitle,
           style: pw.TextStyle(
             font: fontBold,
-            fontSize: 16,
-            color: primaryPurple,
+            fontSize: 15,
+            color: fixxNavy,
+            letterSpacing: 0.5,
           ),
         ),
       ),
@@ -894,32 +955,28 @@ class PdfService {
       {required String title, bool hasCustomTemplate = false}) {
     final bool isEstimate = title.toUpperCase().contains('ESTIMATE');
     final bool isProforma = title.toUpperCase().contains('PROFORMA');
-    final PdfColor headerColor = hasCustomTemplate ? templateNavy : PdfColors.white;
-    final PdfColor textColor = hasCustomTemplate ? PdfColors.white : PdfColors.black;
+
+    final String detailsHeader = isEstimate
+        ? 'Estimate Details'
+        : isProforma
+            ? 'Perform Details'
+            : 'Invoice Details';
 
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        // Estimate For
         pw.Expanded(
           flex: 2,
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              if (!hasCustomTemplate)
-                pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: pw.BoxDecoration(
-                    color: headerColor,
-                    borderRadius: hasCustomTemplate ? const pw.BorderRadius.all(pw.Radius.circular(2)) : null,
-                  ),
-                  child: pw.Text(
-                    '${isEstimate ? 'Estimate' : isProforma ? 'Proforma' : 'Invoice'} To :',
-                    style: pw.TextStyle(font: fontBold, fontSize: 11, color: textColor),
-                  ),
-                ),
-              pw.SizedBox(height: 5),
+              if (!hasCustomTemplate) ...[
+                pw.Text('To,',
+                    style: pw.TextStyle(
+                        font: fontBold, fontSize: 11, color: fixxNavy)),
+                pw.SizedBox(height: 4),
+              ],
               pw.Text(
                 data['customerName']?.toUpperCase() ?? 'CUSTOMER NAME',
                 style: pw.TextStyle(font: fontBold, fontSize: 11),
@@ -928,48 +985,70 @@ class PdfService {
                 '${data['customerAddress'] ?? data['customerTitle'] ?? 'Address Details'}',
                 style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
               ),
-              if (data['customerGst'] != null)
+              if (data['customerPhone'] != null &&
+                  data['customerPhone'].toString().isNotEmpty)
                 pw.Text(
-                  'GSTIN Number: ${data['customerGst']}',
+                  'Phone no.: ${data['customerPhone']}',
+                  style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
+                ),
+              if (data['customerEmail'] != null &&
+                  data['customerEmail'].toString().isNotEmpty)
+                pw.Text(
+                  'Email: ${data['customerEmail']}',
+                  style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
+                ),
+              if (data['customerGst'] != null &&
+                  data['customerGst'].toString().isNotEmpty &&
+                  data['customerGst'].toString() != '-')
+                pw.Text(
+                  'GSTIN: ${data['customerGst']}',
                   style:
                       pw.TextStyle(font: font, fontSize: 10, color: textGray),
                 ),
               pw.Text(
-                'State: ${data['customerState'] ?? data['placeOfSupply'] ?? 'State Name'}',
+                'State: ${data['customerState'] ?? data['placeOfSupply'] ?? '—'}',
                 style: pw.TextStyle(font: font, fontSize: 10, color: textGray),
               ),
             ],
           ),
         ),
-        // Details
         pw.Expanded(
           flex: 1,
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               if (!hasCustomTemplate)
-                pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: pw.BoxDecoration(
-                    color: headerColor,
-                    borderRadius: hasCustomTemplate ? const pw.BorderRadius.all(pw.Radius.circular(2)) : null,
-                  ),
-                  child: pw.Text(
-                    '${isEstimate ? 'Estimate' : isProforma ? 'Proforma' : 'Invoice'} Details :',
-                    style: pw.TextStyle(font: fontBold, fontSize: 11, color: textColor),
-                  ),
-                ),
-              pw.SizedBox(height: 5),
+                pw.Text(detailsHeader,
+                    style: pw.TextStyle(
+                        font: fontBold, fontSize: 11, color: fixxNavy)),
+              pw.SizedBox(height: 6),
               _detailRow(
-                  '${isEstimate ? 'Estimate' : isProforma ? 'Proforma' : 'Invoice'} No.:',
+                  isProforma
+                      ? 'Proforma No.:'
+                      : isEstimate
+                          ? 'Estimate No.:'
+                          : 'Invoice No.:',
                   data['invoiceNumber'] ?? data['invoiceId'] ?? 'N/A',
                   font,
                   fontBold),
-              _detailRow('Date:', data['invoiceDate'] ?? data['date'] ?? DateFormat('dd-MM-yyyy').format(DateTime.now()), font, fontBold),
-              _detailRow('Time:', data['invoiceTime'] ?? DateFormat('hh:mm a').format(DateTime.now()),
-                  font, fontBold),
-              _detailRow('Place of Supply:', data['placeOfSupply'] ?? data['customerState'] ?? 'Haryana',
-                  font, fontBold),
+              _detailRow(
+                  'Date:',
+                  data['invoiceDate'] ??
+                      data['date'] ??
+                      DateFormat('dd-MM-yyyy').format(DateTime.now()),
+                  font,
+                  fontBold),
+              _detailRow(
+                  'Time:',
+                  data['invoiceTime'] ??
+                      DateFormat('hh:mm a').format(DateTime.now()),
+                  font,
+                  fontBold),
+              _detailRow(
+                  'Place of Supply:',
+                  data['placeOfSupply'] ?? data['customerState'] ?? '—',
+                  font,
+                  fontBold),
               if (data['validity'] != null &&
                   data['validity'].toString().isNotEmpty)
                 _detailRow('Quote Validity:', data['validity'], font, fontBold),
@@ -996,89 +1075,61 @@ class PdfService {
 
   pw.Widget _buildItemsTable(
       List<dynamic> items, pw.Font font, pw.Font fontBold, {bool hasCustomTemplate = false}) {
-    final PdfColor headerColor = hasCustomTemplate ? templateYellow : primaryPurple;
-    
+    final PdfColor headerColor = hasCustomTemplate ? templateYellow : fixxGreen;
+
     return pw.Table(
-      border: hasCustomTemplate ? null : pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+      border: hasCustomTemplate
+          ? null
+          : pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
       columnWidths: {
-        0: const pw.FixedColumnWidth(25), // #
-        1: const pw.FlexColumnWidth(5.5), // Item Name
-        2: const pw.FixedColumnWidth(75), // HSN
-        3: const pw.FixedColumnWidth(65), // Qty
-        4: const pw.FixedColumnWidth(85), // Price
-        5: const pw.FixedColumnWidth(100), // Total
+        0: const pw.FlexColumnWidth(4), // Products
+        1: const pw.FixedColumnWidth(72), // HSN/SAC
+        2: const pw.FixedColumnWidth(62), // Rate
+        3: const pw.FixedColumnWidth(42), // Qty
+        4: const pw.FixedColumnWidth(72), // Price (line amount)
+        5: const pw.FixedColumnWidth(72), // Total
       },
       children: [
-        // Header
         if (!hasCustomTemplate)
           pw.TableRow(
             decoration: pw.BoxDecoration(color: headerColor),
             children: [
-              _tableHeader('#', fontBold),
-              _tableHeader('ITEM NAME', fontBold),
-              _tableHeader('HSN/ SAC', fontBold),
-              _tableHeader('QUANTITY', fontBold),
+              _tableHeader('PRODUCTS', fontBold),
+              _tableHeader('HSN/SAC', fontBold),
+              _tableHeader('RATE', fontBold),
+              _tableHeader('QTY.', fontBold),
               _tableHeader('PRICE', fontBold),
               _tableHeader('TOTAL', fontBold),
             ],
           ),
-        // Rows
         ...List.generate(items.length, (index) {
           final item = items[index];
           final double price = double.tryParse(item['price'].toString()) ?? 0;
-          final int qty = (item['qty'] as num? ?? item['quantity'] as num?)?.toInt() ?? 0;
-          final double taxRate =
-              double.tryParse(item['taxPercent']?.toString() ?? item['taxRate']?.toString() ?? '18.0') ?? 18.0;
-          final String taxType = item['taxType']?.toString() ?? 'GST';
-          
-          final taxCalc = TaxCalculation.calculate(
-            price: price,
-            quantity: qty,
-            taxRate: taxRate,
-            taxType: taxType,
-          );
-          
-          final double amount = taxCalc.subtotal;
+          final int qty =
+              (item['qty'] as num? ?? item['quantity'] as num?)?.toInt() ?? 0;
+          final double lineAmount = price * qty;
 
           return pw.TableRow(
-            decoration: hasCustomTemplate ? const pw.BoxDecoration(
-              border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey200, width: 0.5))
-            ) : null,
+            decoration: hasCustomTemplate
+                ? const pw.BoxDecoration(
+                    border: pw.Border(
+                        bottom: pw.BorderSide(
+                            color: PdfColors.grey200, width: 0.5)))
+                : null,
             children: [
-              _tableCell((index + 1).toString(), font),
               _tableCell(item['name'] ?? '', font,
                   align: pw.Alignment.centerLeft),
               _tableCell(item['hsn'] ?? '-', font),
+              _tableCell(_formatRs(price), font,
+                  align: pw.Alignment.centerRight),
               _tableCell(qty.toString(), font),
-              _tableCell('Rs ${price.toStringAsFixed(2)}', font),
-              _tableCell('Rs ${amount.toStringAsFixed(2)}', font),
+              _tableCell(_formatRs(lineAmount), font,
+                  align: pw.Alignment.centerRight),
+              _tableCell(_formatRs(lineAmount), font,
+                  align: pw.Alignment.centerRight),
             ],
           );
         }),
-        // Total Row
-        pw.TableRow(
-          children: [
-            _tableCell('', font),
-            _tableCell('Total', fontBold, align: pw.Alignment.centerLeft),
-            _tableCell('', font),
-            _tableCell(
-              items
-                  .fold<int>(
-                      0, (prev, i) => prev + ((i['qty'] as num? ?? i['quantity'] as num?)?.toInt() ?? 0))
-                  .toString(),
-              fontBold,
-            ),
-            _tableCell('', font),
-            _tableCell(
-              'Rs ${items.fold<double>(0, (prev, i) {
-                final double p = double.tryParse(i['price'].toString()) ?? 0;
-                final int q = (i['qty'] as num? ?? i['quantity'] as num?)?.toInt() ?? 0;
-                return prev + (p * q);
-              }).toStringAsFixed(2)}',
-              fontBold,
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -1112,20 +1163,33 @@ class PdfService {
     );
   }
 
+  String _taxPctLabel(double component, double subtotal) {
+    if (subtotal <= 0) return '0';
+    return (component / subtotal * 100).toStringAsFixed(0);
+  }
+
   pw.Widget _buildMainFooter(Map<String, dynamic> data, pw.Font font,
-      pw.Font fontBold, pw.ImageProvider? signature, {bool hasCustomTemplate = false}) {
+      pw.Font fontBold, pw.ImageProvider? signature,
+      {bool hasCustomTemplate = false}) {
     final double subtotal =
         double.tryParse(data['subtotal']?.toString() ?? '0') ?? 0;
-    
+
     double cgstTotal = 0;
     double sgstTotal = 0;
     double igstTotal = 0;
 
-    final items = (data['items'] as List<dynamic>?) ?? (data['customItems'] as List<dynamic>?) ?? [];
+    final items = (data['items'] as List<dynamic>?) ??
+        (data['customItems'] as List<dynamic>?) ??
+        [];
     for (var item in items) {
       final double price = double.tryParse(item['price']?.toString() ?? '0') ?? 0;
-      final int qty = (item['quantity'] as num? ?? item['qty'] as num?)?.toInt() ?? 0;
-      final double taxRate = double.tryParse(item['taxPercent']?.toString() ?? item['taxRate']?.toString() ?? '18.0') ?? 18.0;
+      final int qty =
+          (item['quantity'] as num? ?? item['qty'] as num?)?.toInt() ?? 0;
+      final double taxRate = double.tryParse(
+              item['taxPercent']?.toString() ??
+                  item['taxRate']?.toString() ??
+                  '18.0') ??
+          18.0;
       final String taxType = item['taxType']?.toString() ?? 'GST';
 
       final calc = TaxCalculation.calculate(
@@ -1140,167 +1204,241 @@ class PdfService {
       igstTotal += calc.igstAmount;
     }
 
-    final double discountPercent = double.tryParse(data['discountPercentage']?.toString() ?? data['discountPercent']?.toString() ?? '0') ?? 0;
-    final double discountAmount = subtotal * (discountPercent / 100);
-    final double total = subtotal + cgstTotal + sgstTotal + igstTotal - discountAmount;
+    final double discountPercent = double.tryParse(
+            data['discountPercentage']?.toString() ??
+                data['discountPercent']?.toString() ??
+                '0') ??
+        0;
+    // Orders pass a flat rupee discount in `discountAmount`; sales invoices use % in `discountPercentage`.
+    final bool useFlatDiscount = data.containsKey('discountAmount');
+    final double explicitDiscount =
+        double.tryParse(data['discountAmount']?.toString() ?? '0') ?? 0;
+    final double discountAmount = useFlatDiscount
+        ? explicitDiscount
+        : subtotal * (discountPercent / 100);
+    final double total =
+        subtotal + cgstTotal + sgstTotal + igstTotal - discountAmount;
 
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
+    final String docTitle = (data['invoiceTitle'] ?? '').toString();
+    final bool isProformaDoc = docTitle.toUpperCase().contains('PROFORMA');
+    final double dueParsed =
+        double.tryParse(data['dueAmount']?.toString() ?? '') ?? total;
+    final bool hideDueRow =
+        isProformaDoc || (dueParsed - total).abs() < 0.009;
+
+    final String paymentText = () {
+      final dynamic ad = data['accountDetails'];
+      if (ad == null) {
+        return 'Contact Sales@fixxev.in for NEFT / RTGS account details.';
+      }
+      if (ad is List) {
+        return ad.where((e) => e != null && e.toString().isNotEmpty).join('\n');
+      }
+      final s = ad.toString().trim();
+      return s.isEmpty
+          ? 'Contact Sales@fixxev.in for NEFT / RTGS account details.'
+          : s;
+    }();
+
+    final String terms = data['termsAndConditions']?.toString().isNotEmpty == true
+        ? data['termsAndConditions'].toString()
+        : 'Goods once sold will not be taken back. Subject to Gurugram jurisdiction.';
+
+    if (hasCustomTemplate) {
+      return pw.SizedBox();
+    }
+
+    final String discountLabel = discountAmount <= 0
+        ? ''
+        : useFlatDiscount
+            ? 'Discount :'
+            : 'Discount (${discountPercent.toStringAsFixed(1)}%) :';
+
+    pw.Widget signatureBlock() => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
           children: [
-            // Left part
-            pw.Expanded(
-              flex: 3,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  if (hasCustomTemplate) ...[
-                    pw.Row(
-                      children: [
-                        pw.Expanded(
-                          child: pw.Column(
-                            crossAxisAlignment: pw.CrossAxisAlignment.start,
-                            children: [
-                              if (!hasCustomTemplate)
-                                pw.Container(
-                                  padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: pw.BoxDecoration(color: templateNavy, borderRadius: const pw.BorderRadius.all(pw.Radius.circular(2))),
-                                  child: pw.Text('Payment Method :', style: pw.TextStyle(font: fontBold, fontSize: 10, color: PdfColors.white)),
-                                ),
-                              pw.SizedBox(height: 5),
-                              if (data['accountDetails'] != null && data['accountDetails'].toString().isNotEmpty)
-                                pw.Text(data['accountDetails'], style: pw.TextStyle(font: font, fontSize: 8, color: textGray)),
-                            ],
-                          ),
-                        ),
-                        pw.SizedBox(width: 20),
-                        pw.Expanded(
-                          child: pw.Column(
-                            crossAxisAlignment: pw.CrossAxisAlignment.start,
-                            children: [
-                              if (!hasCustomTemplate)
-                                pw.Container(
-                                  padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: pw.BoxDecoration(color: templateNavy, borderRadius: const pw.BorderRadius.all(pw.Radius.circular(2))),
-                                  child: pw.Text('Contact Info :', style: pw.TextStyle(font: fontBold, fontSize: 10, color: PdfColors.white)),
-                                ),
-                              pw.SizedBox(height: 5),
-                              pw.Text('Phone: Sales@fixxev.in', style: pw.TextStyle(font: font, fontSize: 8, color: textGray)),
-                              pw.Text('Web: www.fixxev.in', style: pw.TextStyle(font: font, fontSize: 8, color: textGray)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ] else ...[
-                    pw.Text('Amount In Words',
-                        style: pw.TextStyle(font: fontBold, fontSize: 10)),
-                    pw.Text(_amountToWords(total),
-                        style: pw.TextStyle(
-                            font: font, fontSize: 10, color: textGray)),
-                    if (data['accountDetails'] != null &&
-                        data['accountDetails'].toString().isNotEmpty) ...[
-                      pw.SizedBox(height: 15),
-                      pw.Text('Account Details',
-                          style: pw.TextStyle(font: fontBold, fontSize: 10)),
-                      pw.Text(data['accountDetails'],
-                          style: pw.TextStyle(
-                              font: font, fontSize: 9, color: textGray)),
-                    ],
-                  ],
-                  pw.SizedBox(height: 15),
-                  pw.Text('Terms And Conditions',
-                      style: pw.TextStyle(font: fontBold, fontSize: 10)),
-                  pw.Text(
-                      data['termsAndConditions']?.toString().isNotEmpty == true
-                          ? data['termsAndConditions']
-                          : 'Thank you for doing business with us.',
-                      style: pw.TextStyle(
-                          font: font, fontSize: 10, color: textGray)),
-                  if (data['notes'] != null && data['notes'].toString().isNotEmpty) ...[
-                    pw.SizedBox(height: 10),
-                    pw.Text('Notes',
-                        style: pw.TextStyle(font: fontBold, fontSize: 10)),
-                    pw.Text(
-                        data['notes'].toString(),
-                        style: pw.TextStyle(
-                            font: font, fontSize: 10, color: textGray)),
-                  ],
-                ],
+            pw.Text('For: Fixx Ev technologies Pvt Ltd',
+                style: pw.TextStyle(
+                    font: fontBold, fontSize: 10, color: fixxNavy)),
+            pw.SizedBox(height: 4),
+            if (signature != null)
+              pw.Container(
+                height: 36,
+                width: 110,
+                alignment: pw.Alignment.center,
+                child: pw.Image(signature, fit: pw.BoxFit.contain),
+              )
+            else
+              pw.SizedBox(height: 36),
+            pw.Container(
+              width: 140,
+              decoration: const pw.BoxDecoration(
+                border: pw.Border(
+                    top: pw.BorderSide(color: PdfColors.grey400)),
               ),
-            ),
-            // Right Summary Table
-            pw.Expanded(
-              flex: 2,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Table(
-                    columnWidths: {
-                      0: const pw.FlexColumnWidth(1),
-                      1: const pw.FlexColumnWidth(1),
-                    },
-                    children: [
-                      _summaryRow(
-                          'Sub Total', 'Rs ${subtotal.toStringAsFixed(2)}', fontBold),
-                      if (cgstTotal > 0)
-                        _summaryRow('CGST (${((cgstTotal / subtotal) * 100).toStringAsFixed(1)}%)', 'Rs ${cgstTotal.toStringAsFixed(2)}', font, labelFont: fontBold),
-                      if (sgstTotal > 0)
-                        _summaryRow('SGST (${((sgstTotal / subtotal) * 100).toStringAsFixed(1)}%)', 'Rs ${sgstTotal.toStringAsFixed(2)}', font, labelFont: fontBold),
-                      if (igstTotal > 0)
-                        _summaryRow('IGST (${((igstTotal / subtotal) * 100).toStringAsFixed(0)}%)', 'Rs ${igstTotal.toStringAsFixed(2)}', font, labelFont: fontBold),
-                      if (discountPercent > 0)
-                        _summaryRow('Discount (${discountPercent.toStringAsFixed(1)}%)', 'Rs ${discountAmount.toStringAsFixed(2)}', font, labelFont: fontBold),
-                      pw.TableRow(
-                        decoration: pw.BoxDecoration(color: hasCustomTemplate ? PdfColors.white : (hasCustomTemplate ? templateYellow : primaryPurple)),
-                        children: [
-                          _summaryCell('Total Amount', fontBold, color: hasCustomTemplate ? PdfColors.black : PdfColors.white),
-                          _summaryCell('Rs ${total.toStringAsFixed(2)}', fontBold, align: pw.Alignment.centerRight, color: hasCustomTemplate ? PdfColors.black : PdfColors.white),
-                        ],
-                      ),
-                      _summaryRow('Due Amount', 'Rs ${data['dueAmount']?.toString() ?? total.toStringAsFixed(2)}', font),
-                    ],
-                  ),
-                  pw.SizedBox(height: 30),
-                  // Signature Block moved here
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.center,
-                    children: [
-                      pw.Text('For: Fixx Ev technologies Pvt Ltd',
-                          style: pw.TextStyle(font: fontBold, fontSize: 10)),
-                      pw.SizedBox(height: 5),
-                      if (signature != null)
-                        pw.Container(
-                          height: 35,
-                          width: 100,
-                          alignment: pw.Alignment.center,
-                          child: pw.Image(signature, fit: pw.BoxFit.contain),
-                        )
-                      else
-                        pw.SizedBox(height: 35),
-                      pw.Container(
-                        width: 130,
-                        decoration: const pw.BoxDecoration(
-                          border: pw.Border(
-                              top: pw.BorderSide(color: PdfColors.grey300)),
-                        ),
-                        child: pw.Padding(
-                          padding: const pw.EdgeInsets.only(top: 2),
-                          child: pw.Center(
-                            child: pw.Text('Authorized Signatory',
-                                style: pw.TextStyle(
-                                    font: fontBold, fontSize: 10)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 3),
+                child: pw.Center(
+                  child: pw.Text('Authorized Signatory',
+                      style: pw.TextStyle(font: fontBold, fontSize: 10)),
+                ),
               ),
             ),
           ],
+        );
+
+    return pw.Stack(
+      children: [
+        pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Divider(thickness: 0.75, color: PdfColors.grey400),
+            pw.SizedBox(height: 10),
+            pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Expanded(
+                  flex: 3,
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('Payment Method:',
+                          style: pw.TextStyle(
+                              font: fontBold, fontSize: 10, color: fixxNavy)),
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        paymentText,
+                        style: pw.TextStyle(
+                            font: font, fontSize: 9, color: textGray),
+                      ),
+                    ],
+                  ),
+                ),
+                pw.SizedBox(width: 12),
+                pw.Expanded(
+                  flex: 2,
+                  child: pw.Table(
+                    columnWidths: {
+                      0: const pw.FlexColumnWidth(1.1),
+                      1: const pw.FlexColumnWidth(0.9),
+                    },
+                    children: [
+                      _summaryRow(
+                          'Sub-total :',
+                          _formatRs(subtotal),
+                          fontBold),
+                      if (cgstTotal > 0)
+                        _summaryRow(
+                          'CGST ${_taxPctLabel(cgstTotal, subtotal)}% :',
+                          _formatRs(cgstTotal),
+                          font,
+                          labelFont: fontBold,
+                        ),
+                      if (sgstTotal > 0)
+                        _summaryRow(
+                          'SGST ${_taxPctLabel(sgstTotal, subtotal)}% :',
+                          _formatRs(sgstTotal),
+                          font,
+                          labelFont: fontBold,
+                        ),
+                      if (igstTotal > 0)
+                        _summaryRow(
+                          'IGST ${_taxPctLabel(igstTotal, subtotal)}% :',
+                          _formatRs(igstTotal),
+                          font,
+                          labelFont: fontBold,
+                        ),
+                      if (discountAmount > 0 && discountLabel.isNotEmpty)
+                        _summaryRow(
+                          discountLabel,
+                          _formatRs(discountAmount),
+                          font,
+                          labelFont: fontBold,
+                        ),
+                      pw.TableRow(
+                        decoration:
+                            const pw.BoxDecoration(color: fixxGreen),
+                        children: [
+                          _summaryCell('Total :', fontBold,
+                              color: PdfColors.white),
+                          _summaryCell(
+                            _formatRs(total),
+                            fontBold,
+                            align: pw.Alignment.centerRight,
+                            color: PdfColors.white,
+                          ),
+                        ],
+                      ),
+                      if (!hideDueRow)
+                        _summaryRow(
+                          'Due Amount :',
+                          _formatRs(dueParsed),
+                          font,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 12),
+            pw.Text('Amount in words',
+                style: pw.TextStyle(
+                    font: fontBold, fontSize: 9, color: textGray)),
+            pw.Text(_amountToWords(total),
+                style:
+                    pw.TextStyle(font: font, fontSize: 9, color: textGray)),
+            pw.SizedBox(height: 12),
+            pw.Divider(thickness: 0.75, color: PdfColors.grey400),
+            pw.SizedBox(height: 8),
+            pw.Text('TERMS AND CONDITIONS',
+                style: pw.TextStyle(
+                    font: fontBold, fontSize: 10, color: fixxNavy)),
+            pw.Text(
+              terms,
+              style: pw.TextStyle(font: font, fontSize: 9, color: textGray),
+            ),
+            if (data['notes'] != null &&
+                data['notes'].toString().isNotEmpty) ...[
+              pw.SizedBox(height: 10),
+              pw.Text('Notes',
+                  style: pw.TextStyle(
+                      font: fontBold, fontSize: 10, color: fixxNavy)),
+              pw.Text(
+                data['notes'].toString(),
+                style: pw.TextStyle(font: font, fontSize: 9, color: textGray),
+              ),
+            ],
+            pw.SizedBox(height: 16),
+            pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Expanded(
+                  child: pw.Text(
+                    'Thank you for purchase!',
+                    style: pw.TextStyle(
+                        font: fontBold, fontSize: 14, color: fixxNavy),
+                  ),
+                ),
+                signatureBlock(),
+              ],
+            ),
+            pw.SizedBox(height: 12),
+            pw.Container(height: 4, color: fixxNavy),
+          ],
+        ),
+        pw.Positioned(
+          right: -8,
+          bottom: 4,
+          child: pw.Container(
+            width: 88,
+            height: 88,
+            decoration: pw.BoxDecoration(
+              color: fixxGreen,
+              borderRadius:
+                  const pw.BorderRadius.only(topLeft: pw.Radius.circular(88)),
+            ),
+          ),
         ),
       ],
     );

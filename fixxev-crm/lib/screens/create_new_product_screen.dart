@@ -46,7 +46,10 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
       text: widget.product?['subtitle'] ?? '',
     );
     _hsnController = TextEditingController(
-      text: widget.product?['hsn'] ?? '',
+      text: widget.product?['hsn'] ??
+          widget.product?['hsnCode'] ??
+          widget.product?['HSN'] ??
+          '',
     );
     _descriptionController = TextEditingController(
       text: widget.product?['description'] ?? '',

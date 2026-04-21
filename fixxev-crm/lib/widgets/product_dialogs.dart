@@ -25,14 +25,30 @@ class ProductDialogs {
         TextEditingController(text: product['description']?.toString() ?? '');
     final subtitleController =
         TextEditingController(text: product['subtitle']?.toString() ?? '');
-    final hsnController =
-        TextEditingController(text: product['hsn']?.toString() ?? '');
+    final existingHsn = (product['hsn'] ??
+            product['hsnCode'] ??
+            product['HSN'] ??
+            '')
+        .toString();
+    final hsnController = TextEditingController(text: existingHsn);
     final imageController =
         TextEditingController(text: product['image']?.toString() ?? '');
 
-    String selectedStatus = product['status'] ?? 'In Stock';
-    String? selectedCategoryId = product['categoryId'];
-    String? selectedCategoryName = product['categoryName'];
+    String selectedStatus = product['status']?.toString() ?? 'In Stock';
+    if (!['In Stock', 'Low Stock', 'Out of Stock'].contains(selectedStatus)) {
+      selectedStatus = 'In Stock';
+    }
+
+    String? _normalizeCategoryId(dynamic raw) {
+      if (raw == null) return null;
+      if (raw is Map) {
+        return raw['_id']?.toString() ?? raw['id']?.toString();
+      }
+      return raw.toString();
+    }
+
+    String? selectedCategoryId = _normalizeCategoryId(product['categoryId']);
+    String? selectedCategoryName = product['categoryName']?.toString();
     bool isActive = product['isActive'] ?? true;
 
     List<dynamic> categories = [];
@@ -40,12 +56,28 @@ class ProductDialogs {
     bool isSaving = false;
     bool isUploadingImage = false;
 
-    // Load categories
+    // Load categories once and resolve category id/name from either side.
     api.getCategories().then((response) {
       categories = response['categories'] ?? [];
+      if (selectedCategoryId == null && selectedCategoryName != null) {
+        final byName = categories.cast<dynamic>().firstWhere(
+          (c) => c['name']?.toString() == selectedCategoryName,
+          orElse: () => null,
+        );
+        if (byName != null) {
+          selectedCategoryId = byName['_id']?.toString();
+        }
+      }
+      if (selectedCategoryName == null && selectedCategoryId != null) {
+        final byId = categories.cast<dynamic>().firstWhere(
+          (c) => c['_id']?.toString() == selectedCategoryId,
+          orElse: () => null,
+        );
+        if (byId != null) {
+          selectedCategoryName = byId['name']?.toString();
+        }
+      }
       isLoadingCats = false;
-      // If we don't have a category assigned, but have categories, default to first?
-      // Actually leave as is if already has one.
     }).catchError((e) {
       isLoadingCats = false;
     });
@@ -336,7 +368,10 @@ class ProductDialogs {
                                       final Map<String, dynamic> updateData = {
                                         'name': nameController.text,
                                         'subtitle': subtitleController.text,
-                                        'hsn': hsnController.text,
+                                        // Preserve legacy HSN values if field is untouched/empty in UI.
+                                        'hsn': hsnController.text.trim().isEmpty
+                                            ? existingHsn
+                                            : hsnController.text.trim(),
                                         'price': double.tryParse(
                                                 priceController.text) ??
                                             19.9,

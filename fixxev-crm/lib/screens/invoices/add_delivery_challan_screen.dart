@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../services/api_service.dart';
 import '../../services/pdf_service.dart';
-import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
+import 'package:universal_html/html.dart' as html;
 
 class AddDeliveryChallanDialog extends StatefulWidget {
   final Map<String, dynamic>? challan;
@@ -485,23 +487,43 @@ class _AddDeliveryChallanDialogState extends State<AddDeliveryChallanDialog> {
     };
 
     try {
+      dynamic savedInvoice;
       if (widget.challan != null) {
-        await _apiService.updateCRMInvoice(widget.challan!['_id'], challanData);
+        savedInvoice =
+            await _apiService.updateCRMInvoice(widget.challan!['_id'], challanData);
       } else {
-        await _apiService.createCRMInvoice(challanData);
-      }
-      
-      // Auto-download PDF after save
-      try {
-        final pdfBytes = await PdfService().generateDeliveryChallan(challanData);
-        await Printing.layoutPdf(
-          onLayout: (format) => pdfBytes,
-          name: 'Delivery_Challan_${_challanNoController.text}.pdf'
-        );
-      } catch (e) {
-        debugPrint('Error generating auto-download PDF: $e');
+        savedInvoice = await _apiService.createCRMInvoice(challanData);
       }
 
+      // Auto-download PDF immediately after successful save
+      try {
+        final payload = <String, dynamic>{...challanData};
+        if (savedInvoice is Map<String, dynamic>) {
+          payload.addAll(savedInvoice);
+        }
+        final pdfBytes = await PdfService().generateDeliveryChallan(payload);
+        final fileName =
+            'Delivery_Challan_${_challanNoController.text.trim().isEmpty ? 'FIXX-DC' : _challanNoController.text.trim()}.pdf';
+
+        if (kIsWeb) {
+          final blob = html.Blob([pdfBytes], 'application/pdf');
+          final url = html.Url.createObjectUrlFromBlob(blob);
+          html.AnchorElement(href: url)
+            ..setAttribute('download', fileName)
+            ..click();
+          html.Url.revokeObjectUrl(url);
+        } else {
+          await Printing.sharePdf(bytes: pdfBytes, filename: fileName);
+        }
+      } catch (e) {
+        debugPrint('Delivery challan PDF download failed: $e');
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Delivery Challan saved successfully')),
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {

@@ -665,6 +665,26 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
     }
   }
 
+  /// Builds bank / UPI lines for the PDF footer when present on the invoice.
+  String? _invoiceAccountDetailsText(Map<String, dynamic> invoice) {
+    final dynamic raw = invoice['accountDetails'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw.map((e) => e.toString()).where((s) => s.isNotEmpty).join('\n');
+    }
+    if (raw != null && raw.toString().trim().isNotEmpty) {
+      return raw.toString().trim();
+    }
+    final bank = invoice['bankName']?.toString().trim();
+    final acct = invoice['accountNumber']?.toString().trim();
+    final ifsc = invoice['ifsc']?.toString().trim();
+    final parts = <String>[];
+    if (bank != null && bank.isNotEmpty) parts.add('Bank Name: $bank');
+    if (acct != null && acct.isNotEmpty) parts.add('Bank Account: $acct');
+    if (ifsc != null && ifsc.isNotEmpty) parts.add('IFSC: $ifsc');
+    if (parts.isEmpty) return null;
+    return parts.join('\n');
+  }
+
   Future<void> _downloadInvoicePdf(Map<String, dynamic> invoice) async {
     print('Downloading PDF for invoice: ${invoice['displayInvoiceNo']}');
     try {
@@ -715,23 +735,29 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
           'Customer';
 
       String customerAddress = 'No Address Provided';
-      if (invoice['billingAddress'] != null) {
+      if (invoice['billingAddress'] != null &&
+          invoice['billingAddress'].toString().isNotEmpty) {
         if (invoice['billingAddress'] is Map) {
           final ba = invoice['billingAddress'] as Map;
-          final parts = [ba['street'], ba['city'], ba['state'], ba['zipCode']]
-              .where((s) => s != null && s.toString().isNotEmpty)
-              .toList();
+          final parts = [
+            ba['street'] ?? ba['line1'] ?? ba['address'],
+            ba['city'],
+            ba['state'],
+            ba['zipCode'] ?? ba['zip'] ?? ba['pincode'],
+          ].where((s) => s != null && s.toString().isNotEmpty).toList();
           if (parts.isNotEmpty) customerAddress = parts.join(', ');
         } else {
-          customerAddress = invoice['billingAddress'].toString();
+          customerAddress = invoice['billingAddress'].toString().trim();
         }
-      } else if (invoice['address'] != null) {
-        customerAddress = invoice['address'].toString();
+      } else if (invoice['address'] != null &&
+          invoice['address'].toString().isNotEmpty) {
+        customerAddress = invoice['address'].toString().trim();
       } else if (invoice['billingCity'] != null || invoice['state'] != null) {
         final parts = [
+          invoice['billingAddress'],
           invoice['billingCity'],
           invoice['state'],
-          invoice['billingZip']
+          invoice['billingZip'] ?? invoice['billingPincode'],
         ].where((s) => s != null && s.toString().isNotEmpty).toList();
         if (parts.isNotEmpty) customerAddress = parts.join(', ');
       }
@@ -754,16 +780,21 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
         'customerName': customerName,
         'customerTitle': '',
         'customerAddress': customerAddress,
+        'billingAddress': customerAddress,
         'customerGst': invoice['gstNumber'] ??
             invoice['gstin'] ??
             invoice['customerGst'] ??
             '-',
-        'customerState': invoice['state'] ?? '',
+        'customerState': invoice['state'] ??
+            invoice['billingState'] ??
+            '',
         'customerEmail': invoice['customerEmail'] ??
             invoice['email'] ??
             'customer@email.com',
-        'customerPhone':
-            invoice['customerPhone'] ?? invoice['phone'] ?? '+91 0000000000',
+        'customerPhone': invoice['customerPhone'] ??
+            invoice['phone'] ??
+            invoice['billingPhone'] ??
+            '+91 0000000000',
         'supplierName': 'Fixxev technologies Pvt Ltd',
         'supplierEmail': 'Sales@fixxev.in',
         'supplierPhone': '9311081137',
@@ -775,15 +806,23 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
         'totalAmount': totalAmount,
         'dueAmount': dueAmount,
         'placeOfSupply': invoice['placeOfSupply'] ?? invoice['state'] ?? '',
-        'termsAndConditions': 'Thank you for doing business with us.',
+        'termsAndConditions': invoice['termsAndConditions']?.toString() ??
+            'Thank you for doing business with us.',
         'notes': invoice['notes'] ?? '',
+        'accountDetails': _invoiceAccountDetailsText(invoice),
       };
 
+      final String pdfTitle = () {
+        final t = invoice['invoiceType']?.toString().toLowerCase() ?? '';
+        if (t.contains('proforma')) return 'PROFORMA INVOICE';
+        return 'INVOICE';
+      }();
+
       final pdfBytes = await PdfService()
-          .generatePurchaseInvoice(invoiceData, title: 'INVOICE');
+          .generatePurchaseInvoice(invoiceData, title: pdfTitle);
       await Printing.layoutPdf(
         onLayout: (format) async => pdfBytes,
-        name: 'INVOICE-${invoiceData['invoiceNumber']}.pdf',
+        name: '${pdfTitle.replaceAll(' ', '_')}-${invoiceData['invoiceNumber']}.pdf',
       );
     } catch (e) {
       if (mounted) {

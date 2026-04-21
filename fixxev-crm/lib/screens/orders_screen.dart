@@ -1155,7 +1155,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       const SizedBox(width: 16),
                       Text(
                         invoiceType == 'Proforma Invoice'
-                            ? 'Proforma Details'
+                            ? 'Perform Details'
                             : invoiceType == 'Purchase Invoice'
                                 ? 'Invoice Details'
                                 : 'Invoice Details',
@@ -2182,19 +2182,23 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
       final total = (subtotal - discount) + totalTax;
 
+      final DateTime orderWhen = () {
+        try {
+          return DateTime.parse(
+                  order['createdAt']?.toString() ?? DateTime.now().toIso8601String())
+              .toLocal();
+        } catch (_) {
+          return DateTime.now();
+        }
+      }();
+
       final invoiceData = {
         'currency': '₹',
         'invoiceNumber': invoiceNumber ??
             _getFormattedInvoiceNumber(order, sequenceNumber: sequenceNumber),
-        'date': () {
-          try {
-            return DateFormat('dd-MM-yyyy').format(DateTime.parse(
-                    order['createdAt']?.toString() ?? DateTime.now().toIso8601String())
-                .toLocal());
-          } catch (_) {
-            return DateFormat('dd-MM-yyyy').format(DateTime.now());
-          }
-        }(),
+        'invoiceDate': DateFormat('dd-MM-yyyy').format(orderWhen),
+        'invoiceTime': DateFormat('hh:mm a').format(orderWhen),
+        'date': DateFormat('dd-MM-yyyy').format(orderWhen),
         'customerName': name ?? order['customerName'] ?? 'Guest',
         'customerTitle': designation ?? '',
         'customerAddress': (address != null && address.isNotEmpty)
@@ -2214,10 +2218,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 })
             .toList(),
         'subtotal': subtotal.toStringAsFixed(2),
-        'discountPercentage': discount.toStringAsFixed(2),
+        // Flat rupee discount (see pdf_service footer — not a percentage).
+        'discountAmount': discount.toStringAsFixed(2),
+        'discountPercentage': '0',
         'tax': totalTax.toStringAsFixed(2),
         'taxLabel': 'Total Tax:',
         'totalAmount': total.toStringAsFixed(2),
+        'dueAmount': total.toStringAsFixed(2),
         'customerGst': customerGst,
         'placeOfSupply': (placeOfSupply != null && placeOfSupply.isNotEmpty)
             ? placeOfSupply
