@@ -608,25 +608,127 @@ class _ReportScreenState extends State<ReportScreen>
           ),
         ]),
         const SizedBox(height: 20),
-        _ReportTable(
-          title: 'Party-wise Order Value Breakdown',
-          columns: const ['Party Name', 'Orders', 'Total Order Value', 'Avg Value', 'Completed', 'Last Order'],
-          widths: const {0: 2.5, 1: 1.0, 2: 1.5, 3: 1.5, 4: 1.2, 5: 1.8},
-          rows: rows.map<List<dynamic>>((r) => [
-            r['customerName'] ?? '-',
-            r['orderCount'] ?? 0,
-            _fmt(r['totalRevenue']),
-            _fmt(r['avgOrderValue']),
-            r['completedOrders'] ?? 0,
-            _fmtDate(r['lastOrderDate']),
-          ]).toList(),
-          highlightCol: 2,
-          onRowTap: (idx) {
-            final party = rows[idx];
-            _showPartyTransactionsDialog(party['partyId']?.toString(), party['customerName']?.toString() ?? '');
-          },
+        // Chart & Table Row
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!Responsive.isMobile(context)) ...[
+              Expanded(
+                flex: 1,
+                child: _buildPartyRevenueChart(data),
+              ),
+              const SizedBox(width: 24),
+            ],
+            Expanded(
+              flex: 2,
+              child: _ReportTable(
+                title: 'Party-wise Order Value Breakdown',
+                columns: const ['Party Name', 'Orders', 'Total Order Value', 'Avg Value', 'Completed', 'Last Order'],
+                widths: const {0: 2.5, 1: 1.0, 2: 1.5, 3: 1.5, 4: 1.2, 5: 1.8},
+                rows: rows.map<List<dynamic>>((r) => [
+                  r['customerName'] ?? '-',
+                  r['orderCount'] ?? 0,
+                  _fmt(r['totalRevenue']),
+                  _fmt(r['avgOrderValue']),
+                  r['completedOrders'] ?? 0,
+                  _fmtDate(r['lastOrderDate']),
+                ]).toList(),
+                highlightCol: 2,
+                onRowTap: (idx) {
+                  final party = rows[idx];
+                  _showPartyTransactionsDialog(party['partyId']?.toString(), party['customerName']?.toString() ?? '');
+                },
+              ),
+            ),
+          ],
         ),
+        if (Responsive.isMobile(context)) ...[
+          const SizedBox(height: 24),
+          _buildPartyRevenueChart(data),
+        ],
       ]);
+  }
+
+  Widget _buildPartyRevenueChart(Map<String, dynamic> data) {
+    final List<dynamic> parties = List<dynamic>.from(data['data'] ?? []);
+    if (parties.isEmpty) return const SizedBox.shrink();
+
+    // Take top 5 and group others
+    final top5 = parties.take(5).toList();
+    final othersValue = parties.skip(5).fold(0.0, (s, p) => s + (p['totalRevenue'] ?? 0));
+    final total = (data['totalRevenue'] ?? 1.0).toDouble();
+
+    final colors = [
+      AppColors.primary,
+      Colors.green.shade500,
+      Colors.orange.shade500,
+      Colors.purple.shade500,
+      Colors.blue.shade500,
+      Colors.grey.shade400,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      height: 440,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 12, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        children: [
+          const Text('Revenue Breakdown', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          const SizedBox(height: 32),
+          Expanded(
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 4,
+                centerSpaceRadius: 50,
+                pieTouchData: PieTouchData(
+                  touchCallback: (FlTouchEvent event, pieTouchResponse) {
+                    if (!event.isInterestedForInteractions ||
+                        pieTouchResponse == null ||
+                        pieTouchResponse.touchedSection == null) {
+                      return;
+                    }
+                    final index = pieTouchResponse.touchedSection!.touchedSectionIndex;
+                    if (index >= 0 && index < top5.length) {
+                       _showPartyTransactionsDialog(
+                         top5[index]['partyId']?.toString(), 
+                         top5[index]['customerName']?.toString() ?? ''
+                       );
+                    }
+                  },
+                ),
+                sections: [
+                  ...top5.asMap().entries.map((e) {
+                    final val = (e.value['totalRevenue'] ?? 0).toDouble();
+                    return PieChartSectionData(
+                      color: colors[e.key],
+                      value: val,
+                      title: '${((val / total) * 100).toInt()}%',
+                      radius: 60,
+                      titleStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                    );
+                  }),
+                  if (othersValue > 0)
+                    PieChartSectionData(
+                      color: colors.last,
+                      value: othersValue,
+                      title: '${((othersValue / total) * 100).toInt()}%',
+                      radius: 50,
+                      titleStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          ...top5.asMap().entries.map((e) => _buildChartLegend(e.value['customerName'] ?? '-', colors[e.key])),
+          if (othersValue > 0) _buildChartLegend('Others', colors.last),
+        ],
+      ),
+    );
   }
 
   // ══════════════════════════════════════════
@@ -1331,7 +1433,7 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
       final total = (t['total'] ?? 0).toDouble();
       grandTotal += total;
       sheet.appendRow([
-        excel_pkg.TextCellValue(_fmtDate(t['date'])),
+        excel_pkg.TextCellValue(_fmtLedgerDate(t['date'])),
         excel_pkg.TextCellValue(t['invoiceNumber']?.toString() ?? '-'),
         excel_pkg.TextCellValue(t['productName']?.toString() ?? '-'),
         excel_pkg.IntCellValue(t['quantity'] ?? 0),
@@ -1376,62 +1478,83 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
         height: MediaQuery.of(context).size.height * 0.8,
         padding: const EdgeInsets.all(24),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Ledger Header
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Text('FIX EV TECHNOLOGIES PVT LTD',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 1.1)),
+                      const Text('704, 7th Floor Palm Court Sector 16, MG Road Gurugram',
+                          style: TextStyle(fontSize: 11, color: AppColors.textGray)),
+                      const SizedBox(height: 12),
+                      Text(widget.partyName.toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      const Text('Ledger Account',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      const SizedBox(height: 4),
                       Text(
-                        'Transactions: ${widget.partyName}',
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        '${DateFormat('dd MMM').format(widget.startDate)} – ${DateFormat('dd MMM yy').format(widget.endDate)}',
-                        style: const TextStyle(color: AppColors.textGray, fontSize: 13),
+                        'Period: ${DateFormat('dd-MMM-yy').format(widget.startDate)} to ${DateFormat('dd-MMM-yy').format(widget.endDate)}',
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ],
                   ),
                 ),
-                IconButton(
-                  onPressed: _exportToExcel,
-                  icon: const Icon(Icons.file_download_outlined),
-                  color: AppColors.primary,
-                  tooltip: 'Export to Excel',
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                Column(
+                  children: [
+                    IconButton(
+                      onPressed: _exportToExcel,
+                      icon: const Icon(Icons.file_download_outlined),
+                      color: AppColors.primary,
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const Divider(height: 32),
+            const Divider(height: 32, thickness: 1, color: Colors.black),
+            
+            // Ledger Table Headers
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+              decoration: const BoxDecoration(
+                border: Border.symmetric(horizontal: BorderSide(color: Colors.black54, width: 0.5)),
+              ),
+              child: Row(
+                children: [
+                  _ledgerCell('Date', flex: 2, bold: true),
+                  _ledgerCell('Particulars', flex: 3, bold: true),
+                  _ledgerCell('Vch Type', flex: 2, bold: true),
+                  _ledgerCell('Vch No.', flex: 2, bold: true),
+                  _ledgerCell('Status', flex: 2, bold: true),
+                  _ledgerCell('Debit', flex: 2, bold: true, align: TextAlign.right),
+                  _ledgerCell('Credit', flex: 2, bold: true, align: TextAlign.right),
+                ],
+              ),
+            ),
+
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
                       ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
-                      : _transactions.isEmpty
-                          ? const Center(child: Text('No transactions found for this period'))
-                          : SingleChildScrollView(
-                              child: Table(
-                                columnWidths: const {
-                                  0: FlexColumnWidth(1.5),
-                                  1: FlexColumnWidth(1.5),
-                                  2: FlexColumnWidth(2.5),
-                                  3: FlexColumnWidth(1),
-                                  4: FlexColumnWidth(1.5),
-                                  5: FlexColumnWidth(1.5),
-                                },
-                                children: [
-                                  _buildHeader(),
-                                  ..._transactions.map((t) => _buildRow(t)),
-                                ],
-                              ),
-                            ),
+                      : ListView(
+                          children: [
+                            // Opening Balance (Conceptual)
+                            _ledgerRow('', 'Opening Balance', '', '', debit: 0, credit: 0, isBold: true),
+                            ..._buildLedgerEntries(),
+                            // Closing Balance Calculation
+                            _buildClosingBalanceRow(),
+                          ],
+                        ),
             ),
           ],
         ),
@@ -1439,68 +1562,114 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
     );
   }
 
-  TableRow _buildHeader() {
-    return TableRow(
-      decoration: BoxDecoration(color: Colors.grey[100]),
-      children: ['Date', 'Invoice', 'Product', 'Qty', 'Total', 'Status']
-          .map((h) => Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(h, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-              ))
-          .toList(),
-    );
+  List<Widget> _buildLedgerEntries() {
+    List<Widget> entries = [];
+    
+    // Sort transactions by date
+    final sorted = List.from(_transactions);
+    sorted.sort((a, b) => (a['date'] ?? '').toString().compareTo((b['date'] ?? '').toString()));
+
+    for (var t in sorted) {
+      final double amount = (t['total'] ?? 0).toDouble();
+      final date = _fmtLedgerDate(t['date']);
+      final invNo = t['invoiceNumber']?.toString() ?? '-';
+      final status = t['status']?.toString() ?? 'Pending';
+      
+      // Sales Entry (Debit)
+      entries.add(_ledgerRow(date, 'Sales GST', 'Sales', invNo, status: status, debit: amount));
+      
+      // If payment received, add a Receipt entry (Credit)
+      if (status == 'Payment Received' || status == 'Completed') {
+        entries.add(_ledgerRow(date, 'ICICI Bank', 'Receipt', '', status: 'Received', credit: amount));
+      }
+    }
+    return entries;
   }
 
-  TableRow _buildRow(dynamic t) {
-    return TableRow(
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFF0F0F0)))),
+  Widget _buildClosingBalanceRow() {
+    double totalDebit = 0;
+    double totalCredit = 0;
+    
+    for (var t in _transactions) {
+      totalDebit += (t['total'] ?? 0).toDouble();
+      if (t['status'] == 'Payment Received' || t['status'] == 'Completed') {
+        totalCredit += (t['total'] ?? 0).toDouble();
+      }
+    }
+
+    final double balance = (totalDebit - totalCredit).abs();
+    final bool isDebitBalance = totalDebit > totalCredit;
+
+    return Column(
       children: [
-        _cell(_fmtDate(t['date'])),
-        _cell(t['invoiceNumber']?.toString() ?? '-'),
-        _cell(t['productName']?.toString() ?? '-'),
-        _cell(t['quantity']?.toString() ?? '0'),
-        _cell('₹${(t['total'] ?? 0).toStringAsFixed(2)}', isBold: true),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(
-            t['status']?.toString() ?? '-',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: _getStatusColor(t['status']?.toString()),
-            ),
-          ),
-        ),
+        const Divider(color: Colors.black54),
+        _ledgerRow('', 'Closing Balance', '', '', 
+            debit: isDebitBalance ? 0 : balance, 
+            credit: isDebitBalance ? balance : 0, 
+            isBold: true),
+        const Divider(thickness: 1, color: Colors.black),
+        _ledgerRow('', '', '', '', debit: totalDebit > totalCredit ? totalDebit : totalCredit, 
+            credit: totalDebit > totalCredit ? totalDebit : totalCredit, isBold: true),
       ],
     );
   }
 
-  Widget _cell(String text, {bool isBold = false}) {
+  Widget _ledgerRow(String date, String particular, String type, String vchNo, 
+      {String status = '', double debit = 0, double credit = 0, bool isBold = false}) {
     return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+      child: Row(
+        children: [
+          _ledgerCell(date, flex: 2, bold: isBold),
+          _ledgerCell(particular, flex: 3, bold: isBold),
+          _ledgerCell(type, flex: 2, bold: isBold),
+          _ledgerCell(vchNo, flex: 2, bold: isBold),
+          _ledgerCell(status, flex: 2, bold: isBold, color: _getStatusColor(status)),
+          _ledgerCell(debit > 0 ? _fmtNum(debit) : '', flex: 2, align: TextAlign.right, bold: isBold),
+          _ledgerCell(credit > 0 ? _fmtNum(credit) : '', flex: 2, align: TextAlign.right, bold: isBold),
+        ],
+      ),
+    );
+  }
+
+  Widget _ledgerCell(String text, {int flex = 1, TextAlign align = TextAlign.left, bool bold = false, Color? color}) {
+    return Expanded(
+      flex: flex,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          text,
+          textAlign: align,
+          style: TextStyle(
+            fontSize: 10,
+            color: color,
+            fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+            fontFamily: 'monospace',
+          ),
         ),
       ),
     );
   }
 
-  String _fmtDate(dynamic raw) {
-    if (raw == null) return '-';
+  Color? _getStatusColor(String status) {
+    if (status == 'Completed' || status == 'Received' || status == 'Payment Received') return Colors.green.shade700;
+    if (status == 'Cancelled') return Colors.red.shade700;
+    if (status == 'Pending' || status == 'Processing') return Colors.orange.shade700;
+    return null;
+  }
+
+  String _fmtLedgerDate(dynamic raw) {
+    if (raw == null) return '';
     try {
-      return DateFormat('dd MMM yy').format(DateTime.parse(raw.toString()).toLocal());
+      return DateFormat('dd-MMM-yy').format(DateTime.parse(raw.toString()).toLocal());
     } catch (_) {
-      return '-';
+      return '';
     }
   }
 
-  Color _getStatusColor(String? status) {
-    if (status == 'Completed') return Colors.green;
-    if (status == 'Cancelled') return Colors.red;
-    return Colors.orange;
+  String _fmtNum(double val) {
+    final formatter = NumberFormat("#,##,##0.00", "en_IN");
+    return formatter.format(val);
   }
 }
 

@@ -9,6 +9,8 @@ import '../../services/pdf_service.dart';
 import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
 import '../../services/api_service.dart';
+import 'package:http/http.dart' as http;
+import 'dart:typed_data';
 
 class SalesInvoiceScreen extends StatefulWidget {
   const SalesInvoiceScreen({super.key});
@@ -21,7 +23,7 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
   final ApiService _apiService = ApiService();
   List<Map<String, dynamic>> _invoices = [];
   bool _isLoading = true;
-  String _selectedFY = 'FY 2025-26';
+  String _selectedFY = 'FY 2026-27';
 
   List<Map<String, dynamic>> get _filteredInvoices {
     return _invoices.where((inv) {
@@ -34,6 +36,9 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
         } else if (_selectedFY == 'FY 2025-26') {
           return date.isAfter(DateTime(2025, 3, 31, 23, 59, 59)) &&
                  date.isBefore(DateTime(2026, 4, 1));
+        } else if (_selectedFY == 'FY 2026-27') {
+          return date.isAfter(DateTime(2026, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2027, 4, 1));
         }
       } catch (_) {}
       return true;
@@ -160,7 +165,7 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
                   icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF2E3192), size: 16),
                   isDense: true,
                   style: const TextStyle(color: Color(0xFF2E3192), fontWeight: FontWeight.bold, fontSize: 13),
-                  items: ['FY 2024-25', 'FY 2025-26']
+                  items: ['FY 2024-25', 'FY 2025-26', 'FY 2026-27']
                       .map((fy) => DropdownMenuItem(value: fy, child: Text(fy)))
                       .toList(),
                   onChanged: (v) {
@@ -384,7 +389,10 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
                       Map<String, dynamic> inv = entry.value;
                       
                       Color statusColor = AppColors.warning;
-                      if (inv['status'] == 'Paid' || inv['status'] == 'Completed') statusColor = AppColors.success;
+                      if (inv['status'] == 'Paid' || 
+                          inv['status'] == 'Completed' || 
+                          inv['status'] == 'Payment Received' ||
+                          inv['paymentStatus'] == 'Paid') statusColor = AppColors.success;
                       if (inv['status'] == 'Cancelled') statusColor = AppColors.error;
 
                       final dateStr = inv['date'] != null 
@@ -591,7 +599,7 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
         final qty = (item['quantity'] as num? ?? item['qty'] as num?)?.toInt() ?? 1;
         
         return {
-          'name': item['name'] ?? item['productName'] ?? item['description'] ?? 'Item',
+          'name': item['name'] ?? item['productName'] ?? item['title'] ?? item['item_name'] ?? item['description'] ?? 'Item',
           'hsn': item['hsn'] ?? item['hsnCode'] ?? '-',
           'qty': qty,
           'price': price,
@@ -616,24 +624,44 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
                            invoice['partyName'] ?? 'Customer';
       
       String customerAddress = 'No Address Provided';
+      List<String> addressParts = [];
+      
       if (invoice['billingAddress'] != null) {
         if (invoice['billingAddress'] is Map) {
           final ba = invoice['billingAddress'] as Map;
-          final parts = [ba['street'], ba['city'], ba['state'], ba['zipCode']]
-              .where((s) => s != null && s.toString().isNotEmpty)
-              .toList();
-          if (parts.isNotEmpty) customerAddress = parts.join(', ');
+          addressParts.addAll([
+            ba['street']?.toString() ?? '',
+            ba['city']?.toString() ?? '',
+            ba['state']?.toString() ?? '',
+            ba['zipCode']?.toString() ?? ''
+          ]);
         } else {
-          customerAddress = invoice['billingAddress'].toString();
+          addressParts.add(invoice['billingAddress'].toString());
         }
       } else if (invoice['address'] != null) {
-        customerAddress = invoice['address'].toString();
-      } else if (invoice['billingCity'] != null || invoice['state'] != null) {
-        final parts = [invoice['billingCity'], invoice['state'], invoice['billingZip']]
-            .where((s) => s != null && s.toString().isNotEmpty)
-            .toList();
-        if (parts.isNotEmpty) customerAddress = parts.join(', ');
+        addressParts.add(invoice['address'].toString());
       }
+
+      // Add separate fields if they are not already in the string
+      final city = invoice['billingCity'] ?? invoice['city'];
+      final state = invoice['customerState'] ?? invoice['state'] ?? invoice['placeOfSupply'];
+      final zip = invoice['billingZip'] ?? invoice['zipCode'] ?? invoice['pincode'];
+
+      if (city != null && !addressParts.any((p) => p.contains(city.toString()))) {
+        addressParts.add(city.toString());
+      }
+      if (state != null && !addressParts.any((p) => p.contains(state.toString()))) {
+        addressParts.add(state.toString());
+      }
+      if (zip != null && !addressParts.any((p) => p.contains(zip.toString()))) {
+        addressParts.add(zip.toString());
+      }
+
+      final finalParts = addressParts
+          .where((s) => s.trim().isNotEmpty)
+          .map((s) => s.trim())
+          .toList();
+      if (finalParts.isNotEmpty) customerAddress = finalParts.join(', ');
 
       final invoiceData = {
         'currency': '₹',
@@ -646,12 +674,13 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
             ? DateFormat('hh:mm a').format(DateTime.parse(invoice['date'].toString())) 
             : DateFormat('hh:mm a').format(DateTime.now()),
         'customerName': customerName,
+        'customerDesignation': invoice['designation'] ?? '',
         'customerTitle': '',
         'customerAddress': customerAddress,
         'customerGst': invoice['gstNumber'] ?? invoice['gstin'] ?? invoice['customerGst'] ?? '-',
-        'customerState': invoice['state'] ?? '',
-        'customerEmail': invoice['customerEmail'] ?? invoice['email'] ?? 'customer@email.com',
-        'customerPhone': invoice['customerPhone'] ?? invoice['phone'] ?? '+91 0000000000',
+        'customerState': invoice['customerState'] ?? invoice['state'] ?? invoice['placeOfSupply'] ?? '',
+        'customerEmail': invoice['customerEmail'] ?? invoice['email'] ?? '',
+        'customerPhone': invoice['customerPhone'] ?? invoice['phone'] ?? '',
         'supplierName': 'Fixxev technologies Pvt Ltd',
         'supplierEmail': 'Sales@fixxev.in',
         'supplierPhone': '9311081137',
@@ -662,12 +691,36 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
         'taxLabel': 'Total Tax:',
         'totalAmount': totalAmount,
         'dueAmount': dueAmount,
-        'placeOfSupply': invoice['placeOfSupply'] ?? invoice['state'] ?? '',
+        'placeOfSupply': customerAddress,
         'termsAndConditions': 'Thank you for doing business with us.',
         'notes': invoice['notes'] ?? '',
       };
 
-      final pdfBytes = await PdfService().generatePurchaseInvoice(invoiceData, title: 'INVOICE');
+      // Fetch profile to get signature/stamp URL and download it
+      Uint8List? signatureImage;
+      try {
+        final profile = await ApiService().getProfile();
+        if (profile != null && profile['signatureUrl'] != null && profile['signatureUrl'].toString().isNotEmpty) {
+          String sigUrl = profile['signatureUrl'];
+          if (!sigUrl.startsWith('http')) {
+            final base = ApiService.baseUrl.split('/api').first;
+            sigUrl = '$base$sigUrl';
+          }
+          final res = await http.get(Uri.parse(sigUrl));
+          if (res.statusCode == 200) {
+            signatureImage = res.bodyBytes;
+          }
+        }
+      } catch (e) {
+        debugPrint('Error fetching/downloading signature: $e');
+      }
+
+      final pdfBytes = await PdfService().generatePurchaseInvoice(
+        invoiceData, 
+        title: 'INVOICE',
+        signatureImage: signatureImage,
+        templateUrl: invoice['templateUrl'],
+      );
       await Printing.layoutPdf(
         onLayout: (format) async => pdfBytes,
         name: 'INVOICE-${invoiceData['invoiceNumber']}.pdf',

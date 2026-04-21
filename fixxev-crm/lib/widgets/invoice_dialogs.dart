@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import '../constants/colors.dart';
 import '../services/api_service.dart';
+import '../widgets/responsive.dart';
 
 class InvoiceDialogs {
   static void showSalesInvoiceDialog({
@@ -78,258 +81,633 @@ class SalesInvoiceDialog extends StatefulWidget {
 }
 
 class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
+  final _apiService = ApiService();
   final _formKey = GlobalKey<FormState>();
+
+  // Controllers
   final _customerNameController = TextEditingController();
+  final _designationController = TextEditingController(text: 'Managing Director');
+  final _emailController = TextEditingController();
   final _customerPhoneController = TextEditingController();
-  final List<Map<String, dynamic>> _items = [];
+  final _addressController = TextEditingController();
+  final _customerGstController = TextEditingController();
+
+  final _bankNameController = TextEditingController();
+  final _accountNameController = TextEditingController();
+  final _accountNumberController = TextEditingController();
+  final _ifscCodeController = TextEditingController();
+
+  final _termsController = TextEditingController(text: 'Thank you for doing business with us.');
+  final _notesController = TextEditingController();
+  final _invoiceNumberController = TextEditingController();
+  final _discountController = TextEditingController(text: '0');
+  final _placeOfSupplyController = TextEditingController(text: 'Haryana');
+
+  // Items State
+  final List<TextEditingController> _itemNames = [];
+  final List<TextEditingController> _itemPrices = [];
+  final List<TextEditingController> _itemQtys = [];
+  final List<TextEditingController> _itemHsns = [];
+  final List<TextEditingController> _itemTaxes = [];
+  final List<String> _itemTaxTypes = [];
+
   String _status = 'Pending';
   String _paymentStatus = 'Pending';
+  List<Map<String, dynamic>> _templates = [];
+  String? _selectedTemplateUrl;
+  bool _isLoadingInitial = true;
 
   @override
   void initState() {
     super.initState();
-    if (widget.invoice != null) {
-      _customerNameController.text = widget.invoice!['customerName'] ?? widget.invoice!['clientName'] ?? '';
-      _customerPhoneController.text = widget.invoice!['customerPhone'] ?? widget.invoice!['phone'] ?? '';
-      _status = widget.invoice!['status'] ?? 'Pending';
-      _paymentStatus = widget.invoice!['paymentStatus'] ?? 'Pending';
-      if (widget.invoice!['items'] != null) {
-        _items.addAll(List<Map<String, dynamic>>.from(widget.invoice!['items']));
+    _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    try {
+      final results = await Future.wait([
+        _apiService.getProfile(),
+        _apiService.getInvoiceTemplates(),
+        if (widget.invoice == null) _apiService.getNextCRMInvoiceId('Sales') else Future.value(null),
+      ]);
+
+      final profile = results[0] as Map<String, dynamic>?;
+      final templates = List<Map<String, dynamic>>.from(results[1] as List? ?? []);
+      final nextId = results[2] as String?;
+
+      if (mounted) {
+        setState(() {
+          _templates = templates;
+          if (templates.isNotEmpty) {
+            final def = templates.firstWhere((t) => t['isDefault'] == true, orElse: () => templates.first);
+            _selectedTemplateUrl = def['fileUrl'];
+          }
+
+          if (profile != null) {
+            final acc = profile['accountingDetails'] ?? {};
+            _bankNameController.text = acc['bankName'] ?? '';
+            _accountNameController.text = acc['accountHolderName'] ?? '';
+            _accountNumberController.text = acc['accountNumber'] ?? '';
+            _ifscCodeController.text = acc['ifscCode'] ?? '';
+          }
+
+          if (widget.invoice != null) {
+            final inv = widget.invoice!;
+            _customerNameController.text = inv['customerName'] ?? inv['clientName'] ?? '';
+            _designationController.text = inv['designation'] ?? 'Managing Director';
+            _emailController.text = inv['customerEmail'] ?? inv['email'] ?? '';
+            _customerPhoneController.text = (inv['customerPhone'] ?? inv['phone'] ?? '').toString().replaceAll('+91 ', '');
+            _addressController.text = inv['address'] ?? inv['billingAddress'] ?? '';
+            _customerGstController.text = inv['customerGst'] ?? inv['gstNumber'] ?? '';
+            _bankNameController.text = inv['bankName'] ?? _bankNameController.text;
+            _accountNameController.text = inv['accountName'] ?? _accountNameController.text;
+            _accountNumberController.text = inv['accountNumber'] ?? _accountNumberController.text;
+            _ifscCodeController.text = inv['ifscCode'] ?? _ifscCodeController.text;
+            _termsController.text = inv['termsAndConditions'] ?? _termsController.text;
+            _notesController.text = inv['notes'] ?? '';
+            _invoiceNumberController.text = inv['displayInvoiceNo'] ?? inv['invoiceId'] ?? '';
+            _discountController.text = inv['discountPercentage']?.toString() ?? inv['discountPercent']?.toString() ?? '0';
+            _status = inv['status'] ?? 'Pending';
+            _paymentStatus = inv['paymentStatus'] ?? 'Pending';
+            _selectedTemplateUrl = inv['templateUrl'] ?? _selectedTemplateUrl;
+            _placeOfSupplyController.text = inv['placeOfSupply'] ?? inv['state'] ?? inv['supplyPlace'] ?? 'Haryana';
+
+            final rawItems = inv['items'] as List? ?? inv['customItems'] as List? ?? [];
+            for (var item in rawItems) {
+              _addItem(
+                name: item['name'] ?? item['productName'] ?? '',
+                price: item['price']?.toString() ?? '0',
+                qty: (item['quantity'] ?? item['qty'])?.toString() ?? '1',
+                hsn: item['hsnCode'] ?? item['hsn'] ?? '8512',
+                tax: (item['taxRate'] ?? item['taxPercent'] ?? '18').toString(),
+                taxType: item['taxType'] ?? 'GST',
+              );
+            }
+          } else {
+            if (nextId != null) _invoiceNumberController.text = nextId;
+            _addItem();
+          }
+          _isLoadingInitial = false;
+        });
       }
-    } else {
-      _items.add({'name': '', 'price': 0.0, 'quantity': 1});
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingInitial = false);
     }
   }
 
+  void _addItem({String name = '', String price = '0', String qty = '1', String hsn = '8512', String tax = '18', String taxType = 'GST'}) {
+    _itemNames.add(TextEditingController(text: name));
+    _itemPrices.add(TextEditingController(text: price));
+    _itemQtys.add(TextEditingController(text: qty));
+    _itemHsns.add(TextEditingController(text: hsn));
+    _itemTaxes.add(TextEditingController(text: tax));
+    _itemTaxTypes.add(taxType);
+  }
+
   double get _total {
-    return _items.fold(0, (sum, item) => sum + (item['price'] * item['quantity']));
+    double sum = 0;
+    for (int i = 0; i < _itemNames.length; i++) {
+      final p = double.tryParse(_itemPrices[i].text) ?? 0;
+      final q = int.tryParse(_itemQtys[i].text) ?? 0;
+      sum += p * q;
+    }
+    return sum;
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoadingInitial) return const Center(child: CircularProgressIndicator());
+    final bool isDesktop = Responsive.isDesktop(context);
+    final bool isMobile = Responsive.isMobile(context);
+
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: Colors.transparent,
+      insetPadding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24, vertical: 24),
       child: Container(
-        width: 800,
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    widget.isViewOnly ? 'View Sales Invoice' : (widget.invoice == null ? 'Create Sales Invoice' : 'Edit Sales Invoice'),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                ],
-              ),
-              const Divider(),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _customerNameController,
-                      label: 'Customer',
-                      enabled: !widget.isViewOnly,
-                      validator: (v) => v!.isEmpty ? 'Required' : null,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _customerPhoneController,
-                      label: 'Phone Number',
-                      keyboardType: TextInputType.phone,
-                      enabled: !widget.isViewOnly,
-                      validator: (v) => v!.isEmpty ? 'Required' : null,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              const Text('Items', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _items.length,
-                  itemBuilder: (context, index) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
+        width: isDesktop ? 900 : (isMobile ? double.infinity : 700),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 30, offset: const Offset(0, 10)),
+          ],
+        ),
+        child: Column(
+          children: [
+            // Header
+            _buildHeader(),
+            
+            // Content
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSectionTitle('Customer Information'),
+                      const SizedBox(height: 16),
+                      _buildResponsiveRow([
+                        _buildField(controller: _customerNameController, label: 'Customer Name', icon: Icons.person_outline, isRequired: true),
+                        _buildField(controller: _designationController, label: 'Designation', icon: Icons.badge_outlined),
+                      ], isDesktop),
+                      const SizedBox(height: 16),
+                      _buildResponsiveRow([
+                        _buildField(controller: _emailController, label: 'Customer Email', icon: Icons.alternate_email),
+                        _buildField(controller: _customerPhoneController, label: 'Customer Phone', icon: Icons.phone_android, prefixText: '+91 ', isNumber: true, maxLength: 10),
+                      ], isDesktop),
+                      const SizedBox(height: 16),
+                      Row(
                         children: [
-                            Expanded(
-                              flex: 3,
-                              child: _buildTextField(
-                                label: 'Item Name',
-                                initialValue: _items[index]['name'],
-                                enabled: !widget.isViewOnly,
-                                onChanged: (v) => _items[index]['name'] = v,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              flex: 1,
-                              child: _buildTextField(
-                                label: 'Price',
-                                initialValue: _items[index]['price'].toString(),
-                                keyboardType: TextInputType.number,
-                                enabled: !widget.isViewOnly,
-                                onChanged: (v) => setState(() => _items[index]['price'] = double.tryParse(v) ?? 0),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              flex: 1,
-                              child: _buildTextField(
-                                label: 'Qty',
-                                initialValue: _items[index]['quantity'].toString(),
-                                keyboardType: TextInputType.number,
-                                enabled: !widget.isViewOnly,
-                                onChanged: (v) => setState(() => _items[index]['quantity'] = int.tryParse(v) ?? 1),
-                              ),
-                            ),
-                            if (!widget.isViewOnly)
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, color: AppColors.error),
-                                onPressed: () {
-                                  if (_items.length > 1) {
-                                    setState(() => _items.removeAt(index));
-                                  }
-                                },
-                              ),
+                          Expanded(flex: 2, child: _buildField(controller: _addressController, label: 'Customer Address', icon: Icons.location_on_outlined, maxLines: 2, isRequired: true)),
+                          const SizedBox(width: 16),
+                          Expanded(child: _buildField(controller: _placeOfSupplyController, label: 'Place of Supply', icon: Icons.map_outlined, isRequired: true)),
                         ],
                       ),
-                    );
-                  },
-                ),
-              ),
-              if (!widget.isViewOnly)
-                TextButton.icon(
-                  onPressed: () {
-                    setState(() => _items.add({'name': '', 'price': 0.0, 'quantity': 1}));
-                  },
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add Item'),
-                ),
-              const SizedBox(height: 24),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Payment Status', style: TextStyle(fontWeight: FontWeight.bold)),
-                        Row(
-                          children: [
-                            Radio<String>(
-                              value: 'Paid',
-                              groupValue: _paymentStatus,
-                              onChanged: widget.isViewOnly ? null : (v) => setState(() => _paymentStatus = v!),
-                            ),
-                            const Text('Paid'),
-                            Radio<String>(
-                              value: 'Pending',
-                              groupValue: _paymentStatus,
-                              onChanged: widget.isViewOnly ? null : (v) => setState(() => _paymentStatus = v!),
-                            ),
-                            const Text('Pending'),
-                          ],
+                      const SizedBox(height: 16),
+                      _buildField(controller: _customerGstController, label: 'GSTIN (Optional)', icon: Icons.assignment_outlined),
+
+                      const SizedBox(height: 24),
+                      _buildSectionTitle('Account Details'),
+                      const SizedBox(height: 12),
+                      _buildResponsiveRow([
+                        _buildField(controller: _bankNameController, label: 'Bank Name', icon: Icons.account_balance_outlined, isRequired: true),
+                        _buildField(controller: _accountNameController, label: 'Account Name', icon: Icons.person_outline, isRequired: true),
+                      ], isDesktop),
+                      const SizedBox(height: 12),
+                      _buildResponsiveRow([
+                        _buildField(controller: _accountNumberController, label: 'Account Number', icon: Icons.pin_outlined, isRequired: true),
+                        _buildField(controller: _ifscCodeController, label: 'IFSC Code', icon: Icons.code_outlined, isRequired: true),
+                      ], isDesktop),
+
+                      const SizedBox(height: 24),
+                      _buildSectionTitle('Terms & Notes'),
+                      const SizedBox(height: 12),
+                      _buildField(controller: _termsController, label: 'Terms & Conditions', icon: Icons.article_outlined, maxLines: 3),
+                      const SizedBox(height: 12),
+                      _buildField(controller: _notesController, label: 'Notes (Optional)', icon: Icons.edit_note_outlined, maxLines: 2),
+
+                      const SizedBox(height: 24),
+                      _buildSectionTitle('Invoice Settings'),
+                      const SizedBox(height: 16),
+                      _buildResponsiveRow([
+                        _buildField(controller: _invoiceNumberController, label: 'Invoice Number', icon: Icons.numbers, isRequired: true),
+                        _buildField(controller: _discountController, label: 'Discount (%)', icon: Icons.percent, isNumber: true),
+                      ], isDesktop),
+
+                      if (_templates.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        _buildSectionTitle('Template'),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 100,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _templates.length + 1,
+                            separatorBuilder: (_, __) => const SizedBox(width: 12),
+                            itemBuilder: (context, index) {
+                              if (index == 0) return _buildTemplateItem('Standard', null);
+                              final t = _templates[index - 1];
+                              return _buildTemplateItem(t['name'], t['fileUrl']);
+                            },
+                          ),
                         ),
                       ],
-                    ),
+
+                      const SizedBox(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _buildSectionTitle('Items'),
+                          if (!widget.isViewOnly)
+                            TextButton.icon(
+                              onPressed: () => setState(() => _addItem()),
+                              icon: const Icon(Icons.add),
+                              label: const Text('Add Item'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _itemNames.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) => _buildItemRow(index),
+                      ),
+
+                      const SizedBox(height: 32),
+                      _buildSummarySection(),
+                    ],
                   ),
-                  Container(
-                    width: 200,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildSummaryRow('Total', '₹ ${_total.toStringAsFixed(2)}', isBold: true),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(onPressed: () => Navigator.pop(context), child: Text(widget.isViewOnly ? 'Close' : 'Cancel')),
-                  const SizedBox(width: 16),
-                  if (!widget.isViewOnly)
-                    ElevatedButton(
-                      onPressed: () {
-                        if (_formKey.currentState!.validate()) {
-                          widget.onSave({
-                            'customerName': _customerNameController.text,
-                            'customerPhone': _customerPhoneController.text,
-                            'items': _items,
-                            'totalAmount': _total,
-                            'status': _status,
-                            'paymentStatus': _paymentStatus,
-                            'date': widget.invoice?['date'] ?? DateTime.now().toIso8601String(),
-                          });
-                          Navigator.pop(context);
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                      child: const Text('Save Invoice', style: TextStyle(color: Colors.white)),
-                    ),
-                ],
-              ),
-            ],
-          ),
+            ),
+
+            // Footer Actions
+            _buildFooter(context),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildTextField({
-    TextEditingController? controller,
-    String? initialValue,
-    required String label,
-    TextInputType keyboardType = TextInputType.text,
-    bool enabled = true,
-    Function(String)? onChanged,
-    String? Function(String?)? validator,
-  }) {
-    return TextFormField(
-      controller: controller,
-      initialValue: initialValue,
-      enabled: enabled,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+  Widget _buildHeader() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [AppColors.primary, AppColors.primary.withOpacity(0.85)]),
+        borderRadius: const BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
       ),
-      keyboardType: keyboardType,
-      onChanged: onChanged,
-      validator: validator,
-    );
-  }
-
-  Widget _buildSummaryRow(String label, String value, {bool isBold = false, Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
-          Text(value, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal, color: color)),
+          const Icon(Icons.receipt_long, color: Colors.white, size: 20),
+          const SizedBox(width: 16),
+          Text(
+            widget.isViewOnly ? 'View Sales Invoice' : (widget.invoice == null ? 'Create Sales Invoice' : 'Edit Sales Invoice'),
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const Spacer(),
+          IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white)),
         ],
       ),
     );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textBlack));
+  }
+
+  Widget _buildResponsiveRow(List<Widget> children, bool isDesktop) {
+    if (isDesktop) return Row(children: children.map((c) => Expanded(child: Padding(padding: const EdgeInsets.only(right: 16), child: c))).toList());
+    return Column(children: children.map((c) => Padding(padding: const EdgeInsets.only(bottom: 12), child: c)).toList());
+  }
+
+  Widget _buildField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    bool isNumber = false,
+    int? maxLength,
+    int maxLines = 1,
+    String? prefixText,
+    bool isCompact = false,
+    bool isRequired = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!isCompact) ...[
+          RichText(
+            text: TextSpan(
+              text: label,
+              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: AppColors.textGray),
+              children: [
+                if (isRequired)
+                  const TextSpan(text: ' *', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        TextFormField(
+          controller: controller,
+          enabled: !widget.isViewOnly,
+          maxLength: maxLength,
+          maxLines: maxLines,
+          keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+          style: const TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            counterText: "",
+            prefixIcon: Icon(icon, size: 16),
+            prefixText: prefixText,
+            hintText: 'Enter $label',
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey[300]!)),
+          ),
+          validator: (v) {
+            if (isRequired && (v == null || v.isEmpty)) {
+              return 'This field is required';
+            }
+            return null;
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildItemRow(int index) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey[200]!),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: _buildField(
+                  controller: _itemNames[index],
+                  label: 'Item Name',
+                  icon: Icons.shopping_bag_outlined,
+                  isCompact: true,
+                  isRequired: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 1,
+                child: _buildField(
+                  controller: _itemHsns[index],
+                  label: 'HSN',
+                  icon: Icons.numbers,
+                  isCompact: true,
+                ),
+              ),
+              if (!widget.isViewOnly)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                  onPressed: () {
+                    if (_itemNames.length > 1) {
+                      setState(() {
+                        _itemNames.removeAt(index);
+                        _itemPrices.removeAt(index);
+                        _itemQtys.removeAt(index);
+                        _itemHsns.removeAt(index);
+                        _itemTaxes.removeAt(index);
+                        _itemTaxTypes.removeAt(index);
+                      });
+                    }
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _buildField(
+                  controller: _itemPrices[index],
+                  label: 'Price',
+                  icon: Icons.currency_rupee,
+                  isNumber: true,
+                  isCompact: true,
+                  isRequired: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildField(
+                  controller: _itemQtys[index],
+                  label: 'Qty',
+                  icon: Icons.unfold_more,
+                  isNumber: true,
+                  isCompact: true,
+                  isRequired: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey[300]!),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _itemTaxTypes[index],
+                    isDense: true,
+                    style: const TextStyle(fontSize: 12, color: Colors.black),
+                    items: const [
+                      DropdownMenuItem(value: 'GST', child: Text('GST')),
+                      DropdownMenuItem(value: 'IGST', child: Text('IGST')),
+                    ],
+                    onChanged: widget.isViewOnly ? null : (v) => setState(() => _itemTaxTypes[index] = v!),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildField(
+                  controller: _itemTaxes[index],
+                  label: '%',
+                  icon: Icons.percent,
+                  isNumber: true,
+                  isCompact: true,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTemplateItem(String name, String? url) {
+    final isSelected = _selectedTemplateUrl == url;
+    return GestureDetector(
+      onTap: widget.isViewOnly ? null : () => setState(() => _selectedTemplateUrl = url),
+      child: Container(
+        width: 80,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: isSelected ? AppColors.primary : Colors.grey[300]!, width: isSelected ? 2 : 1),
+        ),
+        child: Column(
+          children: [
+            Expanded(child: url != null ? Image.network(url, fit: BoxFit.cover) : const Icon(Icons.description_outlined, color: Colors.grey)),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(2),
+              color: isSelected ? AppColors.primary : Colors.grey[100],
+              child: Text(name, style: TextStyle(fontSize: 9, color: isSelected ? Colors.white : Colors.black), textAlign: TextAlign.center),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummarySection() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: Colors.grey[50], borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Total Amount', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text('₹ ${_total.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: AppColors.primary)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const Text('Payment:', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(width: 12),
+              _buildChoiceChip('Paid', _paymentStatus == 'Paid', (v) => setState(() => _paymentStatus = 'Paid')),
+              const SizedBox(width: 8),
+              _buildChoiceChip('Pending', _paymentStatus == 'Pending', (v) => setState(() => _paymentStatus = 'Pending')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChoiceChip(String label, bool isSelected, Function(bool) onSelected) {
+    return ChoiceChip(
+      label: Text(label, style: TextStyle(color: isSelected ? Colors.white : Colors.black, fontSize: 12)),
+      selected: isSelected,
+      onSelected: widget.isViewOnly ? null : onSelected,
+      selectedColor: AppColors.primary,
+      backgroundColor: Colors.white,
+    );
+  }
+
+  Widget _buildFooter(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(color: Colors.grey[50], border: Border(top: BorderSide(color: Colors.grey[200]!)), borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(24), bottomRight: Radius.circular(24))),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(widget.isViewOnly ? 'Close' : 'Cancel')),
+          if (!widget.isViewOnly) ...[
+            const SizedBox(width: 16),
+            ElevatedButton(
+              onPressed: _handleSave,
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              child: const Text('Save Invoice', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _handleSave() {
+    if (_formKey.currentState!.validate()) {
+      if (_itemNames.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please add at least one item to the invoice.')),
+        );
+        return;
+      }
+      final items = List.generate(_itemNames.length, (i) {
+        final price = double.tryParse(_itemPrices[i].text) ?? 0.0;
+        final qty = int.tryParse(_itemQtys[i].text) ?? 1;
+        final taxRate = double.tryParse(_itemTaxes[i].text) ?? 18.0;
+        final taxType = _itemTaxTypes[i];
+        
+        final taxableValue = price * qty;
+        final totalTax = taxableValue * (taxRate / 100);
+        
+        return {
+          'name': _itemNames[i].text,
+          'price': price,
+          'quantity': qty,
+          'hsn': _itemHsns[i].text,
+          'hsnCode': _itemHsns[i].text,
+          'taxRate': taxRate,
+          'placeOfSupply': _placeOfSupplyController.text,
+          'state': _placeOfSupplyController.text,
+          'taxType': taxType,
+          'taxableValue': taxableValue,
+          if (taxType == 'GST') ...{
+            'cgstRate': taxRate / 2,
+            'cgstAmount': totalTax / 2,
+            'sgstRate': taxRate / 2,
+            'sgstAmount': totalTax / 2,
+          } else ...{
+            'igstRate': taxRate,
+            'igstAmount': totalTax,
+          }
+        };
+      });
+
+      final subTotal = items.fold(0.0, (sum, item) => sum + (item['taxableValue'] as double));
+      final totalTax = items.fold(0.0, (sum, item) => sum + (item['taxType'] == 'GST' ? ((item['cgstAmount'] as double) + (item['sgstAmount'] as double)) : (item['igstAmount'] as double)));
+
+      final data = {
+        'customerName': _customerNameController.text,
+        'designation': _designationController.text,
+        'customerEmail': _emailController.text,
+        'customerPhone': _customerPhoneController.text,
+        'address': _addressController.text,
+        'billingAddress': _addressController.text,
+        'customerGst': _customerGstController.text,
+        'gstNumber': _customerGstController.text,
+        'bankName': _bankNameController.text,
+        'accountName': _accountNameController.text,
+        'accountNumber': _accountNumberController.text,
+        'ifscCode': _ifscCodeController.text,
+        'termsAndConditions': _termsController.text,
+        'notes': _notesController.text,
+        'invoiceId': _invoiceNumberController.text,
+        'displayInvoiceNo': _invoiceNumberController.text,
+        'discountPercentage': double.tryParse(_discountController.text) ?? 0.0,
+        'paymentStatus': _paymentStatus,
+        'templateUrl': _selectedTemplateUrl,
+        'date': widget.invoice?['date'] ?? DateTime.now().toIso8601String(),
+        'items': items,
+        'subTotal': subTotal,
+        'totalTax': totalTax,
+        'totalAmount': (subTotal + totalTax) * (1 - (double.tryParse(_discountController.text) ?? 0.0) / 100),
+      };
+      widget.onSave(data);
+      Navigator.pop(context);
+    }
   }
 }
 

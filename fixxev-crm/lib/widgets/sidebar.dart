@@ -124,9 +124,10 @@ class _SidebarState extends State<Sidebar> {
                   _SidebarExpandableMenuItem(
                     icon: Icons.receipt_long_outlined,
                     title: 'Invoices',
-                    isInitiallyExpanded: widget.activePage.contains('Invoice') ||
-                        widget.activePage.contains('Challan') ||
-                        widget.activePage.contains('Supply'),
+                    isInitiallyExpanded:
+                        widget.activePage.contains('Invoice') ||
+                            widget.activePage.contains('Challan') ||
+                            widget.activePage.contains('Supply'),
                     items: [
                       _SidebarSubItem(
                         title: 'Sales Invoice',
@@ -134,12 +135,12 @@ class _SidebarState extends State<Sidebar> {
                         onTap: () => Navigator.of(context)
                             .pushReplacementNamed('/sales-invoices'),
                       ),
-                      _SidebarSubItem(
-                        title: 'Expense Invoice',
-                        isActive: widget.activePage == 'Expense Invoice',
-                        onTap: () => Navigator.of(context)
-                            .pushReplacementNamed('/expense-invoices'),
-                      ),
+                      // _SidebarSubItem(
+                      //   title: 'Expense Invoice',
+                      //   isActive: widget.activePage == 'Expense Invoice',
+                      //   onTap: () => Navigator.of(context)
+                      //       .pushReplacementNamed('/expense-invoices'),
+                      // ),
                       _SidebarSubItem(
                         title: 'Delivery Challan',
                         isActive: widget.activePage == 'Delivery Challan',
@@ -156,6 +157,13 @@ class _SidebarState extends State<Sidebar> {
                   ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('INVENTORY'),
+                _SidebarMenuItem(
+                  icon: Icons.business,
+                  title: 'Expense',
+                  isActive: widget.activePage == 'Expense',
+                  onTap: () => Navigator.of(context)
+                      .pushReplacementNamed('/expense-invoices'),
+                ),
                 _SidebarMenuItem(
                   icon: Icons.inventory_2_outlined,
                   title: 'Products',
@@ -259,7 +267,8 @@ class _SidebarExpandableMenuItem extends StatefulWidget {
       _SidebarExpandableMenuItemState();
 }
 
-class _SidebarExpandableMenuItemState extends State<_SidebarExpandableMenuItem> {
+class _SidebarExpandableMenuItemState
+    extends State<_SidebarExpandableMenuItem> {
   bool _isExpanded = false;
 
   @override
