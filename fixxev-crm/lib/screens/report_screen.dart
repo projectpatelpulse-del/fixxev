@@ -1424,7 +1424,7 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
     final sheet = excel[sheetName];
 
     // 1. Define Headers
-    final headers = ['Date', 'Invoice', 'Product', 'Qty', 'Total', 'Status'];
+    final headers = ['Date', 'Invoice', 'Product', 'Qty', 'Total'];
     sheet.appendRow(headers.map((h) => excel_pkg.TextCellValue(h)).toList());
 
     // 2. Add Data Rows
@@ -1438,7 +1438,6 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
         excel_pkg.TextCellValue(t['productName']?.toString() ?? '-'),
         excel_pkg.IntCellValue(t['quantity'] ?? 0),
         excel_pkg.DoubleCellValue(total),
-        excel_pkg.TextCellValue(t['status']?.toString() ?? '-'),
       ]);
     }
 
@@ -1449,7 +1448,6 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
       excel_pkg.TextCellValue(''),
       excel_pkg.TextCellValue(''),
       excel_pkg.DoubleCellValue(grandTotal),
-      excel_pkg.TextCellValue(''),
     ]);
 
     // 3. Trigger Web Download
@@ -1534,7 +1532,6 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
                   _ledgerCell('Particulars', flex: 3, bold: true),
                   _ledgerCell('Vch Type', flex: 2, bold: true),
                   _ledgerCell('Vch No.', flex: 2, bold: true),
-                  _ledgerCell('Status', flex: 2, bold: true),
                   _ledgerCell('Debit', flex: 2, bold: true, align: TextAlign.right),
                   _ledgerCell('Credit', flex: 2, bold: true, align: TextAlign.right),
                 ],
@@ -1576,11 +1573,11 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
       final status = t['status']?.toString() ?? 'Pending';
       
       // Sales Entry (Debit)
-      entries.add(_ledgerRow(date, 'Sales GST', 'Sales', invNo, status: status, debit: amount));
+      entries.add(_ledgerRow(date, 'Sales GST', 'Sales', invNo, debit: amount));
       
       // If payment received, add a Receipt entry (Credit)
       if (status == 'Payment Received' || status == 'Completed') {
-        entries.add(_ledgerRow(date, 'ICICI Bank', 'Receipt', '', status: 'Received', credit: amount));
+        entries.add(_ledgerRow(date, 'ICICI Bank', 'Receipt', '', credit: amount));
       }
     }
     return entries;
@@ -1615,7 +1612,7 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
   }
 
   Widget _ledgerRow(String date, String particular, String type, String vchNo, 
-      {String status = '', double debit = 0, double credit = 0, bool isBold = false}) {
+      {double debit = 0, double credit = 0, bool isBold = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
       child: Row(
@@ -1624,7 +1621,6 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
           _ledgerCell(particular, flex: 3, bold: isBold),
           _ledgerCell(type, flex: 2, bold: isBold),
           _ledgerCell(vchNo, flex: 2, bold: isBold),
-          _ledgerCell(status, flex: 2, bold: isBold, color: _getStatusColor(status)),
           _ledgerCell(debit > 0 ? _fmtNum(debit) : '', flex: 2, align: TextAlign.right, bold: isBold),
           _ledgerCell(credit > 0 ? _fmtNum(credit) : '', flex: 2, align: TextAlign.right, bold: isBold),
         ],

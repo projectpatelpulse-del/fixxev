@@ -1075,7 +1075,7 @@ class PdfService {
       children: [
         // Estimate For
         pw.Expanded(
-          flex: 2,
+          flex: 1,
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -1132,6 +1132,7 @@ class PdfService {
             ],
           ),
         ),
+        pw.SizedBox(width: 60),
         // Details
         pw.Expanded(
           flex: 1,
@@ -1173,11 +1174,22 @@ class PdfService {
                       DateFormat('hh:mm a').format(DateTime.now()),
                   font,
                   fontBold),
-              _detailRow(
-                  'Place of Supply:',
-                  data['placeOfSupply'] ?? data['customerState'] ?? 'Haryana',
-                  font,
-                  fontBold),
+              pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(vertical: 2),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('Place of Supply:',
+                        style: pw.TextStyle(font: font, fontSize: 10)),
+                    pw.Text(
+                      data['placeOfSupply'] ??
+                          data['customerState'] ??
+                          'Haryana',
+                      style: pw.TextStyle(font: font, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
               if (data['validity'] != null &&
                   data['validity'].toString().isNotEmpty)
                 _detailRow('Quote Validity:', data['validity'], font, fontBold),
@@ -1587,6 +1599,7 @@ class PdfService {
                         )
                       else
                         pw.SizedBox(height: 35),
+                      pw.SizedBox(height: 8),
                       pw.Container(
                         width: 130,
                         decoration: const pw.BoxDecoration(
@@ -1727,6 +1740,7 @@ class PdfService {
       Map<String, dynamic> data, pw.Font font, pw.Font fontBold) {
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
         // Consignor (Supplier)
         pw.Expanded(
@@ -1748,7 +1762,7 @@ class PdfService {
             ],
           ),
         ),
-        pw.SizedBox(width: 40),
+        pw.SizedBox(width: 60),
         // Consignee (Recipient)
         pw.Expanded(
           child: pw.Column(
