@@ -75,9 +75,6 @@ app.use('/api/inventory', require('./routes/inventory'));
 app.use('/api/purchases', require('./routes/purchases'));
 app.use('/api/parties', require('./routes/parties'));
 app.use('/api/invoice-templates', require('./routes/invoiceTemplates'));
-app.use('/api/reports', require('./routes/reports'));
-app.use('/api/crm-invoices', require('./routes/crmInvoices'));
-app.use('/api/bill-of-supply', require('./routes/billOfSupply'));
 
 // Seed Default Admin
 const Admin = require('./models/Admin');

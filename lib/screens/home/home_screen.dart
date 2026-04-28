@@ -14,9 +14,6 @@ import 'sections/join_mission_section.dart';
 
 import 'package:fixxev/widgets/floating_connect_buttons.dart';
 import 'package:fixxev/core/services/api_service.dart';
-import 'package:fixxev/core/providers/auth_provider.dart';
-import 'package:fixxev/screens/auth/widgets/complete_profile_modal.dart';
-import 'package:provider/provider.dart';
 
 /// Main Home Screen with AUTORIX-style design and premium animations
 class HomeScreen extends StatefulWidget {
@@ -38,47 +35,6 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _scrollController.addListener(_onScroll);
     _homeContentFuture = _apiService.getPageContent('home');
-
-    // Check profile completeness on load/refresh
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkProfileCompleteness();
-    });
-  }
-
-  void _checkProfileCompleteness() {
-    final auth = Provider.of<AuthProvider>(context, listen: false);
-    if (auth.isAuthenticated && auth.user != null) {
-      final user = auth.user!;
-      final isPhoneMissing =
-          user['phone'] == null || user['phone'].toString().isEmpty;
-      final isBusinessMissing = user['businessName'] == null;
-
-      if (isPhoneMissing || isBusinessMissing) {
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => CompleteProfileModal(
-            userData: user,
-            showPasswordFields: false, // Don't ask for password on refresh/completion
-            onSubmit: (data) async {
-              try {
-                await auth.updateUserProfile({
-                  ...data,
-                  'email': user['email'],
-                });
-                if (mounted) Navigator.pop(context);
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to update profile: $e')),
-                  );
-                }
-              }
-            },
-          ),
-        );
-      }
-    }
   }
 
   void _onScroll() {

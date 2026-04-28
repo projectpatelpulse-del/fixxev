@@ -140,7 +140,8 @@ router.post('/seed', async (req, res) => {
         { name: 'Wiring Set', icon: 'route', description: 'Complete wiring harness sets designed for easy installation. Ensures secure electrical connectivity and smooth power flow.' },
         { name: 'Brake Switch', icon: 'power_settings_new', description: 'Durable brake switches designed for responsive brake signal control. Improves braking safety and electrical reliability.' },
         { name: 'Iron Parts', icon: 'square_foot', description: 'Strong iron components used in vehicle structural assemblies. Provides stability, strength, and long-lasting performance.' },
-        { name: 'Body Parts', icon: 'directions_car', description: 'Stylish and durable EV body panels and accessories. Enhances vehicle design while providing structural protection.' }
+        { name: 'Body Parts', icon: 'directions_car', description: 'Stylish and durable EV body panels and accessories. Enhances vehicle design while providing structural protection.' },
+        { name: 'L5', icon: 'electric_rickshaw', description: 'L5 category spare parts for three-wheeler electric rickshaws. Covers lighting, chassis, and common components.' }
     ];
 
     try {

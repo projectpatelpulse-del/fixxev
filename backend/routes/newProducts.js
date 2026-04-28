@@ -170,14 +170,12 @@ router.get('/:id', async (req, res) => {
 
 // Create a new product
 router.post('/', async (req, res) => {
-    const resolvedHsn = (req.body.hsn ?? req.body.hsnCode ?? '').toString().trim();
     const product = new NewProduct({
         name: req.body.name,
         categoryId: req.body.categoryId,
         categoryName: req.body.categoryName,
         price: req.body.price,
         mrp: req.body.mrp,
-        tax: req.body.tax,
         stock: req.body.stock,
         minOrderQuantity: req.body.minOrderQuantity || 1,
         status: req.body.status,
@@ -186,7 +184,6 @@ router.post('/', async (req, res) => {
         description: req.body.description,
         features: req.body.features,
         subtitle: req.body.subtitle,
-        hsn: resolvedHsn,
         isActive: req.body.isActive !== undefined ? req.body.isActive : true
     });
 
@@ -201,36 +198,9 @@ router.post('/', async (req, res) => {
 // Update a product
 router.put('/:id', async (req, res) => {
     try {
-        const updateData = { ...req.body };
-        if ((updateData.hsn === undefined || updateData.hsn === null || String(updateData.hsn).trim() === '') && updateData.hsnCode !== undefined) {
-            updateData.hsn = String(updateData.hsnCode).trim();
-        } else if (updateData.hsn !== undefined && updateData.hsn !== null) {
-            updateData.hsn = String(updateData.hsn).trim();
-        }
-        delete updateData.hsnCode;
-
-        if (updateData.categoryId) {
-            const mongoose = require('mongoose');
-            const categoryIdString = String(updateData.categoryId);
-
-            if (mongoose.Types.ObjectId.isValid(categoryIdString)) {
-                updateData.categoryId = new mongoose.Types.ObjectId(categoryIdString);
-            } else if (updateData.categoryName) {
-                const category = await Category.findOne({ name: updateData.categoryName }).select('_id name');
-                if (category) {
-                    updateData.categoryId = category._id;
-                    updateData.categoryName = category.name;
-                } else {
-                    delete updateData.categoryId;
-                }
-            } else {
-                delete updateData.categoryId;
-            }
-        }
-
         const updatedProduct = await NewProduct.findByIdAndUpdate(
             req.params.id,
-            { ...updateData, updatedAt: Date.now() },
+            { ...req.body, updatedAt: Date.now() },
             { new: true }
         );
         if (!updatedProduct) return res.status(404).json({ message: 'Product not found' });
@@ -281,7 +251,7 @@ router.post('/seed', async (req, res) => {
                 categoryId: findCat('Motor')._id,
                 categoryName: findCat('Motor').name,
                 price: 12500,
-                tax: 18,
+                mrp: 15000,
                 stock: 45,
                 status: 'In Stock',
                 image: 'https://images.unsplash.com/photo-1597766333608-278d91c84179?q=80&w=1000&auto=format&fit=crop',
@@ -294,7 +264,7 @@ router.post('/seed', async (req, res) => {
                 categoryId: findCat('Controllers')._id,
                 categoryName: findCat('Controllers').name,
                 price: 4200,
-                tax: 18,
+                mrp: 5500,
                 stock: 120,
                 status: 'In Stock',
                 image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1000&auto=format&fit=crop',
@@ -307,7 +277,7 @@ router.post('/seed', async (req, res) => {
                 categoryId: findCat('Lithium Battery Charger 48/60/72V')._id,
                 categoryName: findCat('Lithium Battery Charger 48/60/72V').name,
                 price: 3800,
-                tax: 18,
+                mrp: 4999,
                 stock: 15,
                 status: 'Low Stock',
                 image: 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?q=80&w=1000&auto=format&fit=crop',
@@ -320,7 +290,7 @@ router.post('/seed', async (req, res) => {
                 categoryId: findCat('Brake Pad')._id,
                 categoryName: findCat('Brake Pad').name,
                 price: 450,
-                tax: 18,
+                mrp: 750,
                 stock: 500,
                 status: 'In Stock',
                 image: 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?q=80&w=1000&auto=format&fit=crop',
@@ -333,7 +303,7 @@ router.post('/seed', async (req, res) => {
                 categoryId: findCat('Meter')._id,
                 categoryName: findCat('Meter').name,
                 price: 2100,
-                tax: 18,
+                mrp: 3200,
                 stock: 0,
                 status: 'Out of Stock',
                 image: 'https://images.unsplash.com/photo-1542283084-3c87f4c7f070?q=80&w=1000&auto=format&fit=crop',

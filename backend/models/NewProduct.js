@@ -2,7 +2,6 @@ const mongoose = require('mongoose');
 
 const newProductSchema = new mongoose.Schema({
     name: { type: String, required: true },
-    sku: { type: String, unique: true, sparse: true }, // Stock Keeping Unit - unique product code
     categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true },
     categoryName: { type: String, required: true }, // Cached name for easier display
     price: { type: Number, required: true },

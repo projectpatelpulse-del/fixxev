@@ -12,7 +12,6 @@ import '../services/pdf_service.dart';
 import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/order_dialogs.dart';
-
 import '../widgets/create_order_dialog.dart';
 import '../services/profile_manager.dart';
 import '../services/notification_manager.dart';
@@ -43,7 +42,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
   int _currentPage = 1;
   int _totalOrders = 0;
   int _processingCount = 0;
-  int _pendingCount = 0;
   int _shippedCount = 0;
   int _completedCount = 0;
   int _cancelledCount = 0;
@@ -149,11 +147,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             _orders = newOrders;
           }
           _totalOrders = total;
-          _pendingCount = response['pendingCount'] ?? 
-              _orders.where((o) => o['status'] == 'Pending').length;
-          _processingCount = (response['processingCount'] ?? 0) > 0 
-              ? (response['processingCount'] - (_pendingCount > response['processingCount'] ? 0 : _pendingCount))
-              : _orders.where((o) => o['status'] == 'Processing' || o['status'] == 'Payment Received').length;
+          _processingCount = response['processingCount'] ?? 0;
           _shippedCount = response['shippedCount'] ?? 0;
           _completedCount = response['completedCount'] ?? 0;
           _cancelledCount = response['cancelledCount'] ?? 0;
@@ -551,12 +545,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     // Backend already filters correctly for warehouse_admin and franchise_admin.
     // No additional client-side role filter needed here.
 
-    // 1. Filter by Source or Pending Status
+    // 1. Filter by Source
     if (_selectedFilter != 'All') {
       filtered = filtered.where((o) {
-        if (_selectedFilter == 'Pending Payment') {
-          return (o['status'] ?? '') == 'Pending';
-        }
         final src = o['source'] ?? 'Offline';
         if (_selectedFilter == 'Warehouse') {
           return src == 'Warehouse' || src == 'Warehouse Request';
@@ -605,10 +596,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (_selectedStatus != 'All') {
       filtered = filtered.where((o) {
         final status = o['status'] ?? '';
-        if (_selectedStatus == 'Pending') {
-          return status == 'Pending';
-        } else if (_selectedStatus == 'Processing') {
-          return status == 'Processing' || status == 'Payment Received';
+        if (_selectedStatus == 'Processing') {
+          return status == 'Processing' || status == 'Pending' || status == 'Payment Received';
         } else if (_selectedStatus == 'Shipped') {
           return status == 'Shipped';
         } else if (_selectedStatus == 'Completed') {
@@ -1011,11 +1000,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
         _getFormattedInvoiceNumber(order, sequenceNumber: sequenceNumber);
     final invoiceIdController = TextEditingController(
         text: invoiceDetails?['invoiceNumber'] ?? defaultInvoiceId);
-    final termsController = TextEditingController(
-        text: invoiceDetails?['termsAndConditions'] ??
-            'Thank you for doing business with us.');
-    final notesController = TextEditingController(
-        text: invoiceDetails?['notes'] ?? '');
 
     final items = (order['items'] as List<dynamic>?) ?? [];
     final customItems = invoiceDetails?['customItems'] as List<dynamic>?;
@@ -1040,32 +1024,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     final taxControllers = items.asMap().entries.map((entry) {
       final idx = entry.key;
-      final item = entry.value;
       final customItem = (customItems != null && customItems.length > idx)
           ? customItems[idx]
           : null;
-      
-      // Prioritize saved custom details, then order item details, then specific fields
-      final taxVal = customItem?['taxRate'] ?? 
-                    customItem?['taxPercent'] ?? 
-                    item['tax'] ?? 
-                    item['taxRate'] ?? 
-                    item['taxPercent'] ?? 
-                    '18';
-                    
-      return TextEditingController(text: taxVal.toString());
-    }).toList();
-
-    // GST or IGST per item
-    final taxTypeSelections = items.asMap().entries.map((entry) {
-      final idx = entry.key;
-      final item = entry.value;
-      final customItem = (customItems != null && customItems.length > idx)
-          ? customItems[idx]
-          : null;
-      final saved = customItem?['taxType']?.toString() ?? 
-                    item['taxType']?.toString() ?? 'GST';
-      return (saved == 'IGST') ? 'IGST' : 'GST';
+      return TextEditingController(
+          text: customItem?['taxPercent']?.toString() ?? '18');
     }).toList();
 
     final qtyControllers = items.asMap().entries.map((entry) {
@@ -1086,13 +1049,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       final customItem = (customItems != null && customItems.length > idx)
           ? customItems[idx]
           : null;
-      
-      final hsnVal = customItem?['hsnCode'] ?? 
-                     item['hsn'] ?? 
-                     item['hsnCode'] ?? 
-                     '8512';
-                     
-      return TextEditingController(text: hsnVal.toString());
+      return TextEditingController(
+          text: customItem?['hsnCode'] ?? item['hsn'] ?? '8512');
     }).toList();
 
     return showDialog(
@@ -1155,7 +1113,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       const SizedBox(width: 16),
                       Text(
                         invoiceType == 'Proforma Invoice'
-                            ? 'Perform Details'
+                            ? 'Proforma Details'
                             : invoiceType == 'Purchase Invoice'
                                 ? 'Invoice Details'
                                 : 'Invoice Details',
@@ -1364,54 +1322,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             icon: Icons.code_outlined,
                           ),
                         ],
-                        const SizedBox(height: 20),
-                        // Terms & Conditions
-                        const Row(
-                          children: [
-                            Icon(Icons.gavel_outlined,
-                                color: AppColors.primary, size: 18),
-                            SizedBox(width: 8),
-                            Text(
-                              'Terms & Conditions',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: AppColors.textBlack,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        _buildDialogField(
-                          controller: termsController,
-                          label: 'Terms & Conditions',
-                          icon: Icons.article_outlined,
-                          maxLines: 4,
-                        ),
-                        const SizedBox(height: 16),
-                        const Row(
-                          children: [
-                            Icon(Icons.notes_outlined,
-                                color: AppColors.primary, size: 18),
-                            SizedBox(width: 8),
-                            Text(
-                              'Notes',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: AppColors.textBlack,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        _buildDialogField(
-                          controller: notesController,
-                          label: 'Notes (optional)',
-                          icon: Icons.edit_note_outlined,
-                          maxLines: 3,
-                        ),
-                        const SizedBox(height: 20),
+                        // Removed Payment Details Section
+                        const SizedBox(height: 32),
                         const Text(
                           'Invoice Settings',
                           style: TextStyle(
@@ -1435,8 +1347,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               Expanded(
                                 child: _buildDialogField(
                                   controller: discountController,
-                                  label: 'Discount (%)',
-                                  icon: Icons.percent,
+                                  label: 'Discount Amount',
+                                  icon: Icons.discount_outlined,
                                   isNumber: true,
                                 ),
                               ),
@@ -1451,8 +1363,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           const SizedBox(height: 16),
                           _buildDialogField(
                             controller: discountController,
-                            label: 'Discount (%)',
-                            icon: Icons.percent,
+                            label: 'Discount Amount',
+                            icon: Icons.discount_outlined,
                             isNumber: true,
                           ),
                         ],
@@ -1640,7 +1552,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                 isNumber: true,
                                                 isCompact: true,
                                                 showIcon: false,
-                                                onChanged: (v) => setDialogState(() {}),
                                               ),
                                             ),
                                             const SizedBox(width: 12),
@@ -1654,48 +1565,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                 isNumber: true,
                                                 isCompact: true,
                                                 showIcon: false,
-                                                onChanged: (v) => setDialogState(() {}),
                                               ),
                                             ),
                                             const SizedBox(width: 12),
-                                            // Tax Type Dropdown
-                                            Container(
-                                              height: 48,
-                                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                                              decoration: BoxDecoration(
-                                                color: Colors.grey[50],
-                                                borderRadius: BorderRadius.circular(12),
-                                                border: Border.all(color: Colors.grey[300]!),
-                                              ),
-                                              child: DropdownButtonHideUnderline(
-                                                child: DropdownButton<String>(
-                                                  value: taxTypeSelections[index],
-                                                  isDense: true,
-                                                  style: const TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Colors.black87,
-                                                  ),
-                                                  items: const [
-                                                    DropdownMenuItem(value: 'GST', child: Text('GST')),
-                                                    DropdownMenuItem(value: 'IGST', child: Text('IGST')),
-                                                  ],
-                                                  onChanged: (val) {
-                                                    if (val != null) {
-                                                      setDialogState(() {
-                                                        taxTypeSelections[index] = val;
-                                                      });
-                                                    }
-                                                  },
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            // Tax Rate field
                                             Expanded(
                                               child: _buildDialogField(
-                                                controller: taxControllers[index],
-                                                label: '${taxTypeSelections[index]} %',
+                                                controller:
+                                                    taxControllers[index],
+                                                label: 'Tax%',
                                                 icon: Icons.percent,
                                                 isNumber: true,
                                                 isCompact: true,
@@ -1770,23 +1647,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       const SizedBox(width: 12),
                       ElevatedButton.icon(
                         onPressed: () async {
-                          // Validation
-                          for (int i = 0; i < items.length; i++) {
-                            final rate = double.tryParse(taxControllers[i].text);
-                            if (rate == null || rate <= 0) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Please enter a valid ${taxTypeSelections[i]}% for item ${i + 1}'),
-                                  backgroundColor: Colors.orange,
-                                ),
-                              );
-                              return;
-                            }
-                          }
-
                           final details = {
                             'invoiceNumber': invoiceIdController.text,
-                            'discountPercentage':
+                            'discountAmount':
                                 double.tryParse(discountController.text) ?? 0.0,
                             'name': nameController.text,
                             'designation': designationController.text,
@@ -1800,8 +1663,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             'accountNumber': accountNumberController.text,
                             'ifscCode': ifscCodeController.text,
                             'accountName': accountNameController.text,
-                            'termsAndConditions': termsController.text,
-                            'notes': notesController.text,
                             'accountDetails': [
                               if (bankNameController.text.isNotEmpty)
                                 'Bank Name: ${bankNameController.text}',
@@ -1822,10 +1683,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 'price': double.tryParse(
                                         priceControllers[idx].text) ??
                                     0.0,
-                                'taxRate':
+                                'taxPercent':
                                     double.tryParse(taxControllers[idx].text) ??
                                         18.0,
-                                'taxType': taxTypeSelections[idx],
                               };
                             }),
                           };
@@ -1891,7 +1751,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     taxPercents: taxControllers
                                         .map((c) => double.tryParse(c.text) ?? 18.0)
                                         .toList(),
-                                    taxTypes: List<String>.from(taxTypeSelections),
                                     customPrices: priceControllers
                                         .map((c) => double.tryParse(c.text) ?? 0.0)
                                         .toList(),
@@ -1916,8 +1775,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     invoiceNumber: invoiceIdController.text,
                                     sequenceNumber: sequenceNumber,
                                     templateUrl: selectedTemplateUrl,
-                                    termsAndConditions: termsController.text,
-                                    notes: notesController.text,
                                   );
                                   if (context.mounted) Navigator.pop(ctx);
                                 } finally {
@@ -1959,7 +1816,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     taxPercents: taxControllers
                                         .map((c) => double.tryParse(c.text) ?? 18.0)
                                         .toList(),
-                                    taxTypes: List<String>.from(taxTypeSelections),
                                     customPrices: priceControllers
                                         .map((c) => double.tryParse(c.text) ?? 0.0)
                                         .toList(),
@@ -1984,8 +1840,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     invoiceNumber: invoiceIdController.text,
                                     sequenceNumber: sequenceNumber,
                                     templateUrl: selectedTemplateUrl,
-                                    termsAndConditions: termsController.text,
-                                    notes: notesController.text,
                                   );
                                   if (context.mounted) Navigator.pop(ctx);
                                 } finally {
@@ -2028,7 +1882,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     taxPercents: taxControllers
                                         .map((c) => double.tryParse(c.text) ?? 18.0)
                                         .toList(),
-                                    taxTypes: List<String>.from(taxTypeSelections),
                                     customPrices: priceControllers
                                         .map((c) => double.tryParse(c.text) ?? 0.0)
                                         .toList(),
@@ -2053,8 +1906,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     invoiceNumber: invoiceIdController.text,
                                     sequenceNumber: sequenceNumber,
                                     templateUrl: selectedTemplateUrl,
-                                    termsAndConditions: termsController.text,
-                                    notes: notesController.text,
                                   );
                                   if (context.mounted) Navigator.pop(ctx);
                                 } finally {
@@ -2096,7 +1947,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? address,
       double discount = 0.0,
       List<double>? taxPercents,
-      List<String>? taxTypes,
       List<double>? customPrices,
       List<int>? customQuantities,
       List<String>? customHsnCodes,
@@ -2108,9 +1958,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       String? accountDetails,
       String? invoiceNumber,
       int? sequenceNumber,
-      String? templateUrl,
-      String? termsAndConditions,
-      String? notes}) async {
+      String? templateUrl}) async {
     try {
       Uint8List? signatureBytes;
       if (_profileManager.profile != null &&
@@ -2140,7 +1988,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
             'qty': 1,
             'total': '0.00',
             'taxPercent': 18.0,
-            'taxType': 'GST',
             'hsn': '-',
           };
         }
@@ -2157,9 +2004,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
         final itemTaxRate = (taxPercents != null && taxPercents.length > index)
             ? taxPercents[index]
             : 18.0;
-        final itemTaxType = (taxTypes != null && taxTypes.length > index)
-            ? taxTypes[index]
-            : 'GST';
         final itemTax = itemTotal * (itemTaxRate / 100);
         totalTax += itemTax;
 
@@ -2175,30 +2019,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
           'qty': qty,
           'total': itemTotal.toStringAsFixed(2),
           'taxPercent': itemTaxRate,
-          'taxType': itemTaxType,
           'hsn': hsnCode,
         };
       });
 
       final total = (subtotal - discount) + totalTax;
 
-      final DateTime orderWhen = () {
-        try {
-          return DateTime.parse(
-                  order['createdAt']?.toString() ?? DateTime.now().toIso8601String())
-              .toLocal();
-        } catch (_) {
-          return DateTime.now();
-        }
-      }();
-
       final invoiceData = {
         'currency': '₹',
         'invoiceNumber': invoiceNumber ??
             _getFormattedInvoiceNumber(order, sequenceNumber: sequenceNumber),
-        'invoiceDate': DateFormat('dd-MM-yyyy').format(orderWhen),
-        'invoiceTime': DateFormat('hh:mm a').format(orderWhen),
-        'date': DateFormat('dd-MM-yyyy').format(orderWhen),
+        'date': DateFormat('dd-MM-yyyy').format(DateTime.parse(
+                order['createdAt'] ?? DateTime.now().toIso8601String())
+            .toLocal()),
         'customerName': name ?? order['customerName'] ?? 'Guest',
         'customerTitle': designation ?? '',
         'customerAddress': (address != null && address.isNotEmpty)
@@ -2218,13 +2051,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 })
             .toList(),
         'subtotal': subtotal.toStringAsFixed(2),
-        // Flat rupee discount (see pdf_service footer — not a percentage).
-        'discountAmount': discount.toStringAsFixed(2),
-        'discountPercentage': '0',
+        'discount': discount.toStringAsFixed(2),
         'tax': totalTax.toStringAsFixed(2),
-        'taxLabel': 'Total Tax:',
+        'taxLabel': 'Total GST:',
         'totalAmount': total.toStringAsFixed(2),
-        'dueAmount': total.toStringAsFixed(2),
         'customerGst': customerGst,
         'placeOfSupply': (placeOfSupply != null && placeOfSupply.isNotEmpty)
             ? placeOfSupply
@@ -2235,10 +2065,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'paymentTerms': paymentTerms,
         'declaration': declaration,
         'accountDetails': accountDetails,
-        'termsAndConditions': termsAndConditions?.isNotEmpty == true
-            ? termsAndConditions
-            : 'Thank you for doing business with us.',
-        'notes': notes ?? '',
       };
 
       final pdfBytes = await _pdfService.generatePurchaseInvoice(invoiceData,
@@ -2260,13 +2086,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
-
-
   void _showOrderDetail(Map<String, dynamic> order) {
     OrderDialogs.showOrderDetail(
       context: context,
       order: order,
-      onUpdateStatus: (o, s) => _updateStatus(o, s),
+      onUpdateStatus: (ord, status) => _updateStatus(ord, status),
     );
   }
 
@@ -2372,7 +2196,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     const SizedBox(height: 24),
                     _OrderStatsRow(
                       total: _totalOrders,
-                      pending: _pendingCount,
                       processing: _processingCount,
                       shipped: _shippedCount,
                       completed: _completedCount,
@@ -2411,7 +2234,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
               'icon': Icons.warehouse_outlined,
               'count': _orders
                   .where((o) =>
-                      o['status'] == 'Pending')
+                      o['source'] == 'Warehouse' ||
+                      o['source'] == 'Warehouse Request')
                   .length,
             },
           ]
@@ -2419,12 +2243,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             {
               'label': 'All',
               'icon': Icons.dashboard_outlined,
-              'count': _totalOrders
-            },
-            {
-              'label': 'Pending Payment',
-              'icon': Icons.pending_actions,
-              'count': _pendingCount,
+              'count': _orders.length
             },
             {
               'label': 'Online',
@@ -2830,55 +2649,51 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ),
             )
           else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: constraints.maxWidth > 1300 ? constraints.maxWidth : 1300,
-                    child: Column(
-                      children: [
-                        // Table Header
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 12, horizontal: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.grey[50],
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Row(
-                            children: [
-                              Expanded(flex: 6, child: _HeaderCell('Sl.')),
-                              Expanded(flex: 12, child: _HeaderCell('Order ID')),
-                              Expanded(flex: 10, child: _HeaderCell('Source')),
-                              Expanded(flex: 15, child: _HeaderCell('Customer')),
-                              Expanded(flex: 12, child: _HeaderCell('Date')),
-                              Expanded(flex: 10, child: _HeaderCell('Amount')),
-                              Expanded(flex: 12, child: _HeaderCell('Status')),
-                              Expanded(flex: 16, child: _HeaderCell('Actions')),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        // Table Rows
-                        ...orders.asMap().entries.map((entry) {
-                          final index = entry.key;
-                          final order = entry.value;
-                          final slNo = math.max(_totalOrders, orders.length) - index;
-                          return _buildOrderRow(order, slNo);
-                        }),
-                        if (_isLoadingMore) ...[
-                          const SizedBox(height: 24),
-                          const Center(
-                            child: CircularProgressIndicator(),
-                          ),
-                          const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: 1300,
+                child: Column(
+                  children: [
+                    // Table Header
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 12, horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Row(
+                        children: [
+                          Expanded(flex: 6, child: _HeaderCell('Sl.')),
+                          Expanded(flex: 12, child: _HeaderCell('Order ID')),
+                          Expanded(flex: 10, child: _HeaderCell('Source')),
+                          Expanded(flex: 15, child: _HeaderCell('Customer')),
+                          Expanded(flex: 12, child: _HeaderCell('Date')),
+                          Expanded(flex: 10, child: _HeaderCell('Amount')),
+                          Expanded(flex: 12, child: _HeaderCell('Status')),
+                          Expanded(flex: 16, child: _HeaderCell('Actions')),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                    const SizedBox(height: 4),
+                    // Table Rows
+                    ...orders.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final order = entry.value;
+                      final slNo = math.max(_totalOrders, orders.length) - index;
+                      return _buildOrderRow(order, slNo);
+                    }),
+                    if (_isLoadingMore) ...[
+                      const SizedBox(height: 24),
+                      const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                ),
+              ),
             ),
         ],
       ),
@@ -2999,9 +2814,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         color: AppColors.primary,
                         onTap: () => _showOrderDetail(order),
                       ),
-                      const SizedBox(width: 4),
-
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       // Download Proforma
                       _ActionIconButton(
                         icon: Icons.description_outlined,
@@ -3011,7 +2824,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             invoiceType: 'Proforma Invoice',
                             sequenceNumber: slNo),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       // Download Invoice (locked until Payment Received)
                       _ActionIconButton(
                         icon: Icons.receipt_long_outlined,
@@ -3024,10 +2837,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             invoiceType: 'Purchase Invoice',
                             sequenceNumber: slNo),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       // Quick Status Update dropdown
                       _buildStatusDropdown(order),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       // Assign Warehouse (super_admin only)
                       if (_role == 'super_admin')
                         _ActionIconButton(
@@ -3465,7 +3278,7 @@ class _ActionIconButton extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Container(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 color: Colors.grey.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
@@ -3496,7 +3309,7 @@ class _ActionIconButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: color.withOpacity(0.08),
             borderRadius: BorderRadius.circular(8),
@@ -3545,7 +3358,6 @@ class _SourceIndicator extends StatelessWidget {
 
 class _OrderStatsRow extends StatelessWidget {
   final int total;
-  final int pending;
   final int processing;
   final int shipped;
   final int completed;
@@ -3555,7 +3367,6 @@ class _OrderStatsRow extends StatelessWidget {
 
   const _OrderStatsRow({
     required this.total,
-    required this.pending,
     required this.processing,
     required this.shipped,
     required this.completed,
@@ -3568,7 +3379,7 @@ class _OrderStatsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        int crossAxisCount = 6;
+        int crossAxisCount = 5;
         if (constraints.maxWidth < 600) {
           crossAxisCount = 1;
         } else if (constraints.maxWidth < 900) {
@@ -3592,14 +3403,6 @@ class _OrderStatsRow extends StatelessWidget {
               color: AppColors.primary,
               isActive: selectedStatus == 'All',
               onTap: () => onStatusChanged('All'),
-            ),
-            _StatBox(
-              label: 'Pending',
-              value: pending.toString(),
-              icon: Icons.pending_actions,
-              color: const Color(0xFFFFA500),
-              isActive: selectedStatus == 'Pending',
-              onTap: () => onStatusChanged('Pending'),
             ),
             _StatBox(
               label: 'Processing',

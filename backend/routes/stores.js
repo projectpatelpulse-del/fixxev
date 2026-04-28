@@ -130,26 +130,21 @@ router.put('/:id', async (req, res) => {
 // Delete store (Franchise)
 router.delete('/:id', async (req, res) => {
     try {
-        const franchise = await Franchise.findById(req.params.id);
+        const franchise = await Franchise.findByIdAndDelete(req.params.id);
         if (!franchise) {
             return res.status(404).json({ message: 'Franchise not found' });
         }
 
-        // Build robust query to ensure admin is deleted
-        const adminQueries = [{ storeId: req.params.id }];
-        if (franchise.email) {
-            adminQueries.push({ email: franchise.email });
-        }
+        // Force delete associated admin, checking both storeId and email just in case it was an orphan
+        await Admin.deleteMany({
+            $or: [
+                { storeId: req.params.id },
+                { email: franchise.email, role: 'franchise_admin' }
+            ]
+        });
 
-        // Force delete associated admin(s) first
-        await Admin.deleteMany({ $or: adminQueries });
-
-        // Then delete the franchise
-        await Franchise.findByIdAndDelete(req.params.id);
-
-        res.json({ message: 'Franchise and associated credentials deleted successfully' });
+        res.json({ message: 'Franchise deleted successfully' });
     } catch (err) {
-        console.error('Delete store error:', err);
         res.status(500).json({ message: err.message });
     }
 });

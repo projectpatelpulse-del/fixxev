@@ -621,18 +621,9 @@ class ProductTableState extends State<ProductTable> {
         if (value == 'delete') {
           await _deleteProduct(id);
         } else if (value == 'edit') {
-          Map<String, dynamic> editableProduct = Map<String, dynamic>.from(product);
-          try {
-            final fullProduct = await _apiService.getProductById(id.toString());
-            editableProduct = fullProduct;
-          } catch (_) {
-            // Fallback to list row payload if detail call fails.
-          }
-
-          if (!mounted) return;
           ProductDialogs.showEditProduct(
             context: context,
-            product: editableProduct,
+            product: product,
             onUpdate: () {
               _fetchProducts();
               widget.onRefresh?.call();

@@ -17,6 +17,7 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
 
   late TextEditingController _nameController;
   late TextEditingController _priceController;
+  late TextEditingController _mrpController;
   late TextEditingController _stockController;
   late TextEditingController _subtitleController;
   late TextEditingController _hsnController;
@@ -39,6 +40,9 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
     _priceController = TextEditingController(
       text: widget.product?['price']?.toString() ?? '',
     );
+    _mrpController = TextEditingController(
+      text: widget.product?['mrp']?.toString() ?? '',
+    );
     _stockController = TextEditingController(
       text: widget.product?['stock']?.toString() ?? '0',
     );
@@ -46,10 +50,7 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
       text: widget.product?['subtitle'] ?? '',
     );
     _hsnController = TextEditingController(
-      text: widget.product?['hsn'] ??
-          widget.product?['hsnCode'] ??
-          widget.product?['HSN'] ??
-          '',
+      text: widget.product?['hsn'] ?? '',
     );
     _descriptionController = TextEditingController(
       text: widget.product?['description'] ?? '',
@@ -121,6 +122,7 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
       'categoryId': _selectedCategoryId,
       'categoryName': _selectedCategoryName,
       'price': double.tryParse(_priceController.text) ?? 0,
+      'mrp': double.tryParse(_mrpController.text) ?? 0,
       'stock': int.tryParse(_stockController.text) ?? 0,
       'status': _status,
       'image': _imageUrl,
@@ -253,6 +255,14 @@ class _CreateNewProductScreenState extends State<CreateNewProductScreen> {
                                 _priceController,
                                 isNumber: true,
                                 required: true,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _buildTextField(
+                                'MRP (₹)',
+                                _mrpController,
+                                isNumber: true,
                               ),
                             ),
                             const SizedBox(width: 16),

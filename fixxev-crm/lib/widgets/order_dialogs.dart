@@ -227,7 +227,6 @@ class OrderDialogs {
                             ],
                           ),
                         ),
-
                         if (onUpdateStatus != null && status != 'Completed' && status != 'Cancelled') ...[
                           const SizedBox(height: 24),
                           const Text(

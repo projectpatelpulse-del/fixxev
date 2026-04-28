@@ -11,6 +11,7 @@ async function verify() {
     const data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
 
     console.log(`Excel Rows: ${data.length}`);
+    if (data.length > 0) console.log('Sample Row:', data[0]);
 
     let dbMatches = 0;
     let missing = 0;

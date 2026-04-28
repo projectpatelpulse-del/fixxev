@@ -10,7 +10,7 @@ const NewProduct = require('../models/NewProduct');
 const Category = require('../models/Category');
 
 // CSV Path (Hardcoded based on user input, or adjustable)
-const CSV_PATH = '/Users/patelpulseventures/Documents/rohit/fixxev new/Fixxev/L5 image fixxev catelog image  (1).csv';
+const CSV_PATH = '/Users/patelpulseventures/Downloads/Fixxev 3/Fixxev/L5 image fixxev catelog image  (1).csv';
 
 async function seed() {
     try {

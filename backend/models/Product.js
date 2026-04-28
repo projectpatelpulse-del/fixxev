@@ -9,7 +9,6 @@ const productSchema = new mongoose.Schema({
     image: { type: String },
     features: [{ type: String }],
     subtitle: { type: String },
-    hsn: { type: String },
     createdAt: { type: Date, default: Date.now }
 });
 

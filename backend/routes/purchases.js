@@ -46,7 +46,6 @@ router.post('/', auth, async (req, res) => {
                     categoryName: categoryName,
                     price: item.price || item.unitCost, // Selling price
                     mrp: item.mrp || item.unitCost * 1.5,
-                    tax: item.tax || 0,
                     stock: 0, // Initial stock 0, will be updated below
                     status: 'In Stock',
                     description: item.description || 'Auto-created from purchase',

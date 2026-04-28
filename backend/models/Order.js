@@ -19,10 +19,6 @@ const OrderSchema = new mongoose.Schema({
     items: [{
         productId: { type: mongoose.Schema.Types.ObjectId, ref: 'NewProduct' },
         name: { type: String },
-        hsn: { type: String },
-        tax: { type: Number },
-        taxRate: { type: Number },
-        taxPercent: { type: Number },
         quantity: { type: Number, required: true },
         price: { type: Number, required: true },
         image: { type: String }

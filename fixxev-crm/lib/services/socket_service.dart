@@ -12,20 +12,9 @@ class SocketService {
 
     if (kIsWeb) {
       final host = Uri.base.host;
-      final isLocalHost = host.isEmpty ||
-          host == 'localhost' ||
-          host == '127.0.0.1' ||
-          host == '::1';
-
-      if (isLocalHost) {
-        return 'http://localhost:5001';
-      }
-
       if (host.contains('fixxev.in') || host.contains('vercel.app')) {
         return 'https://api.fixxev.in';
       }
-
-      return 'http://localhost:5001';
     }
 
     if (kDebugMode) {

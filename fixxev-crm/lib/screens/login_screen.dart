@@ -29,7 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
       try {
         await _apiService.login(
           _emailController.text.trim(),
-          _passwordController.text.trim(),
+          _passwordController.text,
         );
         if (mounted) {
           Navigator.pushReplacementNamed(context, '/dashboard');

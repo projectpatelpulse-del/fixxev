@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Admin = require('../models/Admin');
-const { signAdminToken } = require('../utils/jwt');
+const jwt = require('jsonwebtoken');
 
 // Middleware to protect routes (optional for now as requested simple function)
 const auth = require('../middleware/auth');
@@ -23,7 +23,7 @@ router.post('/login', async (req, res) => {
             return res.status(401).send({ error: 'Invalid login credentials' });
         }
 
-        const token = signAdminToken({ _id: admin._id.toString() });
+        const token = jwt.sign({ _id: admin._id.toString() }, process.env.JWT_SECRET || 'fixxev_secret_key_2025');
         console.log('Login successful, token generated');
         res.send({ admin, token });
     } catch (e) {

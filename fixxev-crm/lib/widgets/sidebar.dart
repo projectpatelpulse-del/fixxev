@@ -112,7 +112,7 @@ class _SidebarState extends State<Sidebar> {
                       },
                     ),
                   ),
-                if (isSuperAdmin || isWarehouseAdmin)
+                if (isSuperAdmin)
                   _SidebarMenuItem(
                     icon: Icons.assessment_outlined,
                     title: 'Report',
@@ -120,50 +120,8 @@ class _SidebarState extends State<Sidebar> {
                     onTap: () =>
                         Navigator.of(context).pushReplacementNamed('/report'),
                   ),
-                if (isSuperAdmin || isWarehouseAdmin)
-                  _SidebarExpandableMenuItem(
-                    icon: Icons.receipt_long_outlined,
-                    title: 'Invoices',
-                    isInitiallyExpanded:
-                        widget.activePage.contains('Invoice') ||
-                            widget.activePage.contains('Challan') ||
-                            widget.activePage.contains('Supply'),
-                    items: [
-                      _SidebarSubItem(
-                        title: 'Sales Invoice',
-                        isActive: widget.activePage == 'Sales Invoice',
-                        onTap: () => Navigator.of(context)
-                            .pushReplacementNamed('/sales-invoices'),
-                      ),
-                      // _SidebarSubItem(
-                      //   title: 'Expense Invoice',
-                      //   isActive: widget.activePage == 'Expense Invoice',
-                      //   onTap: () => Navigator.of(context)
-                      //       .pushReplacementNamed('/expense-invoices'),
-                      // ),
-                      _SidebarSubItem(
-                        title: 'Delivery Challan',
-                        isActive: widget.activePage == 'Delivery Challan',
-                        onTap: () => Navigator.of(context)
-                            .pushReplacementNamed('/delivery-challans'),
-                      ),
-                      _SidebarSubItem(
-                        title: 'Bill To Supply',
-                        isActive: widget.activePage == 'Bill To Supply',
-                        onTap: () => Navigator.of(context)
-                            .pushReplacementNamed('/bill-to-supply'),
-                      ),
-                    ],
-                  ),
                 const SizedBox(height: 20),
                 _buildSectionHeader('INVENTORY'),
-                _SidebarMenuItem(
-                  icon: Icons.business,
-                  title: 'Expense',
-                  isActive: widget.activePage == 'Expense',
-                  onTap: () => Navigator.of(context)
-                      .pushReplacementNamed('/expense-invoices'),
-                ),
                 _SidebarMenuItem(
                   icon: Icons.inventory_2_outlined,
                   title: 'Products',
@@ -249,87 +207,6 @@ class _SidebarState extends State<Sidebar> {
   }
 }
 
-class _SidebarExpandableMenuItem extends StatefulWidget {
-  final IconData icon;
-  final String title;
-  final List<Widget> items;
-  final bool isInitiallyExpanded;
-
-  const _SidebarExpandableMenuItem({
-    required this.icon,
-    required this.title,
-    required this.items,
-    this.isInitiallyExpanded = false,
-  });
-
-  @override
-  State<_SidebarExpandableMenuItem> createState() =>
-      _SidebarExpandableMenuItemState();
-}
-
-class _SidebarExpandableMenuItemState
-    extends State<_SidebarExpandableMenuItem> {
-  bool _isExpanded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _isExpanded = widget.isInitiallyExpanded;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _SidebarMenuItem(
-          icon: widget.icon,
-          title: widget.title,
-          isActive: false,
-          onTap: () {
-            setState(() {
-              _isExpanded = !_isExpanded;
-            });
-          },
-          trailing: AnimatedRotation(
-            turns: _isExpanded ? 0.25 : 0,
-            duration: const Duration(milliseconds: 200),
-            child: const Icon(Icons.chevron_right, size: 18),
-          ),
-        ),
-        if (_isExpanded)
-          Column(
-            children: widget.items,
-          ),
-      ],
-    );
-  }
-}
-
-class _SidebarSubItem extends StatelessWidget {
-  final String title;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  const _SidebarSubItem({
-    required this.title,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 32),
-      child: _SidebarMenuItem(
-        icon: Icons.fiber_manual_record,
-        title: title,
-        isActive: isActive,
-        onTap: onTap,
-      ),
-    );
-  }
-}
-
 class _SidebarMenuItem extends StatefulWidget {
   final IconData icon;
   final String title;
@@ -377,7 +254,6 @@ class _SidebarMenuItemState extends State<_SidebarMenuItem> {
           onTap: widget.onTap,
           leading: Icon(
             widget.icon,
-            size: widget.icon == Icons.fiber_manual_record ? 8 : 24,
             color: widget.isActive
                 ? AppColors.primary
                 : (useRedHover && _isHovered
@@ -393,7 +269,6 @@ class _SidebarMenuItemState extends State<_SidebarMenuItem> {
                       ? Colors.red
                       : AppColors.inactiveIcon),
               fontWeight: widget.isActive ? FontWeight.w600 : FontWeight.normal,
-              fontSize: widget.icon == Icons.fiber_manual_record ? 13 : 14,
             ),
           ),
           trailing: widget.trailing,

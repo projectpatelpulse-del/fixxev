@@ -34,14 +34,6 @@ migrate_working_dir/
 !/**/.htaccess
 /coverage/
 
-# FVM
-**/.fvm/versions/
-
-# Local caches and logs
-.npm-cache/
-**/.pub-cache/
-backend.dev.log
-
 # Symbolication related
 app.*.symbols
 
@@ -56,6 +48,3 @@ app.*.map.json
 # Node
 node_modules/
 backend/uploads/
-
-# FVM Version Cache
-.fvm/

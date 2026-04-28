@@ -1,5 +1,5 @@
+const jwt = require('jsonwebtoken');
 const Admin = require('../models/Admin');
-const { verifyAdminToken } = require('../utils/jwt');
 
 const optionalAuth = async (req, res, next) => {
     try {
@@ -9,7 +9,7 @@ const optionalAuth = async (req, res, next) => {
         }
 
         const token = authHeader.replace('Bearer ', '');
-        const decoded = verifyAdminToken(token);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fixxev_secret');
         const admin = await Admin.findOne({ _id: decoded._id });
 
         if (admin) {

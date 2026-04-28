@@ -15,8 +15,8 @@ class ProductDialogs {
         TextEditingController(text: product['name']?.toString() ?? '');
     final priceController =
         TextEditingController(text: product['price']?.toString() ?? '0');
-    final taxController =
-        TextEditingController(text: product['tax']?.toString() ?? '0');
+    final mrpController =
+        TextEditingController(text: product['mrp']?.toString() ?? '0');
     final stockController =
         TextEditingController(text: product['stock']?.toString() ?? '0');
     final minOrderController =
@@ -25,30 +25,12 @@ class ProductDialogs {
         TextEditingController(text: product['description']?.toString() ?? '');
     final subtitleController =
         TextEditingController(text: product['subtitle']?.toString() ?? '');
-    final existingHsn = (product['hsn'] ??
-            product['hsnCode'] ??
-            product['HSN'] ??
-            '')
-        .toString();
-    final hsnController = TextEditingController(text: existingHsn);
     final imageController =
         TextEditingController(text: product['image']?.toString() ?? '');
 
-    String selectedStatus = product['status']?.toString() ?? 'In Stock';
-    if (!['In Stock', 'Low Stock', 'Out of Stock'].contains(selectedStatus)) {
-      selectedStatus = 'In Stock';
-    }
-
-    String? _normalizeCategoryId(dynamic raw) {
-      if (raw == null) return null;
-      if (raw is Map) {
-        return raw['_id']?.toString() ?? raw['id']?.toString();
-      }
-      return raw.toString();
-    }
-
-    String? selectedCategoryId = _normalizeCategoryId(product['categoryId']);
-    String? selectedCategoryName = product['categoryName']?.toString();
+    String selectedStatus = product['status'] ?? 'In Stock';
+    String? selectedCategoryId = product['categoryId'];
+    String? selectedCategoryName = product['categoryName'];
     bool isActive = product['isActive'] ?? true;
 
     List<dynamic> categories = [];
@@ -56,28 +38,12 @@ class ProductDialogs {
     bool isSaving = false;
     bool isUploadingImage = false;
 
-    // Load categories once and resolve category id/name from either side.
+    // Load categories
     api.getCategories().then((response) {
       categories = response['categories'] ?? [];
-      if (selectedCategoryId == null && selectedCategoryName != null) {
-        final byName = categories.cast<dynamic>().firstWhere(
-          (c) => c['name']?.toString() == selectedCategoryName,
-          orElse: () => null,
-        );
-        if (byName != null) {
-          selectedCategoryId = byName['_id']?.toString();
-        }
-      }
-      if (selectedCategoryName == null && selectedCategoryId != null) {
-        final byId = categories.cast<dynamic>().firstWhere(
-          (c) => c['_id']?.toString() == selectedCategoryId,
-          orElse: () => null,
-        );
-        if (byId != null) {
-          selectedCategoryName = byId['name']?.toString();
-        }
-      }
       isLoadingCats = false;
+      // If we don't have a category assigned, but have categories, default to first?
+      // Actually leave as is if already has one.
     }).catchError((e) {
       isLoadingCats = false;
     });
@@ -260,8 +226,8 @@ class ProductDialogs {
                                       isNumber: true)),
                               const SizedBox(width: 16),
                               Expanded(
-                                  child: _buildTextField('Tax (%)',
-                                      taxController, Icons.percent_outlined,
+                                  child: _buildTextField('MRP (₹)',
+                                      mrpController, Icons.money_off_outlined,
                                       isNumber: true)),
                             ],
                           ),
@@ -294,12 +260,6 @@ class ProductDialogs {
                                       minOrderController,
                                       Icons.shopping_basket_outlined,
                                       isNumber: true)),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                  child: _buildTextField(
-                                      'HSN Code',
-                                      hsnController,
-                                      Icons.inventory_outlined)),
                             ],
                           ),
                           const SizedBox(height: 20),
@@ -368,16 +328,12 @@ class ProductDialogs {
                                       final Map<String, dynamic> updateData = {
                                         'name': nameController.text,
                                         'subtitle': subtitleController.text,
-                                        // Preserve legacy HSN values if field is untouched/empty in UI.
-                                        'hsn': hsnController.text.trim().isEmpty
-                                            ? existingHsn
-                                            : hsnController.text.trim(),
                                         'price': double.tryParse(
                                                 priceController.text) ??
                                             19.9,
-                                        'tax': double.tryParse(
-                                                taxController.text) ??
-                                            0.0,
+                                        'mrp': double.tryParse(
+                                                mrpController.text) ??
+                                            29.9,
                                         'stock': int.tryParse(
                                                 stockController.text) ??
                                             10,

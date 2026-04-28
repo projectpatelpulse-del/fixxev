@@ -76,72 +76,39 @@ class _DashboardHeaderState extends State<DashboardHeader> {
   void _showNewOrderSnackBar(dynamic n) {
     if (!mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
     final snackBar = SnackBar(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      duration: const Duration(seconds: 4),
+      backgroundColor: Colors.green,
+      duration: const Duration(seconds: 3),
       behavior: SnackBarBehavior.floating,
       dismissDirection: DismissDirection.horizontal,
-      content: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.green.shade700,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.2),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    n['message'] ?? 'New Order Received!',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      fontSize: 14,
-                    ),
-                  ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            n['message'] ?? 'New Order Received!',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          TweenAnimationBuilder<double>(
+            duration: const Duration(seconds: 3),
+            tween: Tween<double>(begin: 1.0, end: 0.0),
+            builder: (context, value, child) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(1),
+                child: LinearProgressIndicator(
+                  value: value,
+                  backgroundColor: Colors.white.withOpacity(0.2),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                  minHeight: 2,
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white70, size: 18),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => messenger.hideCurrentSnackBar(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TweenAnimationBuilder<double>(
-              duration: const Duration(seconds: 4),
-              tween: Tween<double>(begin: 1.0, end: 0.0),
-              builder: (context, value, child) {
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(1),
-                  child: LinearProgressIndicator(
-                    value: value,
-                    backgroundColor: Colors.white.withOpacity(0.2),
-                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                    minHeight: 2,
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
+              );
+            },
+          ),
+        ],
       ),
       action: SnackBarAction(
         label: 'View',
@@ -163,7 +130,13 @@ class _DashboardHeaderState extends State<DashboardHeader> {
       ),
     );
 
-    messenger.showSnackBar(snackBar);
+    final controller = ScaffoldMessenger.of(context).showSnackBar(snackBar);
+
+    Timer(const Duration(milliseconds: 3200), () {
+      if (mounted) {
+        controller.close();
+      }
+    });
   }
 
   @override

@@ -139,8 +139,8 @@ router.get('/franchise/:franchiseId', auth, async (req, res) => {
 
 // Create new order (Centralized Inventory Logic)
 router.post('/', async (req, res) => {
-    console.log('Order Creation Items:', JSON.stringify(req.body.items?.[0] || 'No Items', null, 2));
-    const { orderId, customerName, customerPhone, customerEmail, designation, source, franchiseId, userId, partyId, type, items, totalAmount, paymentStatus, gstNumber, billingAddress, billingCity, billingZip, shippingAddress, shippingCity, shippingZip, state } = req.body;
+    console.log('Order Creation Request Body:', JSON.stringify(req.body, null, 2));
+    const { orderId, customerName, customerPhone, customerEmail, designation, source, franchiseId, userId, type, items, totalAmount, paymentStatus, gstNumber, billingAddress, billingCity, billingZip, shippingAddress, shippingCity, shippingZip, state } = req.body;
     let { warehouseId } = req.body;
 
     if (!warehouseId && req.role === 'warehouse_admin') {
@@ -164,7 +164,6 @@ router.post('/', async (req, res) => {
             franchiseId,
             warehouseId,
             userId,
-            partyId,
             type: type || 'Customer',
             items,
             totalAmount,
@@ -195,54 +194,6 @@ router.post('/', async (req, res) => {
 
 
         res.status(201).json(savedOrder);
-    } catch (err) {
-        res.status(400).json({ message: err.message });
-    }
-});
-
-// Update order
-router.put('/:id', auth, async (req, res) => {
-    try {
-        const order = await Order.findById(req.params.id);
-        if (!order) return res.status(404).json({ message: 'Order not found' });
-
-        const updatableFields = [
-            'customerName',
-            'customerPhone',
-            'customerEmail',
-            'designation',
-            'gstNumber',
-            'billingAddress',
-            'billingCity',
-            'billingZip',
-            'shippingAddress',
-            'shippingCity',
-            'shippingZip',
-            'state',
-            'paymentStatus',
-            'totalAmount',
-            'status',
-        ];
-
-        for (const field of updatableFields) {
-            if (req.body[field] !== undefined) {
-                order[field] = req.body[field];
-            }
-        }
-
-        if (Array.isArray(req.body.items)) {
-            order.items = req.body.items;
-        }
-
-        if (req.body.invoiceType && req.body.invoiceDetails) {
-            if (!order.invoiceDetails) {
-                order.invoiceDetails = new Map();
-            }
-            order.invoiceDetails.set(req.body.invoiceType, req.body.invoiceDetails);
-        }
-
-        await order.save();
-        res.json(order);
     } catch (err) {
         res.status(400).json({ message: err.message });
     }
