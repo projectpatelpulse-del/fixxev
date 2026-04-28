@@ -26,11 +26,12 @@ class ApiService {
       }
     }
 
-    // Priority 2: Use local backend if in debug mode on web/local
-    // if (kDebugMode) {
-    //   if (kIsWeb) return 'http://localhost:5001/api';
-    //   return 'http://192.168.1.38:5001/api';
-    // }
+    // Priority 2: Keep website aligned with CRM data source in local debug.
+    // This ensures products created/updated from CRM are visible on website too.
+    if (kDebugMode) {
+      if (kIsWeb) return 'http://localhost:5001/api';
+      return 'http://localhost:5001/api';
+    }
 
     // Priority 3: Production fallback
     return 'https://api.fixxev.in/api';

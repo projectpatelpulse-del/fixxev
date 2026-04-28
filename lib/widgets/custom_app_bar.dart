@@ -231,82 +231,19 @@ class _CustomAppBarState extends State<CustomAppBar> {
       height: isMobile ? 40 : (height ?? 55),
       padding: const EdgeInsets.symmetric(vertical: 4),
       constraints: BoxConstraints(maxWidth: width ?? 180),
-      child: Image.network(
-        (logoUrl != null && logoUrl.isNotEmpty) ? logoUrl : 'logo.png',
-        fit: BoxFit.contain,
-        // Apply color filter ONLY if we are using the default 'logo.png' and on a white background
-        color: (!isLight && (logoUrl == null || logoUrl.isEmpty))
-            ? AppColors.primaryNavy
-            : null,
-        colorBlendMode: (!isLight && (logoUrl == null || logoUrl.isEmpty))
-            ? BlendMode.srcIn
-            : null,
-        errorBuilder: (context, error, stackTrace) =>
-            _buildDefaultLogo(isLight),
-      ),
-    );
-  }
-
-  Widget _buildDefaultLogo(bool isLight) {
-    return Row(
-      children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: AppColors.accentBlue,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: const Center(
-            child: Text(
-              'F',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+      child: (logoUrl != null && logoUrl.isNotEmpty)
+          ? Image.network(
+              logoUrl,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => Image.asset(
+                'assets/images/logo.png',
+                fit: BoxFit.contain,
               ),
+            )
+          : Image.asset(
+              'assets/images/logo.png',
+              fit: BoxFit.contain,
             ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        RichText(
-          text: TextSpan(
-            children: [
-              TextSpan(
-                text: 'FIXX',
-                style:
-                    (isLight
-                            ? AppTextStyles.navLinkLight
-                            : AppTextStyles.navLink)
-                        .copyWith(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
-                          color: isLight
-                              ? AppColors.textLight
-                              : AppColors.fromHex(
-                                  _navbarData['textColor'],
-                                  AppColors.primaryNavy,
-                                ),
-                        ),
-              ),
-              TextSpan(
-                text: 'EV',
-                style:
-                    (isLight
-                            ? AppTextStyles.navLinkLight
-                            : AppTextStyles.navLink)
-                        .copyWith(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
-                          color: AppColors.accentTeal,
-                        ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -522,24 +459,30 @@ class _MobileDrawerState extends State<MobileDrawer> {
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 200),
-                  child: Image.network(
-                    (logoUrl != null && logoUrl.isNotEmpty)
-                        ? logoUrl
-                        : 'logo.png',
-                    height: double.tryParse(
-                      _navbarData['logoHeight']?.toString() ?? '50',
-                    ),
-                    fit: BoxFit.contain,
-                    alignment: Alignment.centerLeft,
-                    errorBuilder: (context, error, stackTrace) => Text(
-                      'FIXXEV',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
+                  child: (logoUrl != null && logoUrl.isNotEmpty)
+                      ? Image.network(
+                          logoUrl,
+                          height: double.tryParse(
+                            _navbarData['logoHeight']?.toString() ?? '50',
+                          ),
+                          fit: BoxFit.contain,
+                          alignment: Alignment.centerLeft,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Image.asset(
+                            'assets/images/logo.png',
+                            height: double.tryParse(
+                              _navbarData['logoHeight']?.toString() ?? '50',
+                            ),
+                            fit: BoxFit.contain,
+                          ),
+                        )
+                      : Image.asset(
+                          'assets/images/logo.png',
+                      height: double.tryParse(
+                        _navbarData['logoHeight']?.toString() ?? '50',
                       ),
+                      fit: BoxFit.contain,
                     ),
-                  ),
                 ),
               ),
               Container(height: 1, color: AppColors.textLight.withAlpha(30)),

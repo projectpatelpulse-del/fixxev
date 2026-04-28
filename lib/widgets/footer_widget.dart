@@ -3,11 +3,9 @@ import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:fixxev/core/constants/app_constants.dart';
 import 'package:fixxev/core/services/api_service.dart';
-import 'package:fixxev/core/providers/theme_provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:provider/provider.dart';
 
 /// Footer widget with hover effects and animations
 class FooterWidget extends StatefulWidget {
@@ -20,8 +18,6 @@ class FooterWidget extends StatefulWidget {
 class _FooterWidgetState extends State<FooterWidget> {
   final ApiService _apiService = ApiService();
   Map<String, dynamic> _footerData = {};
-  Map<String, dynamic> _settingsData = {};
-  bool _isLoading = true;
 
   @override
   void initState() {
@@ -38,12 +34,10 @@ class _FooterWidgetState extends State<FooterWidget> {
       if (mounted) {
         setState(() {
           _footerData = results[0];
-          _settingsData = results[1];
-          _isLoading = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      // Keep existing footer defaults when API call fails.
     }
   }
 
@@ -144,32 +138,23 @@ class _FooterWidgetState extends State<FooterWidget> {
   }
 
   Widget _buildCompanyInfo() {
-    return Transform.translate(
-      offset: const Offset(0, -70.0), // Shifts logo and text upwards
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _AnimatedLogo(logoUrl: _footerData['logo']),
-          const SizedBox(height: 16),
-          Transform.translate(
-            offset: const Offset(0, -50), // Shifts text higher up
-            child: Text(
-              _footerData['tagline'] ??
-                  'Fixx EV Technologies Pvt. Ltd. is building India’s largest, nationwide standardized EV after-sales service and spares network.',
-              style: AppTextStyles.footerText.copyWith(
-                height: 1.5,
-                color: Colors.white70,
-                fontSize: 13,
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _AnimatedLogo(logoUrl: _footerData['logo']),
+        const SizedBox(height: 16),
+        Text(
+          _footerData['tagline'] ??
+              'Fixx EV Technologies Pvt. Ltd. is building India’s largest, nationwide standardized EV after-sales service and spares network.',
+          style: AppTextStyles.footerText.copyWith(
+            height: 1.5,
+            color: Colors.white70,
+            fontSize: 13,
           ),
-          const SizedBox(height: 16),
-          Transform.translate(
-            offset: const Offset(0, -50),
-            child: _buildSocialLinks(),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 16),
+        _buildSocialLinks(),
+      ],
     );
   }
 
@@ -305,58 +290,34 @@ class _GiantIconRow extends StatelessWidget {
   }
 }
 
-class _AnimatedLogo extends StatefulWidget {
+class _AnimatedLogo extends StatelessWidget {
   final String? logoUrl;
   const _AnimatedLogo({this.logoUrl});
-  @override
-  State<_AnimatedLogo> createState() => _AnimatedLogoState();
-}
 
-class _AnimatedLogoState extends State<_AnimatedLogo> {
-  bool _isHovered = false;
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: widget.logoUrl != null && widget.logoUrl!.isNotEmpty
-          ? AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              height: 200,
+    return logoUrl != null && logoUrl!.isNotEmpty
+        ? SizedBox(
+            height: 60,
+            child: Image.network(
+              logoUrl!,
+              fit: BoxFit.contain,
               alignment: Alignment.topLeft,
-              transform: Matrix4.identity()..scale(_isHovered ? 1.05 : 1.0),
-              child: Image.network(
-                widget.logoUrl!,
-                fit: BoxFit.contain,
-                alignment: Alignment.topLeft,
-                errorBuilder: (context, error, stackTrace) =>
-                    _buildDefaultLogo(),
-              ),
-            )
-          : _buildDefaultLogo(),
-    );
+              errorBuilder: (context, error, stackTrace) => _buildDefaultLogo(),
+            ),
+          )
+        : _buildDefaultLogo();
   }
 
   Widget _buildDefaultLogo() {
     return Row(
       children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
+        Container(
           width: 48,
           height: 48,
-          transform: Matrix4.identity()..rotateZ(_isHovered ? 0.1 : 0.0),
           decoration: BoxDecoration(
             color: AppColors.white,
             borderRadius: BorderRadius.circular(10),
-            boxShadow: _isHovered
-                ? [
-                    const BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 20,
-                      offset: Offset(0, 8),
-                    ),
-                  ]
-                : [],
           ),
           child: const Center(
             child: Text(
@@ -378,9 +339,7 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
                 style: AppTextStyles.sectionTitleLight.copyWith(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  color: _isHovered
-                      ? AppColors.accentTeal
-                      : AppColors.textLight,
+                  color: AppColors.textLight,
                 ),
               ),
               TextSpan(
@@ -399,55 +358,25 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
   }
 }
 
-class _AnimatedSocialButton extends StatefulWidget {
+class _AnimatedSocialButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   const _AnimatedSocialButton({required this.icon, required this.onTap});
-  @override
-  State<_AnimatedSocialButton> createState() => _AnimatedSocialButtonState();
-}
 
-class _AnimatedSocialButtonState extends State<_AnimatedSocialButton> {
-  bool _isHovered = false;
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+        onTap: onTap,
+        child: Container(
           width: 44,
           height: 44,
-          transform: Matrix4.identity()
-            ..translate(0.0, _isHovered ? -4.0 : 0.0),
           decoration: BoxDecoration(
-            color: _isHovered
-                ? AppColors.white
-                : AppColors.textLight.withAlpha(15),
+            color: AppColors.textLight.withAlpha(15),
             borderRadius: BorderRadius.circular(8),
-            boxShadow: _isHovered
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(50),
-                      blurRadius: 15,
-                      offset: const Offset(0, 6),
-                    ),
-                  ]
-                : [],
           ),
-          child: AnimatedScale(
-            scale: _isHovered ? 1.1 : 1.0,
-            duration: const Duration(milliseconds: 300),
-            child: Icon(
-              widget.icon,
-              color: _isHovered ? AppColors.electricBlue : AppColors.textLight,
-              size: 20,
-            ),
-          ),
+          child: Icon(icon, color: AppColors.textLight, size: 20),
         ),
       ),
     );
@@ -481,45 +410,28 @@ class _FooterLinksColumn extends StatelessWidget {
   }
 }
 
-class _AnimatedFooterLink extends StatefulWidget {
+class _AnimatedFooterLink extends StatelessWidget {
   final String text;
   final VoidCallback onTap;
   const _AnimatedFooterLink({required this.text, required this.onTap});
-  @override
-  State<_AnimatedFooterLink> createState() => _AnimatedFooterLinkState();
-}
 
-class _AnimatedFooterLinkState extends State<_AnimatedFooterLink> {
-  bool _isHovered = false;
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onTap,
+      onTap: onTap,
       child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
         cursor: SystemMouseCursors.click,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                transform: Matrix4.identity()
-                  ..translate(_isHovered ? 4.0 : 0.0, 0.0),
-                child: Icon(
-                  Icons.chevron_right,
-                  color: _isHovered ? AppColors.white : AppColors.secondary,
-                  size: 16,
-                ),
-              ),
+              Icon(Icons.chevron_right, color: AppColors.secondary, size: 16),
               const SizedBox(width: 8),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
+              DefaultTextStyle(
                 style: AppTextStyles.footerLink.copyWith(
-                  color: _isHovered ? AppColors.secondary : AppColors.textLight,
+                  color: AppColors.textLight,
                 ),
-                child: Text(widget.text),
+                child: Text(text),
               ),
             ],
           ),

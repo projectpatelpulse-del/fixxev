@@ -48,3 +48,4 @@ app.*.map.json
 # Node
 node_modules/
 backend/uploads/
+backend/.env
