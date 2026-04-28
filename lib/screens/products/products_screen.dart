@@ -42,6 +42,35 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final Map<String?, GlobalKey> _categoryTabKeys = {};
   bool _isAutoScrolling = false;
 
+  String _normalized(dynamic value) {
+    return (value ?? '').toString().trim().toLowerCase();
+  }
+
+  bool _isProductInCategory(dynamic product, dynamic category) {
+    final String categoryId = (category['_id'] ?? category['id'])?.toString() ?? '';
+    final String categoryName = _normalized(category['name']);
+
+    final String productCategoryId =
+        (product['categoryId'] ??
+                (product['category'] is Map
+                    ? (product['category']['_id'] ?? product['category']['id'])
+                    : product['category']))
+            ?.toString() ??
+        '';
+
+    if (productCategoryId.trim().isNotEmpty &&
+        productCategoryId.trim() == categoryId.trim()) {
+      return true;
+    }
+
+    final String productCategoryName = _normalized(
+      product['categoryName'] ??
+          (product['category'] is Map ? product['category']['name'] : null),
+    );
+
+    return productCategoryName.isNotEmpty && productCategoryName == categoryName;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -354,13 +383,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       final catId = (cat['_id'] ?? cat['id'])?.toString();
       if (catId == null) continue;
       final catProds = filteredProds.where((p) {
-        final prodCatId =
-            (p['categoryId'] ??
-                    (p['category'] is Map
-                        ? (p['category']['_id'] ?? p['category']['id'])
-                        : p['category']))
-                ?.toString();
-        return prodCatId?.trim() == catId.trim();
+        return _isProductInCategory(p, cat);
       }).toList();
 
       // Always include the category header
@@ -854,15 +877,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       if (catId == null) continue;
 
       final catProds = filteredProds.where((p) {
-        final prodCatId =
-            (p['categoryId'] ??
-                    (p['category'] is Map
-                        ? (p['category']['_id'] ?? p['category']['id'])
-                        : p['category']))
-                ?.toString();
-
-        if (prodCatId == null) return false;
-        return prodCatId.trim() == catId.trim();
+        return _isProductInCategory(p, cat);
       }).toList();
 
       // Skip this category header entirely if searching and no products found
