@@ -3,7 +3,7 @@ const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
-const RESOURCES = {"flutter_bootstrap.js": "4752b4ea68505a8ebbdb3910cdc0a5e2",
+const RESOURCES = {"flutter_bootstrap.js": "8d75daaa24f6444e59e78df248ae04c8",
 "version.json": "1e736f820032195a5b4b77be3647e8d2",
 "index.html": "9475daa423d0a05e0fc9abf1251bf630",
 "/": "9475daa423d0a05e0fc9abf1251bf630",
@@ -19,11 +19,11 @@ const RESOURCES = {"flutter_bootstrap.js": "4752b4ea68505a8ebbdb3910cdc0a5e2",
 "assets/NOTICES": "ce1be7e5e78c5d9925607ff01a1a954d",
 "assets/FontManifest.json": "dc3d03800ccca4601324923c0b1d6d57",
 "assets/AssetManifest.bin.json": "69a99f98c8b1fb8111c5fb961769fcd8",
-"assets/packages/cupertino_icons/assets/CupertinoIcons.ttf": "b93248a553f9e8bc17f1065929d5934b",
+"assets/packages/cupertino_icons/assets/CupertinoIcons.ttf": "33b7d9392238c04c131b6ce224e13711",
 "assets/shaders/ink_sparkle.frag": "ecc85a2e95f5e9f53123dcaf8cb9b6ce",
 "assets/shaders/stretch_effect.frag": "40d68efbbf360632f614c731219e95f0",
 "assets/AssetManifest.bin": "693635b5258fe5f1cda720cf224f158c",
-"assets/fonts/MaterialIcons-Regular.otf": "e7069dfd19b331be16bed984668fe080",
+"assets/fonts/MaterialIcons-Regular.otf": "56b6a9f504393a29beea291e85dbd7d6",
 "canvaskit/skwasm.js": "8060d46e9a4901ca9991edd3a26be4f0",
 "canvaskit/skwasm_heavy.js": "740d43a6b8240ef9e23eed8c48840da4",
 "canvaskit/skwasm.js.symbols": "3a4aadf4e8141f284bd524976b1d6bdc",
