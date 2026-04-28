@@ -76,68 +76,80 @@ class _AboutScreenState extends State<AboutScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Stack(
               children: [
-                SingleChildScrollView(
+                CustomScrollView(
                   controller: _scrollController,
-                  child: Column(
-                    children: [
-                      // 1. HERO
-                        _AboutHeroLight(
-                          title: _pageContent['heroTitle'] ?? 'Driving India’s EV Future 🔋',
-                          tagline: _pageContent['heroBadgeText'] ?? 'LAUNCH ANNOUNCEMENT',
-                          description1: _pageContent['heroDesc1'] ?? 'Fixx EV Technologies Pvt. Ltd. is on a mission to solve one of the biggest barriers to electric vehicle adoption in India.',
-                          description2: _pageContent['heroDesc2'] ?? 'As India rapidly moves towards electric mobility, the service ecosystem has remained fragmented.',
-                          imageUrl: (_pageContent['heroImage'] != null && _pageContent['heroImage'].toString().isNotEmpty)
-                              ? _pageContent['heroImage']
-                              : 'assets/images/about_hero.png',
-                          buttonText: _pageContent['heroBtnText'] ?? 'GET IN TOUCH →',
-                          isRed: _pageContent['heroIsRed'] ?? false,
-                        ),
-
-                      // 2. STATS BAR
-                      _AboutStatsBar(content: _pageContent),
-
-                      // 3. DYNAMIC BLOCKS
-                      ...zigzagSections.asMap().entries.map((entry) {
-                        final section = entry.value;
-                        final adminImage = section['imageUrl'];
-                        final sTitle = (section['title'] ?? '').toString();
-                        
-                        // Prioritize admin-uploaded image; fallback to local assets
-                        String imgUrl;
-                        if (adminImage != null && adminImage.toString().isNotEmpty) {
-                          imgUrl = adminImage; // Admin image takes priority
-                        } else if (sTitle.contains('Building') || sTitle.contains('Infrastructure')) {
-                          imgUrl = 'assets/images/about_infrastructure.png';
-                        } else if (sTitle.contains('Growth') || sTitle.contains('Franchise')) {
-                          imgUrl = 'assets/images/about_growth.png';
-                        } else if (sTitle.contains('Why This Matters') || sTitle.contains('Impact')) {
-                          imgUrl = 'assets/images/about_impact.png';
-                        } else {
-                          imgUrl = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c';
-                        }
-
-                        return _AboutZigZagBlock(
-                          image: imgUrl,
-                          title: section['title'] ?? '',
-                          subtitle: section['subtitle'],
-                          label: section['label'] ?? '',
-                          description: section['description'] ?? '',
-                          description2: section['description2'],
-                          items: (section['items'] as List?)?.cast<String>() ?? const [],
-                          isReversed: entry.key.isOdd,
-                        );
-                      }),
-
-                      const SizedBox(height: 40),
-                      _AboutCTASection(
-                        title: _pageContent['ctaTitle'] ?? 'Ready to Join the EV Revolution?',
-                        subtitle: _pageContent['ctaSubtitle'] ?? 'Partner with FIXXEV for reliable EV servicing and support.',
-                        buttonText: _pageContent['ctaBtnText'] ?? 'CONTACT US',
-                        isRed: _pageContent['ctaIsRed'] ?? false,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          // 1. HERO
+                          _AboutHeroLight(
+                            title: _pageContent['heroTitle'] ?? 'Driving India’s EV Future 🔋',
+                            tagline: _pageContent['heroBadgeText'] ?? 'LAUNCH ANNOUNCEMENT',
+                            description1: _pageContent['heroDesc1'] ?? 'Fixx EV Technologies Pvt. Ltd. is on a mission to solve one of the biggest barriers to electric vehicle adoption in India.',
+                            description2: _pageContent['heroDesc2'] ?? 'As India rapidly moves towards electric mobility, the service ecosystem has remained fragmented.',
+                            imageUrl: (_pageContent['heroImage'] != null && _pageContent['heroImage'].toString().isNotEmpty)
+                                ? _pageContent['heroImage']
+                                : 'assets/images/about_hero.png',
+                            buttonText: _pageContent['heroBtnText'] ?? 'GET IN TOUCH →',
+                            isRed: _pageContent['heroIsRed'] ?? false,
+                          ),
+                
+                          // 2. STATS BAR
+                          _AboutStatsBar(content: _pageContent),
+                
+                          // 3. DYNAMIC BLOCKS
+                          ...zigzagSections.asMap().entries.map((entry) {
+                            final section = entry.value;
+                            final adminImage = section['imageUrl'];
+                            final sTitle = (section['title'] ?? '').toString();
+                            
+                            // Prioritize admin-uploaded image; fallback to local assets
+                            String imgUrl;
+                            if (adminImage != null && adminImage.toString().isNotEmpty) {
+                              imgUrl = adminImage; // Admin image takes priority
+                            } else if (sTitle.contains('Building') || sTitle.contains('Infrastructure')) {
+                              imgUrl = 'assets/images/about_infrastructure.png';
+                            } else if (sTitle.contains('Growth') || sTitle.contains('Franchise')) {
+                              imgUrl = 'assets/images/about_growth.png';
+                            } else if (sTitle.contains('Why This Matters') || sTitle.contains('Impact')) {
+                              imgUrl = 'assets/images/about_impact.png';
+                            } else {
+                              imgUrl = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c';
+                            }
+                
+                            return _AboutZigZagBlock(
+                              image: imgUrl,
+                              title: section['title'] ?? '',
+                              subtitle: section['subtitle'],
+                              label: section['label'] ?? '',
+                              description: section['description'] ?? '',
+                              description2: section['description2'],
+                              items: (section['items'] as List?)?.cast<String>() ?? const [],
+                              isReversed: entry.key.isOdd,
+                            );
+                          }),
+                
+                          const SizedBox(height: 40),
+                          _AboutCTASection(
+                            title: _pageContent['ctaTitle'] ?? 'Ready to Join the EV Revolution?',
+                            subtitle: _pageContent['ctaSubtitle'] ?? 'Partner with FIXXEV for reliable EV servicing and support.',
+                            buttonText: _pageContent['ctaBtnText'] ?? 'CONTACT US',
+                            isRed: _pageContent['ctaIsRed'] ?? false,
+                          ),
+                        ],
                       ),
-                      const FooterWidget(),
-                    ],
-                  ),
+                    ),
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: const [
+                          FooterWidget(),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 FloatingConnectButtons(scrollController: _scrollController),
               ],

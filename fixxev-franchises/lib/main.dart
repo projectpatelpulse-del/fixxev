@@ -5,6 +5,7 @@ import 'package:fixxev/core/config/url_strategy.dart';
 import 'package:provider/provider.dart';
 import 'package:fixxev/core/providers/theme_provider.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';
+import 'package:sizer/sizer.dart';
 
 import 'package:fixxev/core/services/notification_service.dart';
 import 'package:fixxev/core/services/socket_service.dart';
@@ -59,11 +60,15 @@ class FixxevApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<ThemeProvider>(
       builder: (context, themeProvider, child) {
-        return MaterialApp.router(
-          title: 'FIXXEV',
-          debugShowCheckedModeBanner: false,
-          theme: themeProvider.themeData,
-          routerConfig: AppRouter.router,
+        return Sizer(
+          builder: (context, orientation, deviceType) {
+            return MaterialApp.router(
+              title: 'FIXXEV',
+              debugShowCheckedModeBanner: false,
+              theme: themeProvider.themeData,
+              routerConfig: AppRouter.router,
+            );
+          },
         );
       },
     );
