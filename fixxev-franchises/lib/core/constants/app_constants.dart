@@ -12,12 +12,13 @@ class AppConstants {
   static const String phoneNumber = '+91 93110 81137';
   static const String email = 'Sales@fixxev.in';
   static const String website = 'www.fixxev.in';
-  static const String address = '704, 7th Floor, Palm Court, MG Road Sector 16, Gurugram 122001';
+  static const String address =
+      '704, 7th Floor, Palm Court, MG Road Sector 16, Gurugram 122001';
 
   // Social Media
   static const String instagramUrl = 'https://www.instagram.com/fixxev/';
   static const String linkedinUrl = 'https://www.linkedin.com/company/fixxev/';
-  static const String whatsappUrl = 'https://wa.me/917400444013';
+  static const String whatsappUrl = 'https://wa.me/919311081137';
 
   // Hero Slides Content
   static const List<Map<String, String>> heroSlides = [
@@ -83,7 +84,8 @@ class AppConstants {
     {
       'icon': 'inventory_2',
       'title': 'Spare Parts Availability',
-      'description': 'A one-stop platform for sourcing EV components and parts.',
+      'description':
+          'A one-stop platform for sourcing EV components and parts.',
     },
   ];
 
@@ -104,7 +106,8 @@ class AppConstants {
     {
       'icon': 'verified',
       'title': 'Expertise You Can Trust',
-      'description': 'A team of experts with over 20 years of experience in EVs.',
+      'description':
+          'A team of experts with over 20 years of experience in EVs.',
     },
     {
       'icon': 'eco',

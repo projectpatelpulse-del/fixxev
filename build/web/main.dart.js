@@ -55399,7 +55399,7 @@ return s.l3(r==null?"https://www.linkedin.com/company/fixxev/":r)},
 $S:0}
 A.aAO.prototype={
 $0(){var s=this.a,r=J.t(s.e,"whatsapp")
-return s.l3(r==null?"https://wa.me/917400444013":r)},
+return s.l3(r==null?"https://wa.me/919311081137":r)},
 $S:0}
 A.aAP.prototype={
 $0(){var s=this.a
