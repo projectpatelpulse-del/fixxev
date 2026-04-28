@@ -117,6 +117,10 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
   String? _selectedTemplateUrl;
   bool _isLoadingInitial = true;
 
+  // Products for dropdown
+  List<dynamic> _allProducts = [];
+  bool _isLoadingProducts = false;
+
   @override
   void initState() {
     super.initState();
@@ -190,6 +194,19 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
           _isLoadingInitial = false;
         });
       }
+      
+      // Fetch initial products
+      setState(() => _isLoadingProducts = true);
+      _apiService.getProducts(onlyActive: true).then((response) {
+        if (mounted) {
+          setState(() {
+            _allProducts = response['products'] ?? [];
+            _isLoadingProducts = false;
+          });
+        }
+      }).catchError((_) {
+        if (mounted) setState(() => _isLoadingProducts = false);
+      });
     } catch (e) {
       if (mounted) setState(() => _isLoadingInitial = false);
     }
@@ -320,12 +337,12 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildSectionTitle('Items'),
+                          _buildSectionTitle('Selected Items'),
                           if (!widget.isViewOnly)
                             TextButton.icon(
                               onPressed: () => setState(() => _addItem()),
                               icon: const Icon(Icons.add),
-                              label: const Text('Add Item'),
+                              label: const Text('Add Manual Item'),
                             ),
                         ],
                       ),
@@ -454,13 +471,7 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
             children: [
               Expanded(
                 flex: 3,
-                child: _buildField(
-                  controller: _itemNames[index],
-                  label: 'Item Name',
-                  icon: Icons.shopping_bag_outlined,
-                  isCompact: true,
-                  isRequired: true,
-                ),
+                child: _buildProductAutocomplete(index),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -615,6 +626,159 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
     );
   }
 
+  Widget _buildSearchResultCard(dynamic p, VoidCallback onAdd) {
+    return Container(
+      width: 250,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey[200]!),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.network(
+              p['image'] ?? 'https://via.placeholder.com/60',
+              width: 50,
+              height: 50,
+              fit: BoxFit.cover,
+              errorBuilder: (c, e, s) => const Icon(Icons.inventory_2, size: 30, color: Colors.grey),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(p['name'] ?? '',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 2),
+                Text('₹${(p['price'] ?? 0).toDouble().toStringAsFixed(2)}',
+                    style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 11)),
+                if (p['hsn'] != null && p['hsn'].isNotEmpty)
+                  Text('HSN: ${p['hsn']}', style: const TextStyle(color: Colors.grey, fontSize: 10)),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add_circle, color: AppColors.primary, size: 24),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductAutocomplete(int index) {
+    return LayoutBuilder(
+      builder: (context, constraints) => RawAutocomplete<Map<String, dynamic>>(
+        textEditingController: _itemNames[index],
+        focusNode: FocusNode(),
+        optionsBuilder: (TextEditingValue textEditingValue) {
+          if (_allProducts.isEmpty) return const Iterable<Map<String, dynamic>>.empty();
+          
+          return _allProducts.where((dynamic p) {
+            final name = (p['name'] ?? '').toString().toLowerCase();
+            final search = textEditingValue.text.toLowerCase();
+            return name.contains(search);
+          }).map((e) => Map<String, dynamic>.from(e));
+        },
+        displayStringForOption: (Map<String, dynamic> option) => option['name']!,
+        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+          return TextFormField(
+            controller: controller,
+            focusNode: focusNode,
+            enabled: !widget.isViewOnly,
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.shopping_bag_outlined, size: 16),
+              hintText: 'Enter Item Name',
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey[300]!)),
+            ),
+            validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+          );
+        },
+        optionsViewBuilder: (context, onSelected, options) {
+          return Align(
+            alignment: Alignment.topLeft,
+            child: Material(
+              elevation: 4.0,
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: constraints.maxWidth,
+                child: ListView.builder(
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  itemCount: options.length,
+                  itemBuilder: (BuildContext context, int i) {
+                    final Map<String, dynamic> option = options.elementAt(i);
+                    return InkWell(
+                      onTap: () => onSelected(option),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.network(
+                                option['image'] ?? 'https://via.placeholder.com/40',
+                                width: 35,
+                                height: 35,
+                                fit: BoxFit.cover,
+                                errorBuilder: (c, e, s) => const Icon(Icons.inventory_2, size: 20, color: Colors.grey),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    option['name'],
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                  ),
+                                  Text(
+                                    'HSN: ${option['hsn'] ?? 'N/A'}',
+                                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              '₹${(option['price'] ?? 0).toDouble().toStringAsFixed(2)}',
+                              style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          );
+        },
+        onSelected: (Map<String, dynamic> selection) {
+          setState(() {
+            _itemPrices[index].text = (selection['price'] ?? 0).toString();
+            _itemHsns[index].text = selection['hsn'] ?? '8512';
+            _itemTaxes[index].text = (selection['tax'] ?? 18).toString();
+          });
+        },
+      ),
+    );
+  }
+
   Widget _buildFooter(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(24),
@@ -723,6 +887,7 @@ class ExpenseInvoiceDialog extends StatefulWidget {
 
 class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
   final _formKey = GlobalKey<FormState>();
+  final _expenseTypeController = TextEditingController();
   final _vendorNameController = TextEditingController();
   final _categoryController = TextEditingController();
   final _amountController = TextEditingController();
@@ -738,7 +903,8 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
     super.initState();
     if (widget.invoice != null) {
       final inv = widget.invoice!;
-      _vendorNameController.text = inv['vendorName'] ?? '';
+      _expenseTypeController.text = inv['expenseType'] ?? inv['vendorName'] ?? '';
+      _vendorNameController.text = inv['expenseType'] != null ? (inv['vendorName'] ?? '') : '';
       _categoryController.text = inv['category'] ?? '';
       _amountController.text = inv['totalAmount']?.toString() ?? '';
       _referenceIdController.text = inv['referenceId'] ?? '';
@@ -793,8 +959,8 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                     Expanded(
                       flex: 2,
                       child: _buildTextField(
-                        controller: _vendorNameController,
-                        label: 'Vendor Name',
+                        controller: _expenseTypeController,
+                        label: 'Expense Type',
                         validator: (v) => v!.isEmpty ? 'Required' : null,
                       ),
                     ),
@@ -862,6 +1028,24 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                 Row(
                   children: [
                     Expanded(
+                      child: _buildTextField(
+                        controller: _vendorNameController,
+                        label: 'Vendor Name (Optional)',
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _referenceIdController,
+                        label: 'Reference / Receipt ID',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -890,12 +1074,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                       ),
                     ),
                     const SizedBox(width: 16),
-                    Expanded(
-                      child: _buildTextField(
-                        controller: _referenceIdController,
-                        label: 'Reference / Receipt ID',
-                      ),
-                    ),
+                    const Expanded(child: SizedBox()),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -932,6 +1111,7 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
                       onPressed: () {
                         if (_formKey.currentState!.validate()) {
                           widget.onSave({
+                            'expenseType': _expenseTypeController.text,
                             'vendorName': _vendorNameController.text,
                             'category': _categoryController.text,
                             'totalAmount': double.tryParse(_amountController.text) ?? 0.0,
