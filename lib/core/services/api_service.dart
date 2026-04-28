@@ -27,10 +27,10 @@ class ApiService {
     }
 
     // Priority 2: Use local backend if in debug mode on web/local
-    if (kDebugMode) {
-      if (kIsWeb) return 'http://localhost:5001/api';
-      return 'http://192.168.1.38:5001/api';
-    }
+    // if (kDebugMode) {
+    //   if (kIsWeb) return 'http://localhost:5001/api';
+    //   return 'http://192.168.1.38:5001/api';
+    // }
 
     // Priority 3: Production fallback
     return 'https://api.fixxev.in/api';
