@@ -124,8 +124,10 @@ class _SidebarState extends State<Sidebar> {
                   _SidebarExpandableMenuItem(
                     icon: Icons.receipt_long_outlined,
                     title: 'Invoices',
-                    isInitiallyExpanded: widget.activePage.contains('Invoice') ||
-                        widget.activePage.contains('Challan'),
+                    isInitiallyExpanded:
+                        widget.activePage.contains('Invoice') ||
+                            widget.activePage.contains('Challan') ||
+                            widget.activePage.contains('Supply'),
                     items: [
                       _SidebarSubItem(
                         title: 'Sales Invoice',
@@ -133,43 +135,17 @@ class _SidebarState extends State<Sidebar> {
                         onTap: () => Navigator.of(context)
                             .pushReplacementNamed('/sales-invoices'),
                       ),
-                      _SidebarSubItem(
-                        title: 'Expense Invoice',
-                        isActive: widget.activePage == 'Expense Invoice',
-                        onTap: () => Navigator.of(context)
-                            .pushReplacementNamed('/expense-invoices'),
-                      ),
+                      // _SidebarSubItem(
+                      //   title: 'Expense Invoice',
+                      //   isActive: widget.activePage == 'Expense Invoice',
+                      //   onTap: () => Navigator.of(context)
+                      //       .pushReplacementNamed('/expense-invoices'),
+                      // ),
                       _SidebarSubItem(
                         title: 'Delivery Challan',
                         isActive: widget.activePage == 'Delivery Challan',
                         onTap: () => Navigator.of(context)
                             .pushReplacementNamed('/delivery-challans'),
-                      ),
-                    ],
-                  ),
-                const SizedBox(height: 20),
-                _buildSectionHeader('INVENTORY'),
-                _SidebarMenuItem(
-                  icon: Icons.inventory_2_outlined,
-                  title: 'Products',
-                  isActive: widget.activePage == 'Products',
-                  onTap: () =>
-                      Navigator.of(context).pushReplacementNamed('/products'),
-                ),
-                if (isSuperAdmin || isWarehouseAdmin)
-                  _SidebarExpandableMenuItem(
-                    icon: Icons.add_shopping_cart_outlined,
-                    title: 'Purchases',
-                    isInitiallyExpanded: widget.activePage.contains('Inventory') ||
-                        widget.activePage == 'Bill To Supply',
-                    items: [
-                      _SidebarSubItem(
-                        title: 'Purchase',
-                        isActive: widget.activePage == 'Inventory' ||
-                            widget.activePage == 'Inventory Purchase' ||
-                            widget.activePage == 'Purchase',
-                        onTap: () => Navigator.of(context)
-                            .pushReplacementNamed('/purchase'),
                       ),
                       _SidebarSubItem(
                         title: 'Bill To Supply',
@@ -178,6 +154,31 @@ class _SidebarState extends State<Sidebar> {
                             .pushReplacementNamed('/bill-to-supply'),
                       ),
                     ],
+                  ),
+                const SizedBox(height: 20),
+                _buildSectionHeader('INVENTORY'),
+                _SidebarMenuItem(
+                  icon: Icons.business,
+                  title: 'Expense',
+                  isActive: widget.activePage == 'Expense',
+                  onTap: () => Navigator.of(context)
+                      .pushReplacementNamed('/expense-invoices'),
+                ),
+                _SidebarMenuItem(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'Products',
+                  isActive: widget.activePage == 'Products',
+                  onTap: () =>
+                      Navigator.of(context).pushReplacementNamed('/products'),
+                ),
+                if (isSuperAdmin || isWarehouseAdmin)
+                  _SidebarMenuItem(
+                    icon: Icons.add_shopping_cart_outlined,
+                    title: 'Purchases',
+                    isActive: widget.activePage == 'Inventory Purchase' ||
+                        widget.activePage == 'Inventory',
+                    onTap: () =>
+                        Navigator.of(context).pushReplacementNamed('/purchase'),
                   ),
                 if (isSuperAdmin || isFranchiseAdmin)
                   _SidebarMenuItem(
@@ -266,7 +267,8 @@ class _SidebarExpandableMenuItem extends StatefulWidget {
       _SidebarExpandableMenuItemState();
 }
 
-class _SidebarExpandableMenuItemState extends State<_SidebarExpandableMenuItem> {
+class _SidebarExpandableMenuItemState
+    extends State<_SidebarExpandableMenuItem> {
   bool _isExpanded = false;
 
   @override

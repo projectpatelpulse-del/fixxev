@@ -21,7 +21,7 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
   final PdfService _pdfService = PdfService();
   List<Map<String, dynamic>> _expenses = [];
   bool _isLoading = true;
-  String _selectedFY = 'FY 2025-26';
+  String _selectedFY = 'FY 2026-27';
 
   List<Map<String, dynamic>> get _filteredExpenses {
     return _expenses.where((exp) {
@@ -34,6 +34,9 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
         } else if (_selectedFY == 'FY 2025-26') {
           return date.isAfter(DateTime(2025, 3, 31, 23, 59, 59)) &&
                  date.isBefore(DateTime(2026, 4, 1));
+        } else if (_selectedFY == 'FY 2026-27') {
+          return date.isAfter(DateTime(2026, 3, 31, 23, 59, 59)) &&
+                 date.isBefore(DateTime(2027, 4, 1));
         }
       } catch (_) {}
       return true;
@@ -67,7 +70,7 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       drawer: Responsive.isMobile(context)
-          ? const Sidebar(activePage: 'Expense Invoice', isDrawer: true)
+          ? const Sidebar(activePage: 'Expense', isDrawer: true)
           : null,
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,7 +78,7 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
           if (Responsive.isDesktop(context))
             const Expanded(
               flex: 1,
-              child: Sidebar(activePage: 'Expense Invoice'),
+              child: Sidebar(activePage: 'Expense'),
             ),
           Expanded(
             flex: 5,
@@ -115,7 +118,7 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         const Text(
-          'Expense Invoices',
+          'Expense',
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,
@@ -136,7 +139,7 @@ class _ExpenseInvoiceScreenState extends State<ExpenseInvoiceScreen> {
                   icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF2E3192), size: 16),
                   isDense: true,
                   style: const TextStyle(color: Color(0xFF2E3192), fontWeight: FontWeight.bold, fontSize: 13),
-                  items: ['FY 2024-25', 'FY 2025-26']
+                  items: ['FY 2024-25', 'FY 2025-26', 'FY 2026-27']
                       .map((fy) => DropdownMenuItem(value: fy, child: Text(fy)))
                       .toList(),
                   onChanged: (v) {
