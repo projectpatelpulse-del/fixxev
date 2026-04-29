@@ -67,8 +67,8 @@ class _FooterWidgetState extends State<FooterWidget> {
         children: [
           Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 20 : 80,
-              vertical: 30,
+              horizontal: isMobile ? 24 : 80,
+              vertical: isMobile ? 40 : 80,
             ),
             child: isMobile ? _buildMobileLayout() : _buildDesktopLayout(),
           ),
@@ -98,9 +98,9 @@ class _FooterWidgetState extends State<FooterWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(flex: 4, child: _buildCompanyInfo()),
-        const SizedBox(width: 60),
+        const SizedBox(width: 40),
         Expanded(
-          flex: 2,
+          flex: 3,
           child: _FooterLinksColumn(
             title: 'EXPLORE',
             links: const [
@@ -113,7 +113,7 @@ class _FooterWidgetState extends State<FooterWidget> {
             ],
           ),
         ),
-        const SizedBox(width: 60),
+        const SizedBox(width: 40),
         Expanded(flex: 5, child: _buildGiantContactIcons()),
       ],
     );
@@ -124,7 +124,7 @@ class _FooterWidgetState extends State<FooterWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildCompanyInfo(),
-        const SizedBox(height: 60),
+        const SizedBox(height: 40),
         _FooterLinksColumn(
           title: 'QUICK LINKS',
           links: const [
@@ -137,39 +137,33 @@ class _FooterWidgetState extends State<FooterWidget> {
             {'label': 'Contact', 'path': '/contact'},
           ],
         ),
-        const SizedBox(height: 60),
+        const SizedBox(height: 40),
         _buildGiantContactIcons(),
       ],
     );
   }
 
   Widget _buildCompanyInfo() {
-    return Transform.translate(
-      offset: const Offset(0, -70.0), // Shifts logo and text upwards
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _AnimatedLogo(logoUrl: _footerData['logo']),
-          const SizedBox(height: 16),
-          Transform.translate(
-            offset: const Offset(0, -50), // Shifts text higher up
-            child: Text(
-              _footerData['tagline'] ??
-                  'Fixx EV Technologies Pvt. Ltd. is building India’s largest, nationwide standardized EV after-sales service and spares network.',
-              style: AppTextStyles.footerText.copyWith(
-                height: 1.5,
-                color: Colors.white70,
-                fontSize: 13,
-              ),
-            ),
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 768;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _AnimatedLogo(logoUrl: _footerData['logo']),
+        const SizedBox(height: 24),
+        Text(
+          _footerData['tagline'] ??
+              'Fixx EV Technologies Pvt. Ltd. is building India’s largest, nationwide standardized EV after-sales service and spares network.',
+          style: AppTextStyles.footerText.copyWith(
+            height: 1.6,
+            color: Colors.white.withOpacity(0.85),
+            fontSize: isMobile ? 14 : 15,
           ),
-          const SizedBox(height: 16),
-          Transform.translate(
-            offset: const Offset(0, -50),
-            child: _buildSocialLinks(),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 24),
+        _buildSocialLinks(),
+      ],
     );
   }
 
@@ -263,6 +257,8 @@ class _GiantIconRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width < 768;
+
     return MouseRegion(
       cursor: onTap != null
           ? SystemMouseCursors.click
@@ -270,12 +266,12 @@ class _GiantIconRow extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.only(right: 40),
+          padding: const EdgeInsets.only(right: 20),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: EdgeInsets.all(isMobile ? 8 : 10),
                 decoration: BoxDecoration(
                   color: AppColors.white.withAlpha(40),
                   borderRadius: BorderRadius.circular(12),
@@ -284,14 +280,14 @@ class _GiantIconRow extends StatelessWidget {
                     width: 1,
                   ),
                 ),
-                child: Icon(icon, color: AppColors.white, size: 24),
+                child: Icon(icon, color: AppColors.white, size: isMobile ? 20 : 24),
               ),
               const SizedBox(width: 16),
               Flexible(
                 child: Text(
                   text,
                   style: AppTextStyles.footerText.copyWith(
-                    fontSize: 14,
+                    fontSize: isMobile ? 14 : 16,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
@@ -316,13 +312,17 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
   bool _isHovered = false;
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 768;
+    final logoHeight = isMobile ? 50.0 : 65.0;
+
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: widget.logoUrl != null && widget.logoUrl!.isNotEmpty
           ? AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              height: 200,
+              height: logoHeight,
               alignment: Alignment.topLeft,
               transform: Matrix4.identity()..scale(_isHovered ? 1.05 : 1.0),
               child: Image.network(
@@ -330,20 +330,22 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
                 fit: BoxFit.contain,
                 alignment: Alignment.topLeft,
                 errorBuilder: (context, error, stackTrace) =>
-                    _buildDefaultLogo(),
+                    _buildDefaultLogo(isMobile),
               ),
             )
-          : _buildDefaultLogo(),
+          : _buildDefaultLogo(isMobile),
     );
   }
 
-  Widget _buildDefaultLogo() {
+  Widget _buildDefaultLogo(bool isMobile) {
+    final fontSize = isMobile ? 22.0 : 28.0;
+    final iconSize = isMobile ? 40.0 : 48.0;
     return Row(
       children: [
         AnimatedContainer(
           duration: const Duration(milliseconds: 300),
-          width: 48,
-          height: 48,
+          width: iconSize,
+          height: iconSize,
           transform: Matrix4.identity()..rotateZ(_isHovered ? 0.1 : 0.0),
           decoration: BoxDecoration(
             color: AppColors.white,
@@ -358,11 +360,11 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
                   ]
                 : [],
           ),
-          child: const Center(
+          child: Center(
             child: Text(
               'F',
               style: TextStyle(
-                fontSize: 26,
+                fontSize: fontSize,
                 fontWeight: FontWeight.bold,
                 color: AppColors.electricBlue,
               ),
@@ -376,7 +378,7 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
               TextSpan(
                 text: 'FIXX',
                 style: AppTextStyles.sectionTitleLight.copyWith(
-                  fontSize: 26,
+                  fontSize: fontSize,
                   fontWeight: FontWeight.w800,
                   color: _isHovered
                       ? AppColors.accentTeal
@@ -386,7 +388,7 @@ class _AnimatedLogoState extends State<_AnimatedLogo> {
               TextSpan(
                 text: 'EV',
                 style: AppTextStyles.sectionTitleLight.copyWith(
-                  fontSize: 26,
+                  fontSize: fontSize,
                   fontWeight: FontWeight.w800,
                   color: AppColors.accentTeal,
                 ),

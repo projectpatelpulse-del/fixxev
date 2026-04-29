@@ -1486,7 +1486,7 @@ class _PartyTransactionsDialogState extends State<_PartyTransactionsDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('FIX EV TECHNOLOGIES PVT LTD',
+                      const Text('FIXX EV TECHNOLOGIES PVT LTD',
                           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 1.1)),
                       const Text('704, 7th Floor Palm Court Sector 16, MG Road Gurugram',
                           style: TextStyle(fontSize: 11, color: AppColors.textGray)),
