@@ -13,6 +13,8 @@ const crmInvoiceSchema = new mongoose.Schema({
     },
     customerName: String,
     vendorName: String,
+    expenseType: String,
+    category: String,
     partyName: String,
     customerPhone: String,
     gstNumber: String,

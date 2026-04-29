@@ -903,14 +903,30 @@ class _ExpenseInvoiceDialogState extends State<ExpenseInvoiceDialog> {
     super.initState();
     if (widget.invoice != null) {
       final inv = widget.invoice!;
-      _expenseTypeController.text = inv['expenseType'] ?? inv['vendorName'] ?? '';
-      _vendorNameController.text = inv['expenseType'] != null ? (inv['vendorName'] ?? '') : '';
-      _categoryController.text = inv['category'] ?? '';
+      final invType = inv['expenseType']?.toString() ?? '';
+      final invVendor = inv['vendorName']?.toString() ?? '';
+      final invCategory = (inv['category'] ?? inv['categoryName'])?.toString() ?? '';
+      
+      if (invType.isNotEmpty) {
+        _expenseTypeController.text = invType;
+        _vendorNameController.text = invVendor;
+      } else {
+        // Fallback for older records where type might be in vendorName
+        _expenseTypeController.text = invVendor;
+        _vendorNameController.text = '';
+      }
+      _categoryController.text = invCategory;
       _amountController.text = inv['totalAmount']?.toString() ?? '';
-      _referenceIdController.text = inv['referenceId'] ?? '';
-      _notesController.text = inv['notes'] ?? '';
-      _paymentStatus = inv['paymentStatus'] ?? 'Pending';
-      _paymentMethod = inv['paymentMethod'] ?? 'Others';
+      _referenceIdController.text = (inv['referenceId'] ?? inv['invoiceId'])?.toString() ?? '';
+      _notesController.text = inv['notes']?.toString() ?? '';
+      
+      final status = inv['paymentStatus']?.toString() ?? 'Pending';
+      _paymentStatus = (status == 'Paid' || status == 'Pending') ? status : 'Pending';
+      
+      final method = inv['paymentMethod']?.toString() ?? 'Others';
+      const methods = ['Cash', 'Bank Transfer', 'Online/UPI', 'Card', 'Others'];
+      _paymentMethod = methods.contains(method) ? method : 'Others';
+
       _selectedDate = inv['date'] != null 
           ? DateTime.parse(inv['date'].toString()) 
           : DateTime.now();
@@ -1196,10 +1212,15 @@ class _DeliveryChallanDialogState extends State<DeliveryChallanDialog> {
     if (widget.challan != null) {
       _customerNameController.text = widget.challan!['customerName'] ?? widget.challan!['clientName'] ?? '';
       _deliveryStatus = widget.challan!['status'] ?? 'In Transit';
+      _selectedDate = widget.challan!['date'] != null 
+          ? DateTime.parse(widget.challan!['date'].toString()) 
+          : DateTime.now();
       if (widget.challan!['items'] != null) {
+        _items.clear();
         final items = List<Map<String, dynamic>>.from(widget.challan!['items']);
         _items.addAll(items.map((e) => e['name']?.toString() ?? '').toList());
       }
+      if (_items.isEmpty) _items.add('');
     } else {
       _items.add('');
     }

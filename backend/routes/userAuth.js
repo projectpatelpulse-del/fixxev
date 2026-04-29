@@ -98,7 +98,7 @@ router.post('/update-profile', async (req, res) => {
 
         const fieldsToUpdate = [
             'name', 'phone', 'profileImage', 'password', 'designation', 'gstin',
-            'billingAddress', 'city', 'state', 'zipCode',
+            'businessName', 'billingAddress', 'city', 'state', 'zipCode',
             'shippingAddress', 'shippingCity', 'shippingState', 'shippingZip', 'sameAsBilling'
         ];
 

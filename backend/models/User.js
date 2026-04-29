@@ -9,6 +9,7 @@ const UserSchema = new mongoose.Schema({
     profileImage: { type: String, default: '' },
     isGoogleUser: { type: Boolean, default: false },
     googleId: { type: String },
+    businessName: { type: String },
     designation: { type: String },
     gstin: { type: String },
     billingAddress: { type: String },

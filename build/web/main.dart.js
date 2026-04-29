@@ -52936,9 +52936,12 @@ s=p.a.c
 r=A.c0("[^0-9]",!0,!1)
 s=A.xR(A.ej(s,r,""),o)
 p.r=s==null?0:s
+p.x=""
 s=p.a.c
-if(B.c.q(s,"+"))p.x="+"
-else if(B.c.q(s,"%"))p.x="%"
+if(B.c.q(s.toUpperCase(),"K")){p.x="K"
+r="K"}else r=""
+if(B.c.q(s,"+"))r=p.x=r+"+"
+if(B.c.q(s,"%"))p.x=r+"%"
 s=A.bT(o,B.fR,o,o,p)
 p.d=s
 r=p.r

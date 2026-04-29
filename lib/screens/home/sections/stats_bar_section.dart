@@ -167,10 +167,15 @@ class _StatItemState extends State<_StatItem> with SingleTickerProviderStateMixi
     final numericString = widget.value.replaceAll(RegExp(r'[^0-9]'), '');
     _targetValue = int.tryParse(numericString) ?? 0;
     
+    _suffix = '';
+    if (widget.value.toUpperCase().contains('K')) {
+      _suffix += 'K';
+    }
     if (widget.value.contains('+')) {
-      _suffix = '+';
-    } else if (widget.value.contains('%')) {
-      _suffix = '%';
+      _suffix += '+';
+    }
+    if (widget.value.contains('%')) {
+      _suffix += '%';
     }
   }
 
