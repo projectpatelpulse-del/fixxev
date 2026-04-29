@@ -58,7 +58,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   // Auto-scroll horizontal category bar to keep active tab in view
   void _scrollToActiveCategory(int index) {
     if (!_categoryBarController.hasClients) return;
-    
+
     // Estimate position: typically ~100-150px per item
     final double targetOffset = (index * 110.0) - 80.0;
     _categoryBarController.animateTo(
@@ -86,7 +86,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
         if (context != null) {
           final RenderBox box = context.findRenderObject() as RenderBox;
           final position = box.localToGlobal(Offset.zero).dy;
-          if (position <= threshold + 20) { // Slight buffer
+          if (position <= threshold + 20) {
+            // Slight buffer
             foundCategoryId = entry.key;
           }
         }
@@ -102,13 +103,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
         setState(() {
           _selectedCategoryId = foundCategoryId;
         });
-        
+
         // Find index for auto-scroll
-        final idx = _categories.indexWhere((c) => (c['_id'] ?? c['id']) == foundCategoryId);
+        final idx = _categories.indexWhere(
+          (c) => (c['_id'] ?? c['id']) == foundCategoryId,
+        );
         if (idx != -1) _scrollToActiveCategory(idx + 1);
       }
     }
-    
+
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
       if (!_isFetchingMore && _hasMore && !_isLoading) {
@@ -135,8 +138,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
         return nameA.compareTo(nameB);
       });
 
-      // Increased limit to 1000 to ensure the full catalog structure is available for scrolling
-      const initialLimit = 1000;
+      // Increased limit to 5000 to ensure the full catalog (1200+ products) is available
+      const initialLimit = 5000;
       final prods = await _apiService.getNewProducts(
         categoryId: _currentFilterId,
         page: _currentPage,
@@ -147,6 +150,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
         _categories = cats;
         _products = prods;
         if (prods.length < initialLimit) _hasMore = false;
+
+        if (cats.isNotEmpty) {
+          _selectedCategoryId = (cats[0]['_id'] ?? cats[0]['id'])?.toString();
+        }
 
         // Initialize keys for categories
         for (var cat in cats) {
@@ -216,14 +223,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
       });
 
       // Find index and scroll horizontal bar
-      final idx = _categories.indexWhere((c) => (c['_id'] ?? c['id']) == categoryId);
+      final idx = _categories.indexWhere(
+        (c) => (c['_id'] ?? c['id']) == categoryId,
+      );
       if (idx != -1) _scrollToActiveCategory(idx + 1);
 
       final key = _categoryKeys[categoryId];
       if (key != null && key.currentContext != null) {
         // Calculate precise landing point: exactly below the pinned header
-      final isMobile = MediaQuery.of(context).size.width < 1024;
-      final stickyHeaderHeight = isMobile ? 136.0 : 152.0;
+        final isMobile = MediaQuery.of(context).size.width < 1024;
+        final stickyHeaderHeight = isMobile ? 80.0 : 90.0;
 
         final RenderBox? scrollBox =
             _scrollAreaKey.currentContext?.findRenderObject() as RenderBox?;
@@ -236,10 +245,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
           // Target: the item's top should meet the sticky header's bottom
           final currentScroll = _scrollController.offset;
-          final targetScroll =
-              currentScroll +
-              (itemTopValue - scrollAreaTop) -
-              stickyHeaderHeight;
+          final targetScroll = currentScroll + (itemTopValue - scrollAreaTop);
 
           _scrollController
               .animateTo(
@@ -297,7 +303,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     if (foundIndex != -1) {
       // Refined height estimates for pixel-perfect landing
       // THESE MUST MATCH THE ACTUAL WIDGET HEIGHTS EXACTLY
-      final headerH = isMobile ? 44.0 : 80.0;
+      final headerH = 10.0; // Reduced height as text is removed
       final productH = isMobile ? 92.0 : 100.0; // Increased to prevent overflow
       final dividerH = isMobile ? 24.0 : 48.0;
       final spacerH = isMobile ? 16.0 : 30.0;
@@ -318,11 +324,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
           calculatedScrollOffset += emptyH;
       }
 
-      // Formula: SliverPaddingTop + OffsetInItems - StickyHeaderHeight
-      // (Subtracting stickyHeaderHeight ensures the item stops exactly BELOW the header)
+      // Formula: SliverPaddingTop + OffsetInItems
+      // (The pinned header takes its own space, so we just need to scroll past the top padding and previous items)
       final sliverPaddingTop = isMobile ? 16.0 : 56.0;
-      final stickyHeaderHeight = isMobile ? 136.0 : 152.0;
-      final targetScrollPosition = (sliverPaddingTop + calculatedScrollOffset) - stickyHeaderHeight;
+      final targetScrollPosition = sliverPaddingTop + calculatedScrollOffset;
 
       _scrollController
           .animateTo(
@@ -362,10 +367,24 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         ? (p['category']['_id'] ?? p['category']['id'])
                         : p['category']))
                 ?.toString();
-        return prodCatId?.trim() == catId.trim();
+
+        final pCatName =
+            (p['categoryName'] ??
+                    (p['category'] is Map
+                        ? p['category']['name']
+                        : p['category']))
+                ?.toString()
+                .toLowerCase()
+                .trim();
+        final cName = (cat['name'] ?? '').toString().toLowerCase().trim();
+
+        bool idMatch = prodCatId != null && prodCatId.trim() == catId.trim();
+        bool nameMatch =
+            pCatName != null && pCatName.isNotEmpty && pCatName == cName;
+
+        return idMatch || nameMatch;
       }).toList();
 
-      // Always include the category header
       itemsToRender.add({'type': 'header', 'id': catId});
       if (catProds.isEmpty) {
         itemsToRender.add({'type': 'empty_category'});
@@ -377,6 +396,50 @@ class _ProductsScreenState extends State<ProductsScreen> {
       }
       itemsToRender.add({'type': 'group_spacer'});
     }
+
+    // Include dynamic categories for accurate offset calculation
+    final List<dynamic> unassignedProds = List.from(filteredProds);
+    for (var cat in _categories) {
+      final catId = (cat['_id'] ?? cat['id'])?.toString();
+      if (catId == null) continue;
+      unassignedProds.removeWhere((p) {
+        final pid =
+            (p['categoryId'] ??
+                    (p['category'] is Map
+                        ? (p['category']['_id'] ?? p['category']['id'])
+                        : p['category']))
+                ?.toString();
+        return pid != null && pid.trim() == catId.trim();
+      });
+    }
+
+    if (unassignedProds.isNotEmpty) {
+      Map<String, List<dynamic>> dynamicGroups = {};
+      for (var p in unassignedProds) {
+        final name =
+            (p['categoryName'] ??
+                    (p['category'] is Map
+                        ? p['category']['name']
+                        : p['category']) ??
+                    'OTHER SPARE PARTS')
+                .toString()
+                .toUpperCase()
+                .trim();
+        if (dynamicGroups[name] == null) dynamicGroups[name] = [];
+        dynamicGroups[name]!.add(p);
+      }
+      final sortedGroupNames = dynamicGroups.keys.toList()..sort();
+      for (var groupName in sortedGroupNames) {
+        itemsToRender.add({'type': 'header', 'id': 'dynamic_$groupName'});
+        final groupProds = dynamicGroups[groupName]!;
+        for (int i = 0; i < groupProds.length; i++) {
+          itemsToRender.add({'type': 'product'});
+          if (i < groupProds.length - 1) itemsToRender.add({'type': 'divider'});
+        }
+        itemsToRender.add({'type': 'group_spacer'});
+      }
+    }
+
     return itemsToRender;
   }
 
@@ -438,15 +501,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeaderSection(),
-                    const SizedBox(height: 12),
-                    _buildHorizontalCategoryBar(),
-                  ],
+                  children: [_buildHeaderSection()],
                 ),
               ),
-              minHeight: 152, // Increased to accommodate the taller category buttons
-              maxHeight: 152,
+              minHeight: 90,
+              maxHeight: 90,
             ),
           ),
         if (isMobile)
@@ -462,18 +521,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildMobileHeader(),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16, bottom: 8),
-                      child: _buildHorizontalCategoryBar(),
-                    ),
-                  ],
+                  children: [_buildMobileHeader()],
                 ),
               ),
-              minHeight: 136, // Increased to 136 to ensure no overflow on any device
-              maxHeight: 136,
+              minHeight: 100,
+              maxHeight: 100,
             ),
           ),
         _buildSliverProductList(context, isMobile),
@@ -508,44 +560,74 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Widget _buildMobileHeader() {
+    String categoryName = 'Spare Parts';
+    if (_selectedCategoryId == null) {
+      categoryName = 'All Spare Parts';
+    } else if (_selectedCategoryId!.startsWith('dynamic_')) {
+      categoryName = _selectedCategoryId!.replaceFirst('dynamic_', '');
+    } else {
+      final cat = _categories.firstWhere(
+        (c) => (c['_id'] ?? c['id']) == _selectedCategoryId,
+        orElse: () => null,
+      );
+      if (cat != null) {
+        categoryName = cat['name'] ?? 'Spare Parts';
+      }
+    }
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       color: Colors.white,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: _buildSearchBar()),
-          const SizedBox(width: 12),
-          Consumer<CartProvider>(
-            builder: (context, cart, _) => InkWell(
-              onTap: () => _showMobileCart(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryNavy,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.shopping_bag_outlined,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${cart.itemCount}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              categoryName,
+              style: AppTextStyles.heading3.copyWith(
+                fontSize: 16,
+                color: AppColors.textDark,
               ),
             ),
+          ),
+          Row(
+            children: [
+              Expanded(child: _buildSearchBar()),
+              const SizedBox(width: 12),
+              Consumer<CartProvider>(
+                builder: (context, cart, _) => InkWell(
+                  onTap: () => _showMobileCart(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryNavy,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.shopping_bag_outlined,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${cart.itemCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -659,7 +741,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
               padding: EdgeInsets.zero,
               physics: const BouncingScrollPhysics(),
               children: [
-                _buildCategoryItem(null, 'ALL SPARE PARTS'),
                 ..._categories.map(
                   (cat) => _buildCategoryItem(
                     cat['_id'],
@@ -751,23 +832,28 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Widget _buildHeaderSection() {
+    String categoryName = 'Spare Parts';
+    if (_selectedCategoryId == null) {
+      categoryName = 'All Spare Parts';
+    } else if (_selectedCategoryId!.startsWith('dynamic_')) {
+      categoryName = _selectedCategoryId!.replaceFirst('dynamic_', '');
+    } else {
+      final cat = _categories.firstWhere(
+        (c) => (c['_id'] ?? c['id']) == _selectedCategoryId,
+        orElse: () => null,
+      );
+      if (cat != null) {
+        categoryName = cat['name'] ?? 'Spare Parts';
+      }
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            _selectedCategoryId == null
-                ? 'All Spare Parts'
-                : (_categories
-                          .where(
-                            (c) => (c['_id'] ?? c['id']) == _selectedCategoryId,
-                          )
-                          .isNotEmpty
-                      ? _categories.firstWhere(
-                          (c) => (c['_id'] ?? c['id']) == _selectedCategoryId,
-                        )['name']
-                      : 'Spare Parts'),
+            categoryName,
             style: AppTextStyles.heading2.copyWith(
               fontSize: 24,
               color: AppColors.textDark,
@@ -792,12 +878,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
         itemBuilder: (context, index) {
           final isAll = index == 0;
           final isUncategorized = index == _categories.length + 1;
-          
-          final cat = (isAll || isUncategorized) ? null : _categories[index - 1];
-          final catId = isAll ? null : (isUncategorized ? 'uncategorized' : (cat['_id'] ?? cat['id'])?.toString());
+
+          final cat = (isAll || isUncategorized)
+              ? null
+              : _categories[index - 1];
+          final catId = isAll
+              ? null
+              : (isUncategorized
+                    ? 'uncategorized'
+                    : (cat['_id'] ?? cat['id'])?.toString());
           final catName = isAll
               ? 'ALL SPARE PARTS'
-              : (isUncategorized ? 'OTHERS' : (cat['name'] ?? '').toString().toUpperCase());
+              : (isUncategorized
+                    ? 'OTHERS'
+                    : (cat['name'] ?? '').toString().toUpperCase());
           final isSelected = _selectedCategoryId == catId;
 
           return InkWell(
@@ -809,19 +903,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
               decoration: BoxDecoration(
                 color: isSelected ? AppColors.electricBlue : Colors.white,
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: isSelected ? [
-                  BoxShadow(
-                    color: AppColors.electricBlue.withOpacity(0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  )
-                ] : [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  )
-                ],
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: AppColors.electricBlue.withOpacity(0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                 border: Border.all(
                   color: isSelected
                       ? AppColors.electricBlue
@@ -833,7 +929,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 child: Text(
                   catName,
                   style: TextStyle(
-                    color: isSelected ? Colors.white : AppColors.textDark.withOpacity(0.8),
+                    color: isSelected
+                        ? Colors.white
+                        : AppColors.textDark.withOpacity(0.8),
                     fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
                     fontSize: 12,
                     letterSpacing: 0.8,
@@ -880,8 +978,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         : p['category']))
                 ?.toString();
 
-        if (prodCatId == null) return false;
-        return prodCatId.trim() == catId.trim();
+        final pCatName =
+            (p['categoryName'] ??
+                    (p['category'] is Map
+                        ? p['category']['name']
+                        : p['category']))
+                ?.toString()
+                .toLowerCase()
+                .trim();
+        final cName = (cat['name'] ?? '').toString().toLowerCase().trim();
+
+        bool idMatch = prodCatId != null && prodCatId.trim() == catId.trim();
+        bool nameMatch =
+            pCatName != null && pCatName.isNotEmpty && pCatName == cName;
+
+        return idMatch || nameMatch;
       }).toList();
 
       // Skip this category header entirely if searching and no products found
@@ -921,20 +1032,44 @@ class _ProductsScreenState extends State<ProductsScreen> {
       itemsToRender.add({'type': 'group_spacer'});
     }
 
-    // Add Uncategorized products if any remain
+    // 3. Add Uncategorized products by their category names dynamically
     if (unassignedProds.isNotEmpty) {
-      itemsToRender.add({
-        'type': 'header',
-        'id': 'uncategorized',
-        'name': 'OTHER SPARE PARTS',
-      });
-      for (int i = 0; i < unassignedProds.length; i++) {
-        itemsToRender.add({'type': 'product', 'data': unassignedProds[i]});
-        if (i < unassignedProds.length - 1) {
-          itemsToRender.add({'type': 'divider'});
-        }
+      // Group unassigned by their name
+      Map<String, List<dynamic>> dynamicGroups = {};
+      for (var p in unassignedProds) {
+        final name =
+            (p['categoryName'] ??
+                    (p['category'] is Map
+                        ? p['category']['name']
+                        : p['category']) ??
+                    'OTHER SPARE PARTS')
+                .toString()
+                .toUpperCase()
+                .trim();
+        if (dynamicGroups[name] == null) dynamicGroups[name] = [];
+        dynamicGroups[name]!.add(p);
       }
-      itemsToRender.add({'type': 'group_spacer'});
+
+      // Sort dynamic groups by name
+      final sortedGroupNames = dynamicGroups.keys.toList()..sort();
+
+      for (var groupName in sortedGroupNames) {
+        final groupProds = dynamicGroups[groupName]!;
+
+        itemsToRender.add({
+          'type': 'header',
+          'id': 'dynamic_$groupName',
+          'name': groupName,
+        });
+
+        for (int i = 0; i < groupProds.length; i++) {
+          itemsToRender.add({'type': 'product', 'data': groupProds[i]});
+          if (i < groupProds.length - 1) {
+            itemsToRender.add({'type': 'divider'});
+          }
+        }
+        itemsToRender.add({'type': 'group_spacer'});
+      }
     }
 
     if (itemsToRender.isEmpty) {
@@ -962,16 +1097,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           if (item['type'] == 'header') {
             return Container(
               key: _categoryKeys[item['id']],
-              height: isMobile ? 44 : 80, // Forced fixed height for precise landing calculation
-              alignment: Alignment.centerLeft,
-              child: Text(
-                item['name'],
-                style: AppTextStyles.heading3.copyWith(
-                  color: AppColors.textDark,
-                  fontSize: isMobile ? 15 : 22,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
+              height: 10, // Minimal height to maintain scroll logic keys
             );
           } else if (item['type'] == 'empty_category') {
             return Padding(
@@ -1084,129 +1210,129 @@ class _ProductsScreenState extends State<ProductsScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-            if ((p['minOrderQuantity'] ?? 1) > 1) ...[
-              Text(
-                'Minimum Order: ${p['minOrderQuantity']}',
-                style: TextStyle(
-                  fontSize: isMobile ? 11 : 13,
-                  color: Colors.orange.shade800,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: isMobile ? 4 : 8),
-            ],
-            if (!hasInCart)
-              OutlinedButton(
-                onPressed: () {
-                  cart.addItem(
-                    p['_id'],
-                    p['name'],
-                    (p['price'] as num).toDouble(),
-                    ApiService.getImageUrl(p['image']),
-                    minOrderQuantity: p['minOrderQuantity'] ?? 1,
-                  );
-                },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.electricBlue,
-                  side: const BorderSide(color: AppColors.electricBlue),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isMobile ? 10 : 16,
-                    vertical: isMobile ? 8 : 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+              if ((p['minOrderQuantity'] ?? 1) > 1) ...[
+                Text(
+                  'Minimum Order: ${p['minOrderQuantity']}',
+                  style: TextStyle(
+                    fontSize: isMobile ? 11 : 13,
+                    color: Colors.orange.shade800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Text(
-                      'Add to Quote',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: isMobile ? 11 : 14,
-                      ),
+                SizedBox(height: isMobile ? 4 : 8),
+              ],
+              if (!hasInCart)
+                OutlinedButton(
+                  onPressed: () {
+                    cart.addItem(
+                      p['_id'],
+                      p['name'],
+                      (p['price'] as num).toDouble(),
+                      ApiService.getImageUrl(p['image']),
+                      minOrderQuantity: p['minOrderQuantity'] ?? 1,
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.electricBlue,
+                    side: const BorderSide(color: AppColors.electricBlue),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isMobile ? 10 : 16,
+                      vertical: isMobile ? 8 : 12,
                     ),
-                    SizedBox(width: isMobile ? 4 : 8),
-                    Icon(Icons.add, size: isMobile ? 14 : 18),
-                  ],
-                ),
-              )
-            else
-              Container(
-                height: 40,
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: AppColors.electricBlue.withOpacity(0.2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(8),
-                  color: AppColors.electricBlue.withOpacity(0.05),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => cart.removeSingleItem(p['_id']),
-                      icon: Icon(
-                        cartItem.quantity > cartItem.minOrderQuantity
-                            ? Icons.remove
-                            : Icons.delete_outline,
-                        size: 18,
-                        color: cartItem.quantity > cartItem.minOrderQuantity
-                            ? AppColors.electricBlue
-                            : AppColors.textGrey,
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
-                      ),
-                    ),
-                    VerticalDivider(
-                      width: 1,
-                      color: AppColors.electricBlue.withOpacity(0.2),
-                    ),
-                    Container(
-                      width: 40,
-                      alignment: Alignment.center,
-                      child: Text(
-                        '${cartItem.quantity}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.electricBlue,
+                  child: Row(
+                    children: [
+                      Text(
+                        'Add to Quote',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: isMobile ? 11 : 14,
                         ),
                       ),
-                    ),
-                    VerticalDivider(
-                      width: 1,
+                      SizedBox(width: isMobile ? 4 : 8),
+                      Icon(Icons.add, size: isMobile ? 14 : 18),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  height: 40,
+                  decoration: BoxDecoration(
+                    border: Border.all(
                       color: AppColors.electricBlue.withOpacity(0.2),
                     ),
-                    IconButton(
-                      onPressed: () => cart.addItem(
-                        p['_id'],
-                        p['name'],
-                        (p['price'] as num).toDouble(),
-                        ApiService.getImageUrl(p['image']),
-                        minOrderQuantity: p['minOrderQuantity'] ?? 1,
+                    borderRadius: BorderRadius.circular(8),
+                    color: AppColors.electricBlue.withOpacity(0.05),
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => cart.removeSingleItem(p['_id']),
+                        icon: Icon(
+                          cartItem.quantity > cartItem.minOrderQuantity
+                              ? Icons.remove
+                              : Icons.delete_outline,
+                          size: 18,
+                          color: cartItem.quantity > cartItem.minOrderQuantity
+                              ? AppColors.electricBlue
+                              : AppColors.textGrey,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
                       ),
-                      icon: const Icon(
-                        Icons.add,
-                        size: 18,
-                        color: AppColors.electricBlue,
+                      VerticalDivider(
+                        width: 1,
+                        color: AppColors.electricBlue.withOpacity(0.2),
                       ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
+                      Container(
+                        width: 40,
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${cartItem.quantity}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.electricBlue,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      VerticalDivider(
+                        width: 1,
+                        color: AppColors.electricBlue.withOpacity(0.2),
+                      ),
+                      IconButton(
+                        onPressed: () => cart.addItem(
+                          p['_id'],
+                          p['name'],
+                          (p['price'] as num).toDouble(),
+                          ApiService.getImageUrl(p['image']),
+                          minOrderQuantity: p['minOrderQuantity'] ?? 1,
+                        ),
+                        icon: const Icon(
+                          Icons.add,
+                          size: 18,
+                          color: AppColors.electricBlue,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showMobileCart() {
     showModalBottomSheet(
