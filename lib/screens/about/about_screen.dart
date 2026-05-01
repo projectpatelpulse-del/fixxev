@@ -128,7 +128,6 @@ class _AboutScreenState extends State<AboutScreen> {
                         );
                       }),
 
-                      const SizedBox(height: 40),
                       _AboutCTASection(
                         title: _pageContent['ctaTitle'] ?? 'Ready to Join the EV Revolution?',
                         subtitle: _pageContent['ctaSubtitle'] ?? 'Partner with FIXXEV for reliable EV servicing and support.',
@@ -169,7 +168,7 @@ class _AboutHeroLight extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 900;
     return Container(
-      padding: EdgeInsets.only(top: isMobile ? 80 : 120, bottom: 60),
+      padding: EdgeInsets.only(top: isMobile ? 20 : 40, bottom: 40),
       width: double.infinity,
       color: Colors.white,
       child: Stack(
@@ -325,7 +324,7 @@ class _AboutZigZagBlock extends StatelessWidget {
     final isMobile = MediaQuery.of(context).size.width < 900;
 
     final textContent = Padding(
-      padding: EdgeInsets.all(isMobile ? 24 : 48),
+      padding: EdgeInsets.all(isMobile ? 20 : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -412,14 +411,14 @@ class _AboutZigZagBlock extends StatelessWidget {
     if (isMobile) {
       return Container(
         color: backgroundColor ?? Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 24),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(children: [imageContent, textContent]),
       );
     }
 
     return Container(
       color: backgroundColor ?? Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 80, vertical: 60),
+      padding: const EdgeInsets.symmetric(horizontal: 80, vertical: 40),
       child: Row(
         children: isReversed
             ? [Expanded(child: imageContent), const SizedBox(width: 48), Expanded(child: textContent)]
@@ -470,19 +469,19 @@ class _AboutCTASection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 80, horizontal: 24),
-      color: isRed ? Colors.redAccent.withOpacity(0.9) : AppColors.navDark,
+      padding: const EdgeInsets.only(top: 0, left: 24,right: 24,bottom: 40),
+      // color: isRed ? Colors.redAccent.withOpacity(0.9) : AppColors.navDark,
       child: Column(
         children: [
           Text(
             title,
-            style: AppTextStyles.heading2.copyWith(color: Colors.white),
+            style: AppTextStyles.heading2.copyWith(color: AppColors.primaryDark),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
           Text(
             subtitle,
-            style: AppTextStyles.bodyLarge.copyWith(color: Colors.white.withOpacity(0.9)),
+            style: AppTextStyles.bodyLarge.copyWith(color: AppColors.textMuted.withOpacity(0.8)),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 32),

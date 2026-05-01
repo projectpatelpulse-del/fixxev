@@ -68,25 +68,9 @@ class _FooterWidgetState extends State<FooterWidget> {
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: isMobile ? 24 : 80,
-              vertical: isMobile ? 40 : 80,
+              vertical: isMobile ? 20 : 20,
             ),
             child: isMobile ? _buildMobileLayout() : _buildDesktopLayout(),
-          ),
-          // Bottom bar
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 40),
-            decoration: const BoxDecoration(color: AppColors.backgroundDark),
-            child: Center(
-              child: Text(
-                '© ${DateTime.now().year} FIXXEV. All Rights Reserved.',
-                style: AppTextStyles.footerText.copyWith(
-                  fontSize: 12,
-                  color: Colors.white70,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
           ),
         ],
       ),
@@ -163,6 +147,14 @@ class _FooterWidgetState extends State<FooterWidget> {
         ),
         const SizedBox(height: 24),
         _buildSocialLinks(),
+        const SizedBox(height: 32),
+        Text(
+          '© ${DateTime.now().year} FIXXEV. All Rights Reserved.',
+          style: AppTextStyles.footerText.copyWith(
+            fontSize: 12,
+            color: Colors.white.withOpacity(0.5),
+          ),
+        ),
       ],
     );
   }

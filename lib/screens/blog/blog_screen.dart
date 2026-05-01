@@ -4,6 +4,7 @@ import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:fixxev/widgets/custom_app_bar.dart';
 import 'package:fixxev/widgets/footer_widget.dart';
 import 'package:fixxev/widgets/buttons/primary_button.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:fixxev/core/services/api_service.dart';
@@ -55,11 +56,10 @@ class _BlogScreenState extends State<BlogScreen> {
               return SingleChildScrollView(
                 child: Column(
                   children: [
-                    const SizedBox(height: 80), // Space for AppBar
+                    const SizedBox(height: 60), // Reduced from 80
                     _buildBlogHero(context, isMobile, content),
-                    const SizedBox(height: 80),
+                    const SizedBox(height: 40), // Reduced from 80
                     _buildBlogGrid(context, isMobile, blogPosts),
-                    const SizedBox(height: 100),
                     const FooterWidget(),
                   ],
                 ),
@@ -89,13 +89,13 @@ class _BlogScreenState extends State<BlogScreen> {
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 24 : 80,
-        vertical: 80,
+        vertical: 40, // Reduced from 80
       ),
       color: AppColors.backgroundLight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 40),
+          const SizedBox(height: 20), // Reduced from 40
           Text(
             content['title'] ?? 'Insights & News',
             style: AppTextStyles.heroTitle.copyWith(
@@ -147,7 +147,7 @@ class _BlogScreenState extends State<BlogScreen> {
                 crossAxisCount: 3,
                 crossAxisSpacing: 40,
                 mainAxisSpacing: 60,
-                childAspectRatio: 0.8,
+                childAspectRatio: 0.65, // Reduced from 0.8 to fix overflow
               ),
               itemCount: blogPosts.length,
               itemBuilder: (context, index) {
@@ -169,117 +169,7 @@ class _BlogScreenState extends State<BlogScreen> {
   }
 
   Widget _buildBlogCard(Map<String, String> post) {
-    return InkWell(
-      onTap: () => _handleBlogNavigation(post),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            height: 240,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.network(
-              post['image']!,
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (context, error, stackTrace) => Container(
-                color: AppColors.backgroundLight,
-                child: const Icon(
-                  Icons.article_outlined,
-                  size: 48,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Text(
-                post['category']!.toUpperCase(),
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.accentRed,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                width: 4,
-                height: 4,
-                decoration: const BoxDecoration(
-                  color: Colors.grey,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                post['date']!,
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.textGrey,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            post['title']!,
-            style: AppTextStyles.sectionTitle.copyWith(
-              fontSize: 22,
-              height: 1.3,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            post['excerpt']!,
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textMuted,
-              height: 1.5,
-            ),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 20),
-          TextButton(
-            onPressed: () => _handleBlogNavigation(post),
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              alignment: Alignment.centerLeft,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  post['externalUrl']!.isNotEmpty
-                      ? 'READ ARTICLE'
-                      : 'READ MORE',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.primaryNavy,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Icon(
-                  Icons.keyboard_arrow_right,
-                  color: AppColors.primaryNavy,
-                  size: 16,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return _HoverBlogCard(post: post, onTap: () => _handleBlogNavigation(post));
   }
 
   Future<void> _handleBlogNavigation(Map<String, String> post) async {
@@ -296,12 +186,161 @@ class _BlogScreenState extends State<BlogScreen> {
         }
       }
     } else {
-      // Internal navigation would go here if implemented
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Detail page coming soon!')),
-        );
+        context.go('/blog-detail', extra: post);
       }
     }
+  }
+}
+
+class _HoverBlogCard extends StatefulWidget {
+  final Map<String, String> post;
+  final VoidCallback onTap;
+
+  const _HoverBlogCard({required this.post, required this.onTap});
+
+  @override
+  State<_HoverBlogCard> createState() => _HoverBlogCardState();
+}
+
+class _HoverBlogCardState extends State<_HoverBlogCard> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          transform: Matrix4.identity()..translate(0.0, _isHovered ? -12.0 : 0.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Image Container with floating tag
+              Stack(
+                children: [
+                  Container(
+                    height: 220,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _isHovered 
+                              ? AppColors.primaryNavy.withOpacity(0.2)
+                              : Colors.black.withOpacity(0.08),
+                          blurRadius: _isHovered ? 30 : 20,
+                          offset: Offset(0, _isHovered ? 15 : 10),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.network(
+                      widget.post['image']!,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: AppColors.backgroundLight,
+                        child: const Icon(Icons.article_outlined, size: 48, color: AppColors.textMuted),
+                      ),
+                    ),
+                  ),
+                  // Floating Category Tag
+                  Positioned(
+                    top: 16,
+                    left: 16,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.9),
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 10,
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        widget.post['category']!.toUpperCase(),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.primaryNavy,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 10,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              // Meta Info (Date)
+              Row(
+                children: [
+                  Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textGrey.withOpacity(0.7)),
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.post['date']!,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textGrey.withOpacity(0.8),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Title
+              Text(
+                widget.post['title']!,
+                style: AppTextStyles.sectionTitle.copyWith(
+                  fontSize: 20,
+                  height: 1.3,
+                  color: _isHovered ? AppColors.accentBlue : AppColors.primaryNavy,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
+              // Excerpt
+              Text(
+                widget.post['excerpt']!,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textGrey,
+                  height: 1.6,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 16),
+              // Modern Read More Link
+              Row(
+                children: [
+                  Text(
+                    widget.post['externalUrl']!.isNotEmpty ? 'READ ARTICLE' : 'READ STORY',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.primaryNavy,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  AnimatedPadding(
+                    duration: const Duration(milliseconds: 200),
+                    padding: EdgeInsets.only(left: _isHovered ? 8.0 : 4.0),
+                    child: const Icon(Icons.arrow_forward_rounded, color: AppColors.primaryNavy, size: 16),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

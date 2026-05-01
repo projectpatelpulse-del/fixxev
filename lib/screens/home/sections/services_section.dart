@@ -129,7 +129,7 @@ class _ServicesSectionState extends State<ServicesSection>
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 20 : 80,
-        vertical: isMobile ? 60 : 100,
+        vertical: 60,
       ),
       color: AppColors.backgroundLight,
       child: isMobile 

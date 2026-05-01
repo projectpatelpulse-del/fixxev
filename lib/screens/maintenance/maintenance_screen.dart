@@ -1,5 +1,5 @@
-import 'dart:html' as html;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
 
@@ -142,7 +142,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTicker
                         const SizedBox(height: 32),
                         OutlinedButton.icon(
                           onPressed: () {
-                            html.window.location.reload();
+                            context.go('/');
                           },
                           icon: const Icon(Icons.refresh, size: 18),
                           label: const Text('CHECK AGAIN'),

@@ -116,7 +116,7 @@ class _FranchiseHero extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 24 : 80,
-        vertical: 120,
+        vertical: 30,
       ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -134,7 +134,7 @@ class _FranchiseHero extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const SizedBox(height: 60),
+          const SizedBox(height: 10),
           Text(
             content['heroTagline'] ?? 'BE THE PART OF',
             style: AppTextStyles.sectionLabel.copyWith(
@@ -142,7 +142,7 @@ class _FranchiseHero extends StatelessWidget {
               letterSpacing: 4,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Text(
             content['heroTitle'] ?? 'FIXXEV Franchise',
             style: AppTextStyles.heroTitle.copyWith(
@@ -151,7 +151,7 @@ class _FranchiseHero extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           Container(
             constraints: const BoxConstraints(maxWidth: 700),
             child: Text(
@@ -163,7 +163,7 @@ class _FranchiseHero extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 30),
           PrimaryButton(
             text: 'BECOME A PARTNER',
             onPressed: () => context.go('/contact'),
@@ -190,7 +190,7 @@ class _WhatWeDoSection extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: 100,
+        vertical: 40,
         horizontal: isMobile ? 24 : 80,
       ),
       color: Colors.white,
@@ -314,7 +314,7 @@ class _FranchiseOptionsSection extends StatelessWidget {
     
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: 100,
+        vertical: 40,
         horizontal: isMobile ? 24 : 80,
       ),
       color: AppColors.backgroundLight,
@@ -335,7 +335,7 @@ class _FranchiseOptionsSection extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 60),
+          const SizedBox(height: 40),
           _buildStaticCards(context, isMobile),
         ],
       ),
@@ -539,7 +539,7 @@ class _WhyPartnerSection extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: 100,
+        vertical: 40,
         horizontal: isMobile ? 24 : 80,
       ),
       color: AppColors.primaryNavy,
@@ -560,7 +560,7 @@ class _WhyPartnerSection extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 60),
+          const SizedBox(height: 40),
           Wrap(
             spacing: 30,
             runSpacing: 30,
@@ -572,7 +572,7 @@ class _WhyPartnerSection extends StatelessWidget {
               _buildStatCard(content['stat4Value'] ?? '24/7', content['stat4Label'] ?? 'Support Available'),
             ],
           ),
-          const SizedBox(height: 60),
+          const SizedBox(height: 40),
           Container(
             constraints: const BoxConstraints(maxWidth: 800),
             child: Text(
@@ -694,7 +694,7 @@ class _InquiryFormSectionState extends State<_InquiryFormSection> {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: 100,
+        vertical: 40,
         horizontal: isMobile ? 24 : 80,
       ),
       color: Colors.white,

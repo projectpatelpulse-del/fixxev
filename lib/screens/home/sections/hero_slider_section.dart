@@ -8,7 +8,6 @@ import 'package:fixxev/core/providers/theme_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
-/// Hero Carousel section with high-quality 4K background images - Ken Burns Zoom Effect
 class HeroSliderSection extends StatefulWidget {
   final Map<String, dynamic> content;
   const HeroSliderSection({super.key, required this.content});

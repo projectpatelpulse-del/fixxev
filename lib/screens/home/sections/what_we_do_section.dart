@@ -146,7 +146,7 @@ class _WhatWeDoSectionState extends State<WhatWeDoSection>
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 20 : 80,
-        vertical: isMobile ? 60 : 80,
+        vertical: 60,
       ),
       color: AppColors.white,
       child: isMobile

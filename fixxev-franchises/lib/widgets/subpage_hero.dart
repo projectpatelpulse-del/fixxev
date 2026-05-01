@@ -48,7 +48,7 @@ class _SubPageHeroState extends State<SubPageHero> with SingleTickerProviderStat
     final isMobile = screenWidth < 900;
 
     return Container(
-      height: isMobile ? 500 : 550,
+      height: isMobile ? 250 : 200,
       width: double.infinity,
       color: AppColors.primaryNavy,
       child: Stack(

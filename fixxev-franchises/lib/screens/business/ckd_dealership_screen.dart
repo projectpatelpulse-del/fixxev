@@ -22,7 +22,6 @@ class _CKDealershipScreenState extends State<CKDealershipScreen> {
   Map<String, dynamic> _content = {};
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-
   @override
   void initState() {
     super.initState();
@@ -116,7 +115,7 @@ class _FranchiseHero extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 24 : 80,
-        vertical: 120,
+        vertical: 12,
       ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -125,9 +124,14 @@ class _FranchiseHero extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
         image: DecorationImage(
-          image: (content['heroImage'] != null && content['heroImage'].toString().isNotEmpty)
+          image:
+              (content['heroImage'] != null &&
+                  content['heroImage'].toString().isNotEmpty)
               ? NetworkImage(content['heroImage'])
-              : const NetworkImage('https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=1600') as ImageProvider,
+              : const NetworkImage(
+                      'https://images.unsplash.com/photo-1560472354-b33ff0c44a43?w=1600',
+                    )
+                    as ImageProvider,
           fit: BoxFit.cover,
           opacity: 0.15,
         ),
@@ -155,7 +159,8 @@ class _FranchiseHero extends StatelessWidget {
           Container(
             constraints: const BoxConstraints(maxWidth: 700),
             child: Text(
-              content['heroSubtitle'] ?? 'Join India\'s fastest-growing EV service ecosystem. Partner with us as a Spare Parts Dealer or Service Center and be at the forefront of the electric mobility revolution.',
+              content['heroSubtitle'] ??
+                  'Join India\'s fastest-growing EV service ecosystem. Partner with us as a Spare Parts Dealer or Service Center and be at the forefront of the electric mobility revolution.',
               style: AppTextStyles.heroSubtitle.copyWith(
                 fontSize: 18,
                 color: Colors.white.withOpacity(0.85),
@@ -183,10 +188,16 @@ class _WhatWeDoSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 900;
-    
+
     // Parse features from multiline/comma string
-    String featuresStr = content['missionFeatures'] ?? 'Multi-brand EV servicing and repairs\nGenuine spare parts distribution\nBattery diagnostics and refurbishment\n24/7 roadside assistance network\nPan-India service coverage';
-    List<String> features = featuresStr.split(RegExp(r'[\n,]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    String featuresStr =
+        content['missionFeatures'] ??
+        'Multi-brand EV servicing and repairs\nGenuine spare parts distribution\nBattery diagnostics and refurbishment\n24/7 roadside assistance network\nPan-India service coverage';
+    List<String> features = featuresStr
+        .split(RegExp(r'[\n,]'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -224,7 +235,9 @@ class _WhatWeDoSection extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         image: DecorationImage(
           image: (imageUrl != null && imageUrl.isNotEmpty)
-              ? (imageUrl.startsWith('http') ? NetworkImage(imageUrl) : AssetImage(imageUrl) as ImageProvider)
+              ? (imageUrl.startsWith('http')
+                    ? NetworkImage(imageUrl)
+                    : AssetImage(imageUrl) as ImageProvider)
               : const AssetImage('assets/images/franchise_mission.png'),
           fit: BoxFit.cover,
         ),
@@ -261,7 +274,8 @@ class _WhatWeDoSection extends StatelessWidget {
         Container(width: 50, height: 4, color: AppColors.accentBlue),
         const SizedBox(height: 24),
         Text(
-          content['missionDesc'] ?? 'FIXXEV is building India\'s most comprehensive EV after-sales service network. We provide:',
+          content['missionDesc'] ??
+              'FIXXEV is building India\'s most comprehensive EV after-sales service network. We provide:',
           style: AppTextStyles.bodyMedium.copyWith(
             color: AppColors.textGrey,
             height: 1.7,
@@ -269,7 +283,9 @@ class _WhatWeDoSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        ...features.map((feature) => _buildFeatureItem(Icons.check_circle_outline, feature)),
+        ...features.map(
+          (feature) => _buildFeatureItem(Icons.check_circle_outline, feature),
+        ),
       ],
     );
   }
@@ -311,7 +327,7 @@ class _FranchiseOptionsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 900;
-    
+
     return Container(
       padding: EdgeInsets.symmetric(
         vertical: 100,
@@ -342,14 +358,25 @@ class _FranchiseOptionsSection extends StatelessWidget {
     );
   }
 
-
   Widget _buildStaticCards(BuildContext context, bool isMobile) {
     // Fallback to old static content
-    String sparePartsBenefitsStr = content['sparePartsBenefits'] ?? 'Direct OEM partnerships\nCompetitive wholesale pricing\nInventory management support\nMarketing & branding assistance\nTraining on EV components';
-    List<String> sparePartsBenefits = sparePartsBenefitsStr.split(RegExp(r'[\n,]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-    
-    String serviceCenterBenefitsStr = content['serviceCenterBenefits'] ?? 'Complete center setup support\nAIOT diagnostic tools access\nCertified technician training\nLead generation support\nFleet management contracts';
-    List<String> serviceCenterBenefits = serviceCenterBenefitsStr.split(RegExp(r'[\n,]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    String sparePartsBenefitsStr =
+        content['sparePartsBenefits'] ??
+        'Direct OEM partnerships\nCompetitive wholesale pricing\nInventory management support\nMarketing & branding assistance\nTraining on EV components';
+    List<String> sparePartsBenefits = sparePartsBenefitsStr
+        .split(RegExp(r'[\n,]'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    String serviceCenterBenefitsStr =
+        content['serviceCenterBenefits'] ??
+        'Complete center setup support\nAIOT diagnostic tools access\nCertified technician training\nLead generation support\nFleet management contracts';
+    List<String> serviceCenterBenefits = serviceCenterBenefitsStr
+        .split(RegExp(r'[\n,]'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
 
     if (isMobile) {
       return Column(
@@ -357,8 +384,12 @@ class _FranchiseOptionsSection extends StatelessWidget {
           _buildFranchiseCard(
             context,
             title: content['sparePartsTitle'] ?? 'Spare Parts Dealer',
-            description: content['sparePartsDesc'] ?? 'Become an authorized FIXXEV spare parts distributor.',
-            imageUrl: content['sparePartsImage'] ?? 'assets/images/franchise_parts.png',
+            description:
+                content['sparePartsDesc'] ??
+                'Become an authorized FIXXEV spare parts distributor.',
+            imageUrl:
+                content['sparePartsImage'] ??
+                'assets/images/franchise_parts.png',
             benefits: sparePartsBenefits,
             icon: Icons.inventory_2,
           ),
@@ -366,15 +397,19 @@ class _FranchiseOptionsSection extends StatelessWidget {
           _buildFranchiseCard(
             context,
             title: content['serviceCenterTitle'] ?? 'Service Center Dealer',
-            description: content['serviceCenterDesc'] ?? 'Open an authorized FIXXEV service center.',
-            imageUrl: content['serviceCenterImage'] ?? 'assets/images/franchise_service.png',
+            description:
+                content['serviceCenterDesc'] ??
+                'Open an authorized FIXXEV service center.',
+            imageUrl:
+                content['serviceCenterImage'] ??
+                'assets/images/franchise_service.png',
             benefits: serviceCenterBenefits,
             icon: Icons.build_circle,
           ),
         ],
       );
     }
-    
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -382,8 +417,12 @@ class _FranchiseOptionsSection extends StatelessWidget {
           child: _buildFranchiseCard(
             context,
             title: content['sparePartsTitle'] ?? 'Spare Parts Dealer',
-            description: content['sparePartsDesc'] ?? 'Become an authorized FIXXEV spare parts distributor.',
-            imageUrl: content['sparePartsImage'] ?? 'assets/images/franchise_parts.png',
+            description:
+                content['sparePartsDesc'] ??
+                'Become an authorized FIXXEV spare parts distributor.',
+            imageUrl:
+                content['sparePartsImage'] ??
+                'assets/images/franchise_parts.png',
             benefits: sparePartsBenefits,
             icon: Icons.inventory_2,
           ),
@@ -393,8 +432,12 @@ class _FranchiseOptionsSection extends StatelessWidget {
           child: _buildFranchiseCard(
             context,
             title: content['serviceCenterTitle'] ?? 'Service Center Dealer',
-            description: content['serviceCenterDesc'] ?? 'Open an authorized FIXXEV service center.',
-            imageUrl: content['serviceCenterImage'] ?? 'assets/images/franchise_service.png',
+            description:
+                content['serviceCenterDesc'] ??
+                'Open an authorized FIXXEV service center.',
+            imageUrl:
+                content['serviceCenterImage'] ??
+                'assets/images/franchise_service.png',
             benefits: serviceCenterBenefits,
             icon: Icons.build_circle,
           ),
@@ -432,7 +475,9 @@ class _FranchiseOptionsSection extends StatelessWidget {
             height: 220,
             decoration: BoxDecoration(
               image: DecorationImage(
-                image: imageUrl.startsWith('http') ? NetworkImage(imageUrl) : AssetImage(imageUrl) as ImageProvider,
+                image: imageUrl.startsWith('http')
+                    ? NetworkImage(imageUrl)
+                    : AssetImage(imageUrl) as ImageProvider,
                 fit: BoxFit.cover,
               ),
             ),
@@ -495,21 +540,29 @@ class _FranchiseOptionsSection extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                ...benefits.map((benefit) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        children: [
-                          Icon(Icons.check_circle, color: AppColors.accentTeal, size: 20),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              benefit,
-                              style: AppTextStyles.bodyMedium.copyWith(fontSize: 14),
+                ...benefits.map(
+                  (benefit) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle,
+                          color: AppColors.accentTeal,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            benefit,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontSize: 14,
                             ),
                           ),
-                        ],
-                      ),
-                    )),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
@@ -566,17 +619,30 @@ class _WhyPartnerSection extends StatelessWidget {
             runSpacing: 30,
             alignment: WrapAlignment.center,
             children: [
-              _buildStatCard(content['stat1Value'] ?? '20+', content['stat1Label'] ?? 'Years Combined Experience'),
-              _buildStatCard(content['stat2Value'] ?? '50+', content['stat2Label'] ?? 'Cities Covered'),
-              _buildStatCard(content['stat3Value'] ?? '5000+', content['stat3Label'] ?? 'Happy Customers'),
-              _buildStatCard(content['stat4Value'] ?? '24/7', content['stat4Label'] ?? 'Support Available'),
+              _buildStatCard(
+                content['stat1Value'] ?? '20+',
+                content['stat1Label'] ?? 'Years Combined Experience',
+              ),
+              _buildStatCard(
+                content['stat2Value'] ?? '50+',
+                content['stat2Label'] ?? 'Cities Covered',
+              ),
+              _buildStatCard(
+                content['stat3Value'] ?? '5000+',
+                content['stat3Label'] ?? 'Happy Customers',
+              ),
+              _buildStatCard(
+                content['stat4Value'] ?? '24/7',
+                content['stat4Label'] ?? 'Support Available',
+              ),
             ],
           ),
           const SizedBox(height: 60),
           Container(
             constraints: const BoxConstraints(maxWidth: 800),
             child: Text(
-              content['whyPartnerDesc'] ?? 'FIXXEV is backed by industry veterans with over 20 years of experience in the EV space. Our partners get access to cutting-edge technology, comprehensive training, and continuous support to build a successful business.',
+              content['whyPartnerDesc'] ??
+                  'FIXXEV is backed by industry veterans with over 20 years of experience in the EV space. Our partners get access to cutting-edge technology, comprehensive training, and continuous support to build a successful business.',
               style: AppTextStyles.bodyMedium.copyWith(
                 color: Colors.white.withOpacity(0.8),
                 height: 1.7,
@@ -663,11 +729,9 @@ class _InquiryFormSectionState extends State<_InquiryFormSection> {
       'email': _emailController.text,
       'phone': _phoneController.text,
       'type': 'Franchise',
-      'message': 'Franchise Inquiry: $_selectedType from ${_cityController.text}',
-      'details': {
-        'city': _cityController.text,
-        'franchiseType': _selectedType,
-      },
+      'message':
+          'Franchise Inquiry: $_selectedType from ${_cityController.text}',
+      'details': {'city': _cityController.text, 'franchiseType': _selectedType},
     });
 
     if (mounted) {
@@ -723,16 +787,34 @@ class _InquiryFormSectionState extends State<_InquiryFormSection> {
               const SizedBox(height: 8),
               Text(
                 'Fill in your details and we\'ll get back to you',
-                style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textGrey),
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.textGrey,
+                ),
               ),
               const SizedBox(height: 32),
-              _buildTextField(_nameController, 'Full Name', Icons.person_outline),
+              _buildTextField(
+                _nameController,
+                'Full Name',
+                Icons.person_outline,
+              ),
               const SizedBox(height: 16),
-              _buildTextField(_emailController, 'Email Address', Icons.email_outlined),
+              _buildTextField(
+                _emailController,
+                'Email Address',
+                Icons.email_outlined,
+              ),
               const SizedBox(height: 16),
-              _buildTextField(_phoneController, 'Phone Number', Icons.phone_outlined),
+              _buildTextField(
+                _phoneController,
+                'Phone Number',
+                Icons.phone_outlined,
+              ),
               const SizedBox(height: 16),
-              _buildTextField(_cityController, 'City', Icons.location_city_outlined),
+              _buildTextField(
+                _cityController,
+                'City',
+                Icons.location_city_outlined,
+              ),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -746,10 +828,10 @@ class _InquiryFormSectionState extends State<_InquiryFormSection> {
                     value: _selectedType,
                     isExpanded: true,
                     items: ['Spare Parts Dealer', 'Service Center Dealer']
-                        .map((type) => DropdownMenuItem(
-                              value: type,
-                              child: Text(type),
-                            ))
+                        .map(
+                          (type) =>
+                              DropdownMenuItem(value: type, child: Text(type)),
+                        )
                         .toList(),
                     onChanged: (value) {
                       if (value != null) {
@@ -775,7 +857,11 @@ class _InquiryFormSectionState extends State<_InquiryFormSection> {
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String hint, IconData icon) {
+  Widget _buildTextField(
+    TextEditingController controller,
+    String hint,
+    IconData icon,
+  ) {
     return TextField(
       controller: controller,
       decoration: InputDecoration(

@@ -48,7 +48,7 @@ class _WhyChooseUsSectionState extends State<WhyChooseUsSection> {
         color: Colors.black.withOpacity(0.6), // Dark overlay
         padding: EdgeInsets.symmetric(
           horizontal: isMobile ? 24 : 80,
-          vertical: 100,
+          vertical: 60,
         ),
         child: Center(
           child: Container(
@@ -255,4 +255,3 @@ class _WhyChooseUsSectionState extends State<WhyChooseUsSection> {
     }
   }
 }
-

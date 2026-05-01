@@ -50,7 +50,7 @@ class _SubPageHeroState extends State<SubPageHero>
     final isMobile = screenWidth < 900;
 
     return Container(
-      height: isMobile ? 500 : 550,
+      height: isMobile ? 250 : 300,
       width: double.infinity,
       color: AppColors.primaryNavy,
       child: Stack(

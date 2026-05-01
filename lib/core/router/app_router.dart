@@ -8,6 +8,7 @@ import '../../screens/business/ckd_dealership_screen.dart';
 import '../../screens/business/ckd_container_screen.dart';
 import '../../screens/products/products_screen.dart';
 import '../../screens/blog/blog_screen.dart';
+import '../../screens/blog/blog_detail_screen.dart';
 import '../../screens/products/product_detail_screen.dart';
 
 import '../../screens/maintenance/maintenance_screen.dart';
@@ -66,6 +67,13 @@ class AppRouter {
         builder: (context, state) => const ProductsScreen(),
       ),
       GoRoute(path: '/blog', builder: (context, state) => const BlogScreen()),
+      GoRoute(
+        path: '/blog-detail',
+        builder: (context, state) {
+          final post = state.extra as Map<String, String>;
+          return BlogDetailScreen(post: post);
+        },
+      ),
       GoRoute(
         path: '/product-detail',
         builder: (context, state) {

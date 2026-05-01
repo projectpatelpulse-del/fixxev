@@ -69,7 +69,7 @@ class _PartnersCarouselSectionState extends State<PartnersCarouselSection>
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 60),
+      padding: const EdgeInsets.symmetric(vertical: 30),
       decoration: const BoxDecoration(
         color: Color(0xFFF8F9FA),
       ),
@@ -84,7 +84,7 @@ class _PartnersCarouselSectionState extends State<PartnersCarouselSection>
               color: AppColors.primaryNavy.withAlpha(180),
             ),
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 20),
           SizedBox(
             height: 60,
             child: ListView.builder(

@@ -224,8 +224,8 @@ class _HeroWithFormSection extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.only(
-        top: 140, // Space for navbar
-        bottom: 80,
+        top: 100, // Space for navbar
+        bottom: 60,
         left: isMobile ? 24 : 80,
         right: isMobile ? 24 : 80,
       ),
@@ -403,7 +403,7 @@ class _CommunitySection extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: isMobile ? 60 : 100,
+        vertical: 60,
         horizontal: isMobile ? 24 : 80,
       ),
       color: Colors.white,
@@ -494,7 +494,7 @@ class _CommunitySection extends StatelessWidget {
               ? NetworkImage(content['communityImage'])
               : const AssetImage('assets/images/fixx_community_v3.png')
                     as ImageProvider,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
         ),
       ),
     );
@@ -591,7 +591,7 @@ class _WhyChooseDarkSection extends StatelessWidget {
     return Container(
       color: AppColors.primary, // Electric Blue
       padding: EdgeInsets.symmetric(
-        vertical: 65,
+        vertical: 40,
         horizontal: isMobile ? 24 : 80,
       ),
       child: Center(
@@ -611,7 +611,7 @@ class _WhyChooseDarkSection extends StatelessWidget {
                     'When you partner with Fixx EV, you get a full-stack EV business solution:',
                 style: AppTextStyles.bodyLarge.copyWith(color: Colors.white70),
               ),
-              const SizedBox(height: 50),
+              const SizedBox(height: 32),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final crossAxisCount = isMobile
@@ -697,9 +697,11 @@ class _SmarterShowroomsSection extends StatelessWidget {
     final isRed = content['smarterIsRed'] ?? false;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        vertical: isMobile ? 60 : 100,
-        horizontal: isMobile ? 24 : 80,
+      padding: EdgeInsets.only(
+        bottom: 10,
+        top: 20,
+        left: isMobile ? 24 : 80,
+        right: isMobile ? 24 : 80,
       ),
       child: Center(
         child: Container(
@@ -757,7 +759,7 @@ class _SmarterShowroomsSection extends StatelessWidget {
             height: 1.6,
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
         // Dynamic Checklist
         ...(content['smarterItems'] != null
                 ? (content['smarterItems'] as String).split('\n')
@@ -774,7 +776,7 @@ class _SmarterShowroomsSection extends StatelessWidget {
                   _CheckList(text: item.trim(), boldText: '', isRed: isRed),
             ),
 
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
         Text(
           'This gives your brand instant credibility and trust in the market.',
           style: AppTextStyles.bodyLarge.copyWith(
@@ -790,20 +792,20 @@ class _SmarterShowroomsSection extends StatelessWidget {
     return Container(
       height: isMobile ? 350 : 500,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        // color: Colors.grey.shade100,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20),
-        ],
+        // boxShadow: [
+        //   BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20),
+        // ],
       ),
       clipBehavior: Clip.antiAlias,
       child:
           content['smarterImage'] != null &&
               content['smarterImage'].toString().isNotEmpty
-          ? Image.network(content['smarterImage'], fit: BoxFit.cover)
+          ? Image.network(content['smarterImage'], fit: BoxFit.contain)
           : Image.asset(
               'assets/images/your_ev_brand_v3.png',
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
             ),
     );
   }
@@ -884,9 +886,11 @@ class _ScalableFutureSection extends StatelessWidget {
     final isRed = content['whyIsRed'] ?? false;
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        vertical: isMobile ? 60 : 100,
-        horizontal: isMobile ? 24 : 80,
+      padding: EdgeInsets.only(
+        left: isMobile ? 24 : 80,
+        right: isMobile ? 24 : 80,
+        top: 0,
+        bottom: 30
       ),
       color: Colors.white,
       child: Center(
@@ -928,7 +932,7 @@ class _ScalableFutureSection extends StatelessWidget {
               ? NetworkImage(content['whyImage'])
               : const AssetImage('assets/images/why_fixx_ev_v3.png')
                     as ImageProvider,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
         ),
       ),
     );
@@ -1051,7 +1055,7 @@ class _ProcessDarkSection extends StatelessWidget {
     return Container(
       color: AppColors.primary,
       padding: EdgeInsets.symmetric(
-        vertical: 65,
+        vertical: 40,
         horizontal: isMobile ? 24 : 80,
       ),
       child: Center(
@@ -1071,7 +1075,7 @@ class _ProcessDarkSection extends StatelessWidget {
                     'Fixx EV helps you go from factory to showroom to customer with one trusted partner, whether you are:',
                 style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
               ),
-              const SizedBox(height: 50),
+              const SizedBox(height: 32),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final crossAxisCount = isMobile
@@ -1239,7 +1243,7 @@ class _NetworkMapSection extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: isMobile ? 60 : 100,
+        vertical: 60,
         horizontal: isMobile ? 24 : 80,
       ),
       child: Center(
@@ -1468,7 +1472,7 @@ class _ModelsGridSectionState extends State<_ModelsGridSection> {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: 80,
+        vertical: 40,
         horizontal: isMobile ? 24 : 80,
       ),
       color: const Color(0xFFF9F9F9),
@@ -1690,7 +1694,7 @@ class _BottomFormSection extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: isMobile ? 60 : 100,
+        vertical: 60,
         horizontal: isMobile ? 24 : 80,
       ),
       child: Center(

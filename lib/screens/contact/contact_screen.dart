@@ -112,7 +112,7 @@ class _ContactScreenState extends State<ContactScreen> {
 
                     Container(
                       padding: EdgeInsets.symmetric(
-                        vertical: 100,
+                        vertical: 20, // Reduced from 40
                         horizontal: MediaQuery.of(context).size.width < 768
                             ? 20
                             : 80,
@@ -132,7 +132,7 @@ class _ContactScreenState extends State<ContactScreen> {
                                     'Visit our center or send us a message',
                                 centered: true,
                               ),
-                              const SizedBox(height: 60),
+                              const SizedBox(height: 20), // Reduced from 40
 
                               // Form Toggle - Moved above the forms
                               Container(
@@ -158,7 +158,7 @@ class _ContactScreenState extends State<ContactScreen> {
                                 ),
                               ),
 
-                              const SizedBox(height: 60),
+                              const SizedBox(height: 40),
 
                               LayoutBuilder(
                                 builder: (context, constraints) {
@@ -172,7 +172,7 @@ class _ContactScreenState extends State<ContactScreen> {
                                     return Column(
                                       children: [
                                         _buildContactInfoGrid(content),
-                                        const SizedBox(height: 60),
+                                        const SizedBox(height: 20), // Reduced from 40
                                         _buildContactForm(),
                                       ],
                                     );
@@ -204,7 +204,7 @@ class _ContactScreenState extends State<ContactScreen> {
 
                     // Map Placeholder
                     Container(
-                      height: 400,
+                      height: 250, // Reduced from 300
                       width: double.infinity,
                       color: AppColors.backgroundDark,
                       child: Stack(
@@ -213,7 +213,7 @@ class _ContactScreenState extends State<ContactScreen> {
                             content['mapImage'] ??
                                 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?ixlib=rb-4.0.3&auto=format&fit=crop&w=2560&q=80',
                             width: double.infinity,
-                            height: 400,
+                            height: 250, // Reduced from 300
                             fit: BoxFit.cover,
                             opacity: const AlwaysStoppedAnimation<double>(0.4),
                           ),
@@ -226,18 +226,27 @@ class _ContactScreenState extends State<ContactScreen> {
                                   color: AppColors.accentRed,
                                   size: 60,
                                 ),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 10), // Reduced from 20
                                 PrimaryButton(
                                   text:
                                       content['mapButtonText'] ??
                                       'OPEN IN GOOGLE MAPS',
                                   onPressed: () async {
-                                    final url = content['mapUrl'];
-                                    if (url != null && url.isNotEmpty) {
-                                      final uri = Uri.parse(url);
-                                      if (await canLaunchUrl(uri)) {
-                                        await launchUrl(uri);
-                                      }
+                                    final address =
+                                        content['address'] ??
+                                        AppConstants.address;
+                                    final encodedAddress = Uri.encodeComponent(
+                                      address,
+                                    );
+                                    final googleMapsUrl =
+                                        'https://www.google.com/maps/search/?api=1&query=$encodedAddress';
+
+                                    final uri = Uri.parse(googleMapsUrl);
+                                    if (await canLaunchUrl(uri)) {
+                                      await launchUrl(
+                                        uri,
+                                        mode: LaunchMode.externalApplication,
+                                      );
                                     }
                                   },
                                   icon: Icons.map,
@@ -283,25 +292,25 @@ class _ContactScreenState extends State<ContactScreen> {
           title: content['addressTitle'] ?? 'Visit Our HQ',
           detail: content['address'] ?? AppConstants.address,
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 24),
         _ContactInfoItem(
           icon: Icons.phone_in_talk,
           title: content['phoneTitle'] ?? 'Direct Support',
           detail: content['phone'] ?? AppConstants.phoneNumber,
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 24),
         _ContactInfoItem(
           icon: Icons.schedule,
           title: content['workingHoursTitle'] ?? 'Working Hours',
           detail: content['workingHours'] ?? 'Mon - Sat: 9:00 AM - 8:00 PM',
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 24),
         _ContactInfoItem(
           icon: Icons.email_outlined,
           title: content['emailTitle'] ?? 'Email Inquiry',
           detail: content['email'] ?? AppConstants.email,
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 24),
         const Divider(),
         const SizedBox(height: 30),
         Text(
@@ -410,7 +419,7 @@ class _ContactScreenState extends State<ContactScreen> {
             'SEND A MESSAGE',
             style: AppTextStyles.sectionTitleLight.copyWith(fontSize: 24),
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 30),
           _CustomTextField(hint: 'Full Name', controller: _nameController),
           const SizedBox(height: 24),
           _CustomTextField(hint: 'Email Address', controller: _emailController),
@@ -422,7 +431,7 @@ class _ContactScreenState extends State<ContactScreen> {
             maxLines: 5,
             controller: _messageController,
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 30),
           PrimaryButton(
             text: _isSubmitting ? 'SENDING...' : 'SUBMIT REQUEST',
             onPressed: _isSubmitting ? () {} : _submitGeneralInquiry,
@@ -534,7 +543,7 @@ class _ContactScreenState extends State<ContactScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 50),
+            const SizedBox(height: 30),
 
             _buildSectionContainer(
               title: 'Personal Details',
@@ -632,7 +641,7 @@ class _ContactScreenState extends State<ContactScreen> {
               ),
             ),
 
-            const SizedBox(height: 30),
+            const SizedBox(height: 20),
 
             _buildSectionContainer(
               title: 'Business Interest',
@@ -662,7 +671,7 @@ class _ContactScreenState extends State<ContactScreen> {
               ),
             ),
 
-            const SizedBox(height: 30),
+            const SizedBox(height: 20),
 
             _buildSectionContainer(
               title: 'Location Details',
@@ -699,7 +708,7 @@ class _ContactScreenState extends State<ContactScreen> {
               ),
             ),
 
-            const SizedBox(height: 30),
+            const SizedBox(height: 20),
 
             _buildSectionContainer(
               title: 'Experience & Involvement',
@@ -743,7 +752,7 @@ class _ContactScreenState extends State<ContactScreen> {
               ),
             ),
 
-            const SizedBox(height: 30),
+            const SizedBox(height: 20),
 
             _buildSectionContainer(
               title: 'Your Vision',
