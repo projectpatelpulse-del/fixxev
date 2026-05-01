@@ -142,7 +142,7 @@ class PdfService {
                               if (logo != null)
                                 pw.Image(logo, width: 80, height: 40),
                               pw.SizedBox(height: 5),
-                              pw.Text('FIXX EV technologies Pvt Ltd',
+                              pw.Text('FIXX EV Technologies Pvt Ltd',
                                   style: pw.TextStyle(
                                       font: fontBold, fontSize: 13)),
                               pw.Text('(DRIVING INDIA\'S EV FUTURE)',
@@ -434,7 +434,7 @@ class PdfService {
                                     font: font,
                                     fontSize: 7,
                                     color: PdfColors.grey700)),
-                            pw.Text('FOR FIXX EV technologies Pvt Ltd',
+                            pw.Text('FOR FIXX EV Technologies Pvt Ltd',
                                 style:
                                     pw.TextStyle(font: fontBold, fontSize: 8)),
                             pw.SizedBox(height: 20),
@@ -986,7 +986,7 @@ class PdfService {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
-                'Fixx Ev technologies Pvt Ltd',
+                'Fixx Ev Technologies Pvt Ltd',
                 style: pw.TextStyle(font: fontBold, fontSize: 16),
               ),
               pw.SizedBox(height: 4),
@@ -1587,7 +1587,7 @@ class PdfService {
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.center,
                     children: [
-                      pw.Text('For: Fixx Ev technologies Pvt Ltd',
+                      pw.Text('For: Fixx Ev Technologies Pvt Ltd',
                           style: pw.TextStyle(font: fontBold, fontSize: 10)),
                       pw.SizedBox(height: 5),
                       if (signature != null)
@@ -1751,7 +1751,7 @@ class PdfService {
                   style: pw.TextStyle(
                       font: fontBold, fontSize: 10, color: primaryPurple)),
               pw.Divider(height: 10, thickness: 0.5, color: PdfColors.grey300),
-              pw.Text('Fixx Ev technologies Pvt Ltd',
+              pw.Text('Fixx Ev Technologies Pvt Ltd',
                   style: pw.TextStyle(font: fontBold, fontSize: 11)),
               pw.Text('704, 7th Floor Palm Court Sector 16, MG Road Gurugram.',
                   style: pw.TextStyle(font: font, fontSize: 9)),
@@ -1972,7 +1972,7 @@ class PdfService {
                 crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: [
                   pw.SizedBox(height: 40),
-                  pw.Text('For: Fixx Ev technologies Pvt Ltd',
+                  pw.Text('For: Fixx Ev Technologies Pvt Ltd',
                       style: pw.TextStyle(font: fontBold, fontSize: 10)),
                   pw.SizedBox(height: 40),
                   pw.Container(

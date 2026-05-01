@@ -14,6 +14,9 @@ class OrderDialogs {
     final status = order['status'] ?? 'Pending';
     final paymentStatus = order['paymentStatus'] ?? 'Pending';
     final totalAmount = order['totalAmount'] ?? 0;
+    final cgst = order['cgst'] ?? 0;
+    final sgst = order['sgst'] ?? 0;
+    final subtotal = order['subtotal'] ?? (totalAmount - cgst - sgst);
     final items = (order['items'] as List<dynamic>?) ?? [];
     final dateStr = order['createdAt'];
     String date = 'Unknown';
@@ -189,6 +192,25 @@ class OrderDialogs {
                           ),
                         ),
                         const SizedBox(height: 16),
+
+                        // Summary (Subtotal & GST)
+                        if (cgst > 0 || sgst > 0) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Column(
+                              children: [
+                                _buildSummaryRow('Subtotal', '₹$subtotal', isBold: false),
+                                if (cgst > 0)
+                                  _buildSummaryRow('CGST', '₹$cgst', isBold: false),
+                                if (sgst > 0)
+                                  _buildSummaryRow('SGST', '₹$sgst', isBold: false),
+                                const SizedBox(height: 8),
+                                Divider(color: Colors.grey[200]),
+                                const SizedBox(height: 8),
+                              ],
+                            ),
+                          ),
+                        ],
 
                         // Total
                         Container(
@@ -401,6 +423,33 @@ class OrderDialogs {
       default:
         return Colors.grey;
     }
+  }
+
+  static Widget _buildSummaryRow(String label, String value, {bool isBold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textGray,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textBlack,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

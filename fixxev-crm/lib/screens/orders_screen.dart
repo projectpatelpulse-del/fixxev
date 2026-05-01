@@ -1700,9 +1700,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                                 isNumber: true,
                                                 isCompact: true,
                                                 showIcon: false,
+                                                onChanged: (v) => setDialogState(() {}),
                                               ),
                                             ),
                                           ],
+                                        ),
+                                        
+                                        // Tax Breakdown Summary
+                                        Builder(
+                                          builder: (context) {
+                                            final double p = double.tryParse(controller.text) ?? 0.0;
+                                            final double q = double.tryParse(qtyControllers[index].text) ?? 0.0;
+                                            final double r = double.tryParse(taxControllers[index].text) ?? 0.0;
+                                            final String type = taxTypeSelections[index];
+                                            
+                                            final double subtotal = p * q;
+                                            final double totalTax = subtotal * (r / 100);
+                                            
+                                            if (subtotal == 0) return const SizedBox.shrink();
+
+                                            return Container(
+                                              margin: const EdgeInsets.only(top: 16),
+                                              padding: const EdgeInsets.all(12),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primary.withOpacity(0.03),
+                                                borderRadius: BorderRadius.circular(12),
+                                                border: Border.all(color: AppColors.primary.withOpacity(0.05)),
+                                              ),
+                                              child: Column(
+                                                children: [
+                                                  _buildSimpleRow('Item Subtotal', '₹${subtotal.toStringAsFixed(2)}'),
+                                                  if (type == 'GST') ...[
+                                                    _buildSimpleRow('CGST (${(r/2).toStringAsFixed(1)}%)', '₹${(totalTax/2).toStringAsFixed(2)}'),
+                                                    _buildSimpleRow('SGST (${(r/2).toStringAsFixed(1)}%)', '₹${(totalTax/2).toStringAsFixed(2)}'),
+                                                  ] else ...[
+                                                    _buildSimpleRow('IGST ($r%)', '₹${totalTax.toStringAsFixed(2)}'),
+                                                  ],
+                                                  const Divider(height: 16),
+                                                  _buildSimpleRow('Total for Item', '₹${(subtotal + totalTax).toStringAsFixed(2)}', isBold: true),
+                                                ],
+                                              ),
+                                            );
+                                          },
                                         ),
                                       ],
                                     ),
@@ -2204,7 +2243,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         'customerEmail':
             email ?? order['customerEmail'] ?? 'customer@email.com',
         'customerPhone': phone ?? order['customerPhone'] ?? '+91 00000 00000',
-        'supplierName': 'Fixxev technologies Pvt Ltd',
+        'supplierName': 'Fixxev Technologies Pvt Ltd',
         'supplierEmail': 'Sales@fixxev.in',
         'supplierPhone': '9311081137',
         'items': pdfItems
@@ -3411,6 +3450,33 @@ String _getStateFromAddress(String address) {
 
   return stateMap[stateCode] ?? '';
 }
+
+  Widget _buildSimpleRow(String label, String value, {bool isBold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textGray,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 12,
+              color: isBold ? AppColors.primary : AppColors.textBlack,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
 // Reusable widgets continue below...
 

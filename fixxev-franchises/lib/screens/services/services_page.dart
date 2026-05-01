@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../widgets/custom_app_bar.dart';
 import '../../widgets/footer_widget.dart';
-import '../home/sections/services_section.dart';
 import '../../widgets/floating_connect_buttons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../widgets/subpage_hero.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/buttons/primary_button.dart';
 
@@ -211,7 +209,7 @@ class _ZigZagServiceBlock extends StatelessWidget {
     final isMobile = screenWidth < 900;
 
     final imageWidget = Container(
-      height: isMobile ? 300 : 500,
+      // height: isMobile ? 300 : 500,
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.backgroundDark,
@@ -390,7 +388,7 @@ class _ServiceHeroLight extends StatelessWidget {
                   flex: 1,
                   child: ClipPath(
                     clipper: _SlantedClipper(),
-                    child: Image.network(imageUrl, fit: BoxFit.cover, height: double.infinity),
+                    child: Image.network(imageUrl, fit: BoxFit.contain, height: double.infinity),
                   ),
                 ),
             ],

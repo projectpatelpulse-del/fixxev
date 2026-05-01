@@ -1018,21 +1018,21 @@ class _ReportScreenState extends State<ReportScreen>
         const SizedBox(height: 20),
         _ReportTable(
           title: 'Monthly Profit & Loss Breakdown',
-          columns: const ['Month', 'Revenue', 'Expense', 'Net P&L', 'Orders', 'Purchases'],
+          columns: const ['Month', 'Orders',  'Revenue', 'Purchases', 'Expense', 'Net P&L', ],
           widths: const {0: 1.5, 1: 1.5, 2: 1.5, 3: 1.5, 4: 1, 5: 1.2},
           rows: rows.map<List<dynamic>>((r) {
             final p = (r['profit'] as num? ?? 0).toDouble();
             return [
               _fmtMonth(r['month']),
+              r['orderCount'] ?? 0,
               _fmt(r['revenue']),
+              r['purchaseCount'] ?? 0,
               _fmt(r['expense']),
               _fmt(p.abs()),
-              r['orderCount'] ?? 0,
-              r['purchaseCount'] ?? 0,
             ];
           }).toList(),
-          highlightCol: 3,
-          profitLossCol: 3,
+          highlightCol: 5,
+          profitLossCol: 5,
           profitLossData: rows.map((r) => (r['profit'] as num? ?? 0).toDouble()).toList(),
         ),
       ]);

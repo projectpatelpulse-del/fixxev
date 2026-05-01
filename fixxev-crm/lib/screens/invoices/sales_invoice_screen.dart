@@ -681,7 +681,7 @@ class _SalesInvoiceScreenState extends State<SalesInvoiceScreen> {
         'customerState': invoice['customerState'] ?? invoice['state'] ?? invoice['placeOfSupply'] ?? '',
         'customerEmail': invoice['customerEmail'] ?? invoice['email'] ?? '',
         'customerPhone': invoice['customerPhone'] ?? invoice['phone'] ?? '',
-        'supplierName': 'Fixxev technologies Pvt Ltd',
+        'supplierName': 'Fixxev Technologies Pvt Ltd',
         'supplierEmail': 'Sales@fixxev.in',
         'supplierPhone': '9311081137',
         'items': pdfItems,
