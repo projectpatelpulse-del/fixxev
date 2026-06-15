@@ -24,9 +24,19 @@ class TaxCalculation {
     required int quantity,
     required double taxRate,
     required String taxType,
+    bool isInclusive = false,
   }) {
-    final double subtotal = price * quantity;
-    final double totalTax = (subtotal * taxRate) / 100;
+    double subtotal;
+    double totalTax;
+
+    if (isInclusive) {
+      final double totalValue = price * quantity;
+      subtotal = totalValue / (1 + (taxRate / 100));
+      totalTax = totalValue - subtotal;
+    } else {
+      subtotal = price * quantity;
+      totalTax = (subtotal * taxRate) / 100;
+    }
     
     double cgst = 0;
     double sgst = 0;

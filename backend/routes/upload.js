@@ -1,8 +1,61 @@
-// Sync version 1.1.0 - Cloudflare R2 Storage
+// Sync version 1.1.0 - Cloudflare R2 Storage (Now using ImageKit)
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const path = require('path');
+const ImageKit = require('imagekit');
+
+// Initialize ImageKit
+const imagekit = new ImageKit({
+    publicKey: process.env.IMAGEKIT_PUBLIC_KEY,
+    privateKey: process.env.IMAGEKIT_API_SECRET,
+    urlEndpoint: process.env.IMAGEKIT_URL
+});
+
+// Configure Multer for ImageKit (Memory Storage)
+const storage = multer.memoryStorage();
+const upload = multer({
+    storage: storage,
+    limits: { fileSize: 50 * 1024 * 1024 } // 50MB limit
+});
+
+// Upload Endpoint for ImageKit
+router.post('/', upload.single('image'), async (req, res) => {
+    if (!req.file) {
+        console.error('No file in request');
+        return res.status(400).json({ message: 'No file uploaded' });
+    }
+
+    try {
+        console.log('Uploading file to ImageKit:', req.file.originalname);
+
+        // Upload to ImageKit
+        const folderName = "/uploads";
+        const response = await imagekit.upload({
+            file: req.file.buffer, // Required
+            fileName: `${Date.now()}-${req.file.originalname.replace(/\s+/g, '-').toLowerCase()}`, // Required
+            folder: folderName
+        });
+
+        console.log('File uploaded successfully to ImageKit:', response.url);
+
+        res.status(200).json({
+            message: 'Image uploaded successfully!',
+            file: {
+                name: response.name,
+                size: response.size,
+                filePath: response.filePath,
+                fileType: response.fileType
+            },
+            url: response.url
+        });
+    } catch (error) {
+        console.error('Error processing upload to ImageKit:', error);
+        res.status(500).json({ message: 'Server error processing upload', error: error.message || error });
+    }
+});
+
+/* PREVIOUS IMAGE UPLOAD CODE (COMMENTED OUT AS REQUESTED)
 const { S3Client } = require('@aws-sdk/client-s3');
 const multerS3 = require('multer-s3');
 const fs = require('fs');
@@ -126,5 +179,6 @@ router.post('/', (req, res) => {
         }
     });
 });
+*/
 
 module.exports = router;

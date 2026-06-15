@@ -753,7 +753,7 @@ class PdfService {
               _buildInfoSection(invoiceData, font, fontBold,
                   title: title, hasCustomTemplate: false),
               pw.SizedBox(height: 20),
-              _buildItemsTable(invoiceData['items'] ?? [], font, fontBold,
+              _buildItemsTable(invoiceData, font, fontBold,
                   hasCustomTemplate: false),
               pw.SizedBox(height: 20),
               _buildMainFooter(invoiceData, font, fontBold, signature,
@@ -861,6 +861,14 @@ class PdfService {
                 final double price =
                     double.tryParse(item['price'].toString()) ?? 0;
                 final int qty = (item['qty'] as num?)?.toInt() ?? 0;
+                final calc = TaxCalculation.calculate(
+                  price: price,
+                  quantity: qty,
+                  taxRate: 18.0, // Default for template or extract from item if available
+                  taxType: item['taxType']?.toString() ?? 'GST',
+                  isInclusive: data['gstMode'] == 'GST Inclusive',
+                );
+
                 return pw.TableRow(
                   children: [
                     _tableCellNoBorder((index + 1).toString(), font,
@@ -870,7 +878,7 @@ class PdfService {
                     _tableCellNoBorder(price.toStringAsFixed(2), font,
                         height: 26),
                     _tableCellNoBorder(qty.toString(), font, height: 26),
-                    _tableCellNoBorder((price * qty).toStringAsFixed(2), font,
+                    _tableCellNoBorder(calc.subtotal.toStringAsFixed(2), font,
                         height: 26),
                   ],
                 );
@@ -1223,8 +1231,9 @@ class PdfService {
   }
 
   pw.Widget _buildItemsTable(
-      List<dynamic> items, pw.Font font, pw.Font fontBold,
+      Map<String, dynamic> data, pw.Font font, pw.Font fontBold,
       {bool hasCustomTemplate = false}) {
+    final items = data['items'] as List<dynamic>? ?? [];
     final PdfColor headerColor =
         hasCustomTemplate ? templateYellow : primaryPurple;
 
@@ -1267,14 +1276,15 @@ class PdfService {
               18.0;
           final String taxType = item['taxType']?.toString() ?? 'GST';
 
-          final taxCalc = TaxCalculation.calculate(
+          final calc = TaxCalculation.calculate(
             price: price,
             quantity: qty,
             taxRate: taxRate,
             taxType: taxType,
+            isInclusive: data['gstMode'] == 'GST Inclusive',
           );
 
-          final double amount = taxCalc.subtotal;
+          final double amount = calc.subtotal;
 
           return pw.TableRow(
             decoration: hasCustomTemplate
@@ -1315,10 +1325,19 @@ class PdfService {
             _tableCell('', font),
             _tableCell(
               'Rs ${items.fold<double>(0, (prev, i) {
-                final double p = double.tryParse(i['price'].toString()) ?? 0;
-                final int q =
-                    (i['qty'] as num? ?? i['quantity'] as num?)?.toInt() ?? 0;
-                return prev + (p * q);
+                final double p = double.tryParse(i['price']?.toString() ?? '0') ?? 0;
+                final int q = (i['qty'] as num? ?? i['quantity'] as num?)?.toInt() ?? 0;
+                final double r = double.tryParse(i['taxPercent']?.toString() ?? i['taxRate']?.toString() ?? '18.0') ?? 18.0;
+                final String t = i['taxType']?.toString() ?? 'GST';
+                
+                final c = TaxCalculation.calculate(
+                  price: p,
+                  quantity: q,
+                  taxRate: r,
+                  taxType: t,
+                  isInclusive: data['gstMode'] == 'GST Inclusive',
+                );
+                return prev + c.subtotal;
               }).toStringAsFixed(2)}',
               fontBold,
             ),
@@ -1360,9 +1379,7 @@ class PdfService {
   pw.Widget _buildMainFooter(Map<String, dynamic> data, pw.Font font,
       pw.Font fontBold, pw.ImageProvider? signature,
       {bool hasCustomTemplate = false}) {
-    final double subtotal =
-        double.tryParse(data['subtotal']?.toString() ?? '0') ?? 0;
-
+    double subtotal = 0;
     double cgstTotal = 0;
     double sgstTotal = 0;
     double igstTotal = 0;
@@ -1386,8 +1403,10 @@ class PdfService {
         quantity: qty,
         taxRate: taxRate,
         taxType: taxType,
+        isInclusive: data['gstMode'] == 'GST Inclusive',
       );
 
+      subtotal += calc.subtotal;
       cgstTotal += calc.cgstAmount;
       sgstTotal += calc.sgstAmount;
       igstTotal += calc.igstAmount;
@@ -1398,9 +1417,10 @@ class PdfService {
                 data['discountPercent']?.toString() ??
                 '0') ??
         0;
-    final double discountAmount = subtotal * (discountPercent / 100);
-    final double total =
-        subtotal + cgstTotal + sgstTotal + igstTotal - discountAmount;
+    
+    final double totalBeforeDiscount = subtotal + cgstTotal + sgstTotal + igstTotal;
+    final double discountAmount = totalBeforeDiscount * (discountPercent / 100);
+    final double total = totalBeforeDiscount - discountAmount;
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,

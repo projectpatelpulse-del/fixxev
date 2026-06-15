@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../constants/colors.dart';
 import '../services/api_service.dart';
 import '../widgets/responsive.dart';
+import '../services/tax_service.dart';
 
 class InvoiceDialogs {
   static void showSalesInvoiceDialog({
@@ -113,6 +114,7 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
 
   String _status = 'Pending';
   String _paymentStatus = 'Pending';
+  String _gstMode = 'GST Exclusive';
   List<Map<String, dynamic>> _templates = [];
   String? _selectedTemplateUrl;
   bool _isLoadingInitial = true;
@@ -173,6 +175,7 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
             _discountController.text = inv['discountPercentage']?.toString() ?? inv['discountPercent']?.toString() ?? '0';
             _status = inv['status'] ?? 'Pending';
             _paymentStatus = inv['paymentStatus'] ?? 'Pending';
+            _gstMode = inv['gstMode'] ?? 'GST Exclusive';
             _selectedTemplateUrl = inv['templateUrl'] ?? _selectedTemplateUrl;
             _placeOfSupplyController.text = inv['placeOfSupply'] ?? inv['state'] ?? inv['supplyPlace'] ?? 'Haryana';
 
@@ -222,13 +225,39 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
   }
 
   double get _total {
-    double sum = 0;
+    return _summary['total'] ?? 0.0;
+  }
+
+  Map<String, double> get _summary {
+    double subtotal = 0;
+    double tax = 0;
     for (int i = 0; i < _itemNames.length; i++) {
       final p = double.tryParse(_itemPrices[i].text) ?? 0;
-      final q = int.tryParse(_itemQtys[i].text) ?? 0;
-      sum += p * q;
+      final q = int.tryParse(_itemQtys[i].text) ?? 1;
+      final r = double.tryParse(_itemTaxes[i].text) ?? 18.0;
+      final t = _itemTaxTypes[i];
+      
+      final calc = TaxCalculation.calculate(
+        price: p,
+        quantity: q,
+        taxRate: r,
+        taxType: t,
+        isInclusive: _gstMode == 'GST Inclusive',
+      );
+      subtotal += calc.subtotal;
+      tax += calc.totalTax;
     }
-    return sum;
+    final discountPercent = double.tryParse(_discountController.text) ?? 0;
+    final totalBeforeDiscount = subtotal + tax;
+    final discountAmount = totalBeforeDiscount * (discountPercent / 100);
+    final finalTotal = totalBeforeDiscount - discountAmount;
+    
+    return {
+      'subtotal': subtotal,
+      'tax': tax,
+      'discount': discountAmount,
+      'total': finalTotal,
+    };
   }
 
   @override
@@ -313,6 +342,8 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
                         _buildField(controller: _invoiceNumberController, label: 'Invoice Number', icon: Icons.numbers, isRequired: true),
                         _buildField(controller: _discountController, label: 'Discount (%)', icon: Icons.percent, isNumber: true),
                       ], isDesktop),
+                      const SizedBox(height: 16),
+                      _buildGstModeToggle(),
 
                       if (_templates.isNotEmpty) ...[
                         const SizedBox(height: 24),
@@ -588,23 +619,91 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
     );
   }
 
+  Widget _buildGstModeToggle() {
+    final bool isInclusive = _gstMode == 'GST Inclusive';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('GST Mode', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: AppColors.textGray)),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            _buildGstModeOption('GST Exclusive', !isInclusive),
+            const SizedBox(width: 16),
+            _buildGstModeOption('GST Inclusive', isInclusive),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          isInclusive 
+            ? 'Inclusive: GST is extracted from the entered amount.' 
+            : 'Exclusive: GST is added on top of the entered amount.',
+          style: TextStyle(fontSize: 11, color: Colors.grey[600], fontStyle: FontStyle.italic),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGstModeOption(String mode, bool isSelected) {
+    return InkWell(
+      onTap: widget.isViewOnly ? null : () => setState(() => _gstMode = mode),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.transparent,
+          border: Border.all(color: isSelected ? AppColors.primary : Colors.grey[300]!),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+              size: 16,
+              color: isSelected ? AppColors.primary : Colors.grey,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              mode,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected ? AppColors.primary : Colors.black,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSummarySection() {
+    final summary = _summary;
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.grey[50], borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: Colors.grey[50], borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey[200]!)),
       child: Column(
         children: [
+          _buildSummaryRow('Subtotal (Taxable Amount)', summary['subtotal']!),
+          const SizedBox(height: 8),
+          _buildSummaryRow('Total Tax', summary['tax']!),
+          if (summary['discount']! > 0) ...[
+            const SizedBox(height: 8),
+            _buildSummaryRow('Discount', -summary['discount']!, color: Colors.red),
+          ],
+          const Divider(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Total Amount', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              Text('₹ ${_total.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: AppColors.primary)),
+              Text('₹ ${summary['total']!.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: AppColors.primary)),
             ],
           ),
           const SizedBox(height: 16),
           Row(
             children: [
-              const Text('Payment:', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text('Payment Status:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               const SizedBox(width: 12),
               _buildChoiceChip('Paid', _paymentStatus == 'Paid', (v) => setState(() => _paymentStatus = 'Paid')),
               const SizedBox(width: 8),
@@ -613,6 +712,19 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSummaryRow(String label, double amount, {Color? color}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textGray)),
+        Text(
+          '₹ ${amount.abs().toStringAsFixed(2)}', 
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color ?? AppColors.textBlack)
+        ),
+      ],
     );
   }
 
@@ -801,6 +913,7 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
   }
 
   void _handleSave() {
+    final summary = _summary;
     if (_formKey.currentState!.validate()) {
       if (_itemNames.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -814,8 +927,13 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
         final taxRate = double.tryParse(_itemTaxes[i].text) ?? 18.0;
         final taxType = _itemTaxTypes[i];
         
-        final taxableValue = price * qty;
-        final totalTax = taxableValue * (taxRate / 100);
+        final calc = TaxCalculation.calculate(
+          price: price,
+          quantity: qty,
+          taxRate: taxRate,
+          taxType: taxType,
+          isInclusive: _gstMode == 'GST Inclusive',
+        );
         
         return {
           'name': _itemNames[i].text,
@@ -827,21 +945,20 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
           'placeOfSupply': _placeOfSupplyController.text,
           'state': _placeOfSupplyController.text,
           'taxType': taxType,
-          'taxableValue': taxableValue,
+          'taxableValue': calc.subtotal,
+          'totalTax': calc.totalTax,
+          'gstMode': _gstMode,
           if (taxType == 'GST') ...{
             'cgstRate': taxRate / 2,
-            'cgstAmount': totalTax / 2,
+            'cgstAmount': calc.cgstAmount,
             'sgstRate': taxRate / 2,
-            'sgstAmount': totalTax / 2,
+            'sgstAmount': calc.sgstAmount,
           } else ...{
             'igstRate': taxRate,
-            'igstAmount': totalTax,
+            'igstAmount': calc.igstAmount,
           }
         };
       });
-
-      final subTotal = items.fold(0.0, (sum, item) => sum + (item['taxableValue'] as double));
-      final totalTax = items.fold(0.0, (sum, item) => sum + (item['taxType'] == 'GST' ? ((item['cgstAmount'] as double) + (item['sgstAmount'] as double)) : (item['igstAmount'] as double)));
 
       final data = {
         'customerName': _customerNameController.text,
@@ -860,14 +977,17 @@ class _SalesInvoiceDialogState extends State<SalesInvoiceDialog> {
         'notes': _notesController.text,
         'invoiceId': _invoiceNumberController.text,
         'displayInvoiceNo': _invoiceNumberController.text,
+        'discountPercent': double.tryParse(_discountController.text) ?? 0.0,
         'discountPercentage': double.tryParse(_discountController.text) ?? 0.0,
         'paymentStatus': _paymentStatus,
         'templateUrl': _selectedTemplateUrl,
         'date': widget.invoice?['date'] ?? DateTime.now().toIso8601String(),
         'items': items,
-        'subTotal': subTotal,
-        'totalTax': totalTax,
-        'totalAmount': (subTotal + totalTax) * (1 - (double.tryParse(_discountController.text) ?? 0.0) / 100),
+        'subtotal': summary['subtotal'],
+        'totalTax': summary['tax'],
+        'discountAmount': summary['discount'],
+        'gstMode': _gstMode,
+        'totalAmount': summary['total'],
       };
       widget.onSave(data);
       Navigator.pop(context);
